@@ -48,6 +48,8 @@ import { Chip } from '../ui/Chip';
 import { ChipRow } from '../ui/ChipRow';
 import { Icon, type IconName, OutlineIcon } from '../ui/icons';
 import { Sheet, SheetOption } from '../ui/Sheet';
+import { readWatchHandoff, type WatchHandoff } from '@bannertv/protocol';
+import { PhoneWatchSheet } from './PhoneWatchSheet';
 import { CastList, GenreLinks } from './TitleLinks';
 import { colors, gutter, radius, space, touch, type } from '../ui/theme';
 import { Row, type RowItem } from '../ui/Row';
@@ -369,6 +371,18 @@ export function TitleScreen({
   const seasonExtras = useQuery(seasonQuery).data;
   // The episode long-pressed, while its sheet shows what marking it offers.
   const [held, setHeld] = useState<Video | null>(null);
+  const [handoff, setHandoff] = useState<WatchHandoff | null>(null);
+  const handoffFor = (videoId: string | null) =>
+    !kids && videoId
+      ? readWatchHandoff({
+          type: titleType,
+          metaId: id,
+          videoId,
+          startAt: Math.floor(progress.resumeAt(videoId) ?? 0),
+        })
+      : undefined;
+  const primaryHandoff = handoffFor(primaryVideoId);
+  const heldHandoff = handoffFor(held?.id ?? null);
   const offer: MarkOffer | null = held && season ? markOffer(held, season, isWatched, now) : null;
   const route = { metaId: id, type: titleType };
 
@@ -472,6 +486,9 @@ export function TitleScreen({
           {primaryVideoId !== null && kidsAllowed ? (
             <StreamReady type={titleType} videoId={primaryVideoId} />
           ) : null}
+          {primaryHandoff && (
+            <Button label={t('phoneWatch.send')} onPress={() => setHandoff(primaryHandoff)} />
+          )}
           <View style={styles.actionRow}>
             {watchVideoId !== null && resumeAt !== undefined ? (
               <ActionTile
@@ -603,6 +620,7 @@ export function TitleScreen({
         initialNumToRender={8}
         windowSize={9}
       />
+      {handoff && <PhoneWatchSheet offer={handoff} onClose={() => setHandoff(null)} />}
       <Sheet
         visible={offer !== null}
         {...(held
@@ -612,6 +630,15 @@ export function TitleScreen({
       >
         {offer ? (
           <>
+            {heldHandoff && (
+              <SheetOption
+                label={t('phoneWatch.send')}
+                onPress={() => {
+                  setHeld(null);
+                  setHandoff(heldHandoff);
+                }}
+              />
+            )}
             <SheetOption
               label={offer.watched ? t('browsing.markUnwatched') : t('browsing.markWatched')}
               onPress={() => onMark(false)}

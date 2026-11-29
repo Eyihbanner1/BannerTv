@@ -1,3 +1,4 @@
+import type { WatchHandoff } from '@bannertv/protocol';
 import { PAIR_SERVICE } from '@tv/data/pairing';
 import { helperOffer } from '@tv/data/stream-helper';
 
@@ -37,21 +38,38 @@ export async function sendHelperToTv(
   request: typeof fetch = (input, init) => fetch(input, init),
   service: string = PAIR_SERVICE,
 ): Promise<SendResult> {
+  if (!/^\d{6}$/.test(helper.code)) return 'bad-code';
+  return sendTvPayload(
+    typed,
+    { url: helperOffer(helper.host, helper.port, helper.code) },
+    request,
+    service,
+  );
+}
+
+/** A one-shot submission to the particular TV identified by its displayed code. */
+export async function sendTvPayload(
+  typed: string,
+  payload: { watch: WatchHandoff } | { url: string },
+  request: typeof fetch = (input, init) => fetch(input, init),
+  service: string = PAIR_SERVICE,
+): Promise<SendResult> {
   const code = readTvCode(typed);
-  if (!code || !/^\d{6}$/.test(helper.code)) return 'bad-code';
+  if (!code) return 'bad-code';
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
     const response = await request(`${service}/api/sessions/${code}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url: helperOffer(helper.host, helper.port, helper.code) }),
+      body: JSON.stringify(payload),
       signal: controller.signal,
     });
     if (response.ok) return 'sent';
     // The relay answers 404 for a code that is not open, or has run out.
     if (response.status === 404) return 'gone';
     if (response.status === 409) return 'used';
+    if (response.status === 400 && 'watch' in payload) return 'bad-code';
     return 'offline';
   } catch {
     return 'offline';

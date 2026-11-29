@@ -25,6 +25,7 @@ import { LanguagesScreen } from '../screens/settings/LanguagesScreen';
 import { StreamHelperScreen } from '../screens/settings/StreamHelperScreen';
 import { SubdlScreen } from '../screens/settings/SubdlScreen';
 import { TraktScreen } from '../screens/settings/TraktScreen';
+import { PhoneWatchScreen } from '../screens/settings/PhoneWatchScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { EventScreen } from '../screens/sports/EventScreen';
 import { ReminderBanner } from '../screens/sports/ReminderBanner';
@@ -107,6 +108,8 @@ function Screen({ route }: { route: Route }) {
       return <TraktScreen />;
     case 'account':
       return <AccountScreen startOnJoin={route.join} />;
+    case 'phone-watch':
+      return <PhoneWatchScreen />;
     case 'stream-helper':
       return <StreamHelperScreen />;
     case 'languages':

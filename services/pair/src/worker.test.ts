@@ -443,6 +443,44 @@ describe('pairing relay', () => {
   });
 });
 
+describe('one-time phone playback sessions', () => {
+  it('accepts only title identifiers, keeps the offer out of storage, and requires the TV secret', async () => {
+    const { env, written } = fakeEnv();
+    const watch = {
+      type: 'series',
+      metaId: 'channel@studio',
+      videoId: 'channel@studio:épisode-2',
+      startAt: 212,
+    };
+    const submit = (code: string, body: unknown) =>
+      call(env, 'POST', `/api/sessions/${code}`, JSON.stringify(body), 'application/json');
+    const target = await open(env, '?for=watch');
+    expect(target.kind).toBe('watch');
+    expect(target.pageUrl).toBeUndefined();
+    const addon = await open(env);
+    expect((await submit(addon.code, { watch })).status).toBe(400);
+    expect((await submit(target.code, { url: 'https://example.org' })).status).toBe(400);
+    expect(
+      (
+        await submit(target.code, {
+          watch: { ...watch, videoId: 'https://media.example/file.mp4' },
+        })
+      ).status,
+    ).toBe(400);
+    const sent = await submit(target.code, { watch });
+    expect(sent.status).toBe(200);
+    expect(sent.headers.get('Access-Control-Allow-Origin')).toBe('*');
+    expect((await submit(target.code, { watch })).status).toBe(409);
+    expect((await collect(env, target.code, 'another TV')).status).toBe(403);
+    expect(await (await collect(env, target.code, target.secret)).json()).toEqual({
+      status: 'sent',
+      watch,
+    });
+    expectOnlySessionFields(written);
+    expect(JSON.stringify(written)).not.toContain(watch.metaId);
+  });
+});
+
 describe('SubDL key sessions', () => {
   beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-20T12:00:00Z') }));
   afterEach(() => {

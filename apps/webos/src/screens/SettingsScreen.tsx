@@ -68,6 +68,8 @@ function FullSettings() {
   useScreenFocus('settings-stream-choice');
   // The account is Main's to manage: other profiles, kids or not, never see it (ADR 0006).
   const isMain = activeProfileId.get() === MAIN_PROFILE_ID;
+  const showUpdates = homebrewUpdatesShown();
+  const compact = showUpdates && service.trakt && service.tmdb;
   useEffect(() => {
     if (isMain) checkAccountSection();
   }, [isMain]);
@@ -139,7 +141,7 @@ function FullSettings() {
           onPress={() => push({ name: 'languages' })}
         />
       </div>
-      <div className={`${styles.column} ${settings.right}`}>
+      <div className={`${styles.column} ${settings.right}${compact ? ` ${settings.compact}` : ''}`}>
         <h2 className={settings.heading}>{t('settings.people')}</h2>
         <Button
           block
@@ -187,7 +189,13 @@ function FullSettings() {
           />
         )}
         {/* The app's own updates have their line in this part too, on the same TVs. */}
-        {homebrewUpdatesShown() && <HomebrewUpdates />}
+        {showUpdates && <HomebrewUpdates />}
+        <Button
+          block
+          focusKey="settings-phone-watch"
+          label={t('phoneWatch.receive')}
+          onPress={() => push({ name: 'phone-watch' })}
+        />
       </div>
       <div className={settings.about}>
         <p className={styles.muted}>

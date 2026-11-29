@@ -1,3 +1,5 @@
+import { readWatchHandoff, type WatchHandoff } from '@bannertv/protocol';
+
 /** How long a pairing session waits for the phone. */
 export const SESSION_TTL_MS = 10 * 60 * 1000;
 /**
@@ -44,11 +46,11 @@ export function readAddonUrl(value: unknown): string | undefined {
 }
 
 /**
- * What a session carries: an addon address (the first kind, and the default)
- * or a viewer's SubDL key, sealed on the phone with a key only the TV holds.
+ * Each code accepts one kind of offer: an addon address (the default), an
+ * encrypted SubDL key, or a movie or episode to review on the TV.
  */
-export type SessionKind = 'addon' | 'subdl-key';
-export const SESSION_KINDS: readonly SessionKind[] = ['addon', 'subdl-key'];
+export type SessionKind = 'addon' | 'subdl-key' | 'watch';
+export const SESSION_KINDS: readonly SessionKind[] = ['addon', 'subdl-key', 'watch'];
 
 /**
  * The kind a TV asks for with `?for=`. None is an addon session, as before
@@ -93,9 +95,10 @@ export function readSealed(value: unknown): string | undefined {
 }
 
 /** What a session holds once the phone has sent it, and what the TV collects. */
-export type Payload = { url: string } | { sealed: string };
+export type Payload = { url: string } | { sealed: string } | { watch: WatchHandoff };
 
-export type SubmitError = 'invalid-url' | 'too-long' | 'invalid-key' | 'wrong-kind';
+export type SubmitError =
+  'invalid-url' | 'too-long' | 'invalid-key' | 'invalid-title' | 'wrong-kind';
 
 /**
  * What the phone sent, read by the rules of the session's kind. Each kind
@@ -103,10 +106,17 @@ export type SubmitError = 'invalid-url' | 'too-long' | 'invalid-key' | 'wrong-ki
  * wrong page for this code, so it hears that rather than a format error.
  */
 export function readSubmission(kind: SessionKind, body: unknown): Payload | { error: SubmitError } {
-  const { url, sealed } = (typeof body === 'object' && body !== null ? body : {}) as {
+  const { url, sealed, watch } = (typeof body === 'object' && body !== null ? body : {}) as {
     url?: unknown;
     sealed?: unknown;
+    watch?: unknown;
   };
+  if (kind === 'watch') {
+    if (url !== undefined || sealed !== undefined) return { error: 'wrong-kind' };
+    const title = readWatchHandoff(watch);
+    return title ? { watch: title } : { error: 'invalid-title' };
+  }
+  if (watch !== undefined) return { error: 'wrong-kind' };
   if (kind === 'subdl-key') {
     if (sealed === undefined && url !== undefined) return { error: 'wrong-kind' };
     const value = readSealed(sealed);

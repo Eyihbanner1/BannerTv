@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { readTvCode, sendHelperToTv } from './helper-pairing';
+import { readTvCode, sendHelperToTv, sendTvPayload } from './helper-pairing';
 
 const HELPER = { host: '192.168.1.42', port: 47020, code: '123456' };
 
@@ -48,4 +48,15 @@ describe('sendHelperToTv', () => {
     );
     expect(request).not.toHaveBeenCalled();
   });
+});
+
+it('sends an episode and its saved position to the selected playback session', async () => {
+  const watch = { type: 'series' as const, metaId: 'tt9', videoId: 'tt9:2:1', startAt: 42 };
+  const request = vi.fn<typeof fetch>().mockResolvedValue(new Response('{}', { status: 200 }));
+  expect(await sendTvPayload('abc 234', { watch }, request, 'https://pair.example')).toBe('sent');
+  expect(request.mock.calls[0]?.[0]).toBe('https://pair.example/api/sessions/ABC234');
+  expect(JSON.parse(request.mock.calls[0]![1]!.body as string)).toEqual({ watch });
+  expect(
+    await sendTvPayload('ABC234', { watch }, async () => new Response('{}', { status: 400 })),
+  ).toBe('bad-code');
 });
