@@ -14,7 +14,7 @@ test('More like this waits for focus, slides the page up, and opens another titl
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
   await press(page, 'Enter', 'details-watch');
   const details = page.locator('section[aria-label="Elephants Dream"]:visible');
-  await expect(details.getByText('More Animation from Cinemeta')).toBeAttached();
+  await expect(details.getByText('Similar titles')).toBeAttached();
   // Resting on Watch looks for its stream, and the line under the buttons says how it went.
   await expect(details.getByText(/^Best stream ready/)).toBeVisible();
   // Nothing asked for the row yet.
@@ -51,7 +51,7 @@ test('beside the episodes, Left comes back to the first button, not to More like
   await press(page, 'ArrowDown', `${SERIES_ROW}-tile-0`);
   await press(page, 'Enter', 'details-episodes-0');
   const details = page.locator('section[aria-label="Morevna Project"]:visible');
-  await expect(details.getByText('More Animation from Cinemeta')).toBeAttached();
+  await expect(details.getByText('Similar titles')).toBeAttached();
 
   await press(page, 'ArrowLeft', 'details-start');
   await press(page, 'ArrowDown', 'details-more-tile-0');

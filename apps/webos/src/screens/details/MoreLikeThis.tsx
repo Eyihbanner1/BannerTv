@@ -1,61 +1,38 @@
-import { kidsTitleAllowed, moreLikeSource } from '@bannertv/core';
+import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import type { MetaPreview } from '@bannertv/protocol';
-import { memo, useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { memo, useCallback, useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { push } from '../../app/router';
+import { useScreenActive } from '../../app/screen-slot';
 import { Row } from '../../components/Row';
-import { addonClient, addonCollection } from '../../data/addons';
-import { isKidsProfile } from '../../data/profiles';
-import { sportsState } from '../../data/sports';
-import { useQuery } from '../../data/use-query';
+import { useSimilarTitles } from '../../data/use-similar-titles';
+import { focusedKey } from '../../navigation/spatial';
 
-const MORE_ITEMS = 20;
 export const MORE_FOCUS_KEY = 'details-more';
 
-/**
- * "More Drama from Cinemeta" under a title's buttons, as on the phone. It asks
- * its addon nothing, and draws no poster, until focus first comes down to it,
- * so a title page opens as light as before on the TV. See all opens Discover
- * on that catalog and genre. A kids profile sees Family titles only.
- */
+/** The row only requests its catalogs once the viewer moves down to it. */
 export const MoreLikeThis = memo(function MoreLikeThis({
   item,
   type,
+  visible,
   onFocus,
 }: {
   item: MetaPreview;
   type: string;
+  /** Posters that show whole beside the episodes; the whole page's when undefined. */
+  visible?: number;
   /** Focus came into the row: the page slides up to show it. */
   onFocus: (element: HTMLElement) => void;
 }) {
   const { t } = useTranslation();
-  const collection = useSyncExternalStore(addonCollection.subscribe, addonCollection.get);
-  const sports = useSyncExternalStore(sportsState.subscribe, sportsState.get);
-  const source = useMemo(
-    () =>
-      collection.ready && sports.ready
-        ? moreLikeSource(collection.addons, item, type, sports.homeLeaveOut)
-        : undefined,
-    // The title's id and first genre decide it; the rest of the item may fill in underneath.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [collection, sports.ready, sports.homeLeaveOut, item.id, item.genres[0], type],
-  );
+  const active = useScreenActive();
   const [wanted, setWanted] = useState(false);
-  const query = useMemo(
-    () =>
-      source
-        ? addonClient.catalog(source.addon, type, source.catalog.id, [['genre', source.genre]])
-        : null,
-    [source, type],
-  );
-  const state = useQuery(query, wanted);
-  const items = useMemo(() => {
-    if (!state.data) return null;
-    const kids = isKidsProfile();
-    return state.data
-      .filter((other) => other.id !== item.id && (!kids || kidsTitleAllowed(other, true)))
-      .slice(0, MORE_ITEMS);
-  }, [state.data, item.id]);
+  const { available, items, browse, failed, retry } = useSimilarTitles(item, active && wanted);
+  const hidden = !available || (!failed && items?.length === 0);
+  const restoreFocus = active && hidden && focusedKey().startsWith(`${MORE_FOCUS_KEY}-tile-`);
+  useLayoutEffect(() => {
+    if (restoreFocus) void setFocus('details-info');
+  }, [restoreFocus]);
   const onItemFocus = useCallback(
     (_: MetaPreview | undefined, element: HTMLElement) => {
       setWanted(true);
@@ -68,29 +45,29 @@ export const MoreLikeThis = memo(function MoreLikeThis({
       push({ name: 'details', type: other.type, id: other.id, preview: other }),
     [],
   );
-  const title = source
-    ? t('browsing.moreFrom', { genre: source.genre, addon: source.addon.manifest.name })
-    : '';
   const onSeeAll = useCallback(() => {
-    if (!source) return;
+    if (!browse) return;
     push({
       name: 'catalog',
-      transportUrl: source.addon.transportUrl,
+      transportUrl: browse.addon.transportUrl,
       type,
-      catalogId: source.catalog.id,
-      genre: source.genre,
+      catalogId: browse.catalog.id,
+      genre: browse.genre,
     });
-  }, [source, type]);
-  if (!source || state.status === 'error' || (items !== null && items.length === 0)) return null;
+  }, [browse, type]);
+  if (hidden) return null;
   return (
     <Row
       focusKey={MORE_FOCUS_KEY}
-      title={title}
+      title={t('browsing.similarTitles')}
+      tag={item.genres.slice(0, 2).join(' · ')}
       shape="poster"
       items={items}
       onItemFocus={onItemFocus}
       onItemPress={onItemPress}
-      onSeeAll={onSeeAll}
+      {...(browse ? { onSeeAll } : {})}
+      {...(failed ? { error: t('browsing.similarUnavailable'), onRetry: retry } : {})}
+      visible={visible}
     />
   );
 });

@@ -1,7 +1,15 @@
 import { expect, type Page, test } from '@playwright/test';
 import { FIRST_ROW, mockAddons, SERIES_ROW } from './addons';
 import { mockPlayback, readKv, type SeedPlayed, type SeedProgress, seedStreamAddon } from './play';
-import { APP_URL, expectFocus, expectFocusLabel, press, pressBack, watchErrors } from './tv';
+import {
+  APP_URL,
+  downPastRecommendations,
+  expectFocus,
+  expectFocusLabel,
+  press,
+  pressBack,
+  watchErrors,
+} from './tv';
 
 const CONTINUE_ROW = 'home-continue';
 /** Big Buck Bunny: not the first title on Home, so focus on it means the row came first. */
@@ -553,7 +561,7 @@ test('progress with no card yet, as after an update: Home waits a moment for it 
   // Focus went nowhere else first.
   expect((await focusKeys()).map(([key]) => key)).toEqual([`${CONTINUE_ROW}-tile-0`]);
   await expect(page.locator('section[aria-label="Big Buck Bunny"]:visible')).toBeVisible();
-  await press(page, 'ArrowDown', `${FIRST_ROW}-tile-0`);
+  await downPastRecommendations(page, FIRST_ROW);
   expect(errors).toEqual([]);
 });
 

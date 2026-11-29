@@ -78,13 +78,12 @@ async function fetchPlaylist(url: string): Promise<string | null> {
  * every segment themselves, so the stream's host must allow it (CORS); when
  * even the playlist cannot be read that way, the TV's player gets the link.
  */
-export async function chooseEngine(url: string): Promise<EngineName> {
+export async function chooseEngine(url: string, mime = guessMimeType(url)): Promise<EngineName> {
   // Android's player opens files, HLS and DASH alike, and lists their tracks itself.
   if (isAndroid()) return 'android';
   // Through the stream helper: the playlist can't be read here without the addon's
   // headers, so the TV's player takes it rather than waiting on a read that fails.
   if (requestHeadersFor(url)) return 'native';
-  const mime = guessMimeType(url);
   if (mime === 'application/dash+xml') return canUseMse() ? 'shaka' : 'native';
   if (mime !== 'application/vnd.apple.mpegurl' || !canUseMse()) return 'native';
   const playlist = await fetchPlaylist(url);
@@ -100,25 +99,31 @@ export function fallbackEngine(
   failed: EngineName,
   url: string,
   tried: ReadonlySet<EngineName>,
+  mime = guessMimeType(url),
 ): EngineName | undefined {
   // The WebView's player would only fail on what Android's could not open: the next stream is the better try.
   if (failed === 'android') return undefined;
-  if (guessMimeType(url) !== 'application/vnd.apple.mpegurl') return undefined;
+  if (mime !== 'application/vnd.apple.mpegurl') return undefined;
   const other: EngineName = failed === 'native' ? 'hls.js' : 'native';
   if (tried.has(other) || (other === 'hls.js' && !canUseMse())) return undefined;
   return other;
 }
 
-function create(name: EngineName, video: HTMLVideoElement, listener: EngineListener): Engine {
+function create(
+  name: EngineName,
+  video: HTMLVideoElement,
+  listener: EngineListener,
+  sourceMime?: string,
+): Engine {
   switch (name) {
     case 'hls.js':
       return createHlsEngine(video, listener);
     case 'shaka':
       return createShakaEngine(video, listener);
     case 'android':
-      return createAndroidEngine(video, listener);
+      return createAndroidEngine(video, listener, sourceMime);
     default:
-      return createNativeEngine(video, listener);
+      return createNativeEngine(video, listener, sourceMime);
   }
 }
 
@@ -136,9 +141,9 @@ export function createEngine(
   name: EngineName,
   video: HTMLVideoElement,
   listener: EngineListener,
-  options: { file?: FileHints } = {},
+  options: { file?: FileHints; sourceMime?: string } = {},
 ): Engine {
-  const engine = create(name, video, listener);
+  const engine = create(name, video, listener, options.sourceMime);
   if (name === 'android') return engine;
   const relayed = throughStreamHelper(engine);
   return name === 'native' && options.file

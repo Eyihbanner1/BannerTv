@@ -18,6 +18,13 @@
   margin-bottom: 12px;
 }
 
+/* Leave the bottom safe area clear on LG when Trakt, TMDB and Updates all show. */
+.right.compact > [role='button'] {
+  padding-top: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 10px;
+}
+
 .heading {
   margin-bottom: 24px;
   color: var(--bt-text-subtle);

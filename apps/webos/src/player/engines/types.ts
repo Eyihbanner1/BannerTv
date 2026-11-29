@@ -119,4 +119,8 @@ export interface Engine {
   destroy(): void | Promise<void>;
 }
 
-export type EngineFactory = (video: HTMLVideoElement, listener: EngineListener) => Engine;
+export type EngineFactory = (
+  video: HTMLVideoElement,
+  listener: EngineListener,
+  sourceMime?: string,
+) => Engine;

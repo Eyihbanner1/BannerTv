@@ -140,12 +140,14 @@ test('Home rows lists Live sport, which moves to the top and hides like a row', 
   await press(page, 'ArrowRight', 'settings-profiles');
   await press(page, 'ArrowDown', 'settings-home-rows');
   await press(page, 'Enter', 'home-rows-bannertv-continue-show');
-  // Continue Watching, My List, the first catalog row, then Live sport, as on Home.
+  // Live sport can move above both personal rows and the first catalog row.
   await press(page, 'ArrowDown', 'home-rows-bannertv-my-list-show');
+  await press(page, 'ArrowDown', 'home-rows-bannertv-recommendations-show');
   await press(page, 'ArrowDown', 'home-rows-0-movie-top-show');
   await press(page, 'ArrowDown', 'home-rows-bannertv-live-sport-show');
   await press(page, 'ArrowLeft', 'home-rows-bannertv-live-sport-down');
   await press(page, 'ArrowLeft', 'home-rows-bannertv-live-sport-up');
+  await press(page, 'Enter', 'home-rows-bannertv-live-sport-up');
   await page.keyboard.press('Enter');
   await page.waitForTimeout(150);
   await page.keyboard.press('Enter');

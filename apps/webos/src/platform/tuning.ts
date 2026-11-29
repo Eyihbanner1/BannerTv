@@ -110,7 +110,7 @@ export interface Tuning {
    */
   matcherAt: 'launch' | 'idle';
 
-  // Starting playback. Each default is what shipped before the switch.
+  // Starting playback.
   /**
    * How long focus rests on Watch or an episode before Details asks the
    * addons for its streams. The phone's title page waits 300 ms, as nothing
@@ -131,11 +131,10 @@ export interface Tuning {
    */
   playFirst: boolean;
   /**
-   * A stream auto-play chose that has not said how long it is (loadedmetadata)
-   * this long after it was opened gives way to the next one, as a link that
-   * failed would. 0: no such deadline, only the 30 s one for the first
-   * picture. Never a stream the viewer picked; a big file whose index sits at
-   * its end, on a slow debrid host, can rightly take over 12 s.
+   * When an automatically chosen stream reports no media metadata within
+   * this many milliseconds of loading, try an available backup. A manual
+   * choice or the last stream gets the full 30 s to show its first picture.
+   * Set to 0 to give every stream the full startup time.
    */
   metadataTimeoutMs: number;
 
@@ -196,7 +195,7 @@ export const TUNING_DEFAULTS: Readonly<Tuning> = {
   prefetchRestMs: 1500,
   settleAfterFirstMs: 2000,
   playFirst: false,
-  metadataTimeoutMs: 0,
+  metadataTimeoutMs: 8000,
 
   // Decoding ahead, second round.
   aheadMode: 'decode',

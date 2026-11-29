@@ -1,13 +1,13 @@
 import { phone } from '@brand/tokens/design';
-import { kidsDetailsAllowed, kidsTitleAllowed, moreLikeSource, tmdbImageUrl } from '@bannertv/core';
+import { kidsDetailsAllowed, tmdbImageUrl } from '@bannertv/core';
 import type { MetaDetail, MetaPreview, Video } from '@bannertv/protocol';
-import { addonClient, addonCollection } from '@tv/data/addons';
+import { addonClient } from '@tv/data/addons';
 import { describeAddonError, formatDate, metaFacts } from '@tv/data/describe';
 import { library, watchedSet } from '@tv/data/library';
 import { isWatched, markEpisodes, markFilm } from '@tv/data/marks';
 import { progress } from '@tv/data/playback';
 import { activeProfile, isKidsProfile } from '@tv/data/profiles';
-import { sportsState } from '@tv/data/sports';
+import { useSimilarTitles } from '@tv/data/use-similar-titles';
 import { tmdbClient, useTmdbDetails } from '@tv/data/tmdb';
 import { useQuery } from '@tv/data/use-query';
 import { resolutionLabel } from '@tv/player/describe';
@@ -28,6 +28,7 @@ import {
   type StartReader,
   startReader,
 } from '@tv/screens/details/seasons';
+import { useIsFocused } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -48,6 +49,8 @@ import { Chip } from '../ui/Chip';
 import { ChipRow } from '../ui/ChipRow';
 import { Icon, type IconName, OutlineIcon } from '../ui/icons';
 import { Sheet, SheetOption } from '../ui/Sheet';
+import { readWatchHandoff, type WatchHandoff } from '@bannertv/protocol';
+import { PhoneWatchSheet } from './PhoneWatchSheet';
 import { CastList, GenreLinks } from './TitleLinks';
 import { colors, gutter, radius, space, touch, type } from '../ui/theme';
 import { Row, type RowItem } from '../ui/Row';
@@ -129,60 +132,48 @@ function StreamReady({ type: titleType, videoId }: { type: string; videoId: stri
   );
 }
 
-const MORE_ITEMS = 20;
-
-/**
- * "More Drama from Cinemeta" under the episodes, with the TV's More like this rule (core's
- * moreLikeSource): a catalog that lists the title's first genre, its own addon first, sport
- * catalogs passed over.
- */
-function MoreFrom({ item, titleType }: { item: MetaPreview; titleType: string }) {
+function SimilarRow({ item }: { item: MetaPreview }) {
   const { t } = useTranslation();
-  const collection = useSyncExternalStore(addonCollection.subscribe, addonCollection.get);
-  const sports = useSyncExternalStore(sportsState.subscribe, sportsState.get);
-  const source = useMemo(
-    () =>
-      collection.ready && sports.ready
-        ? moreLikeSource(collection.addons, item, titleType, sports.homeLeaveOut)
-        : undefined,
-    // The title's genres and id decide it; the rest of the item may refresh underneath.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [collection, sports.ready, sports.homeLeaveOut, item.id, item.genres[0], titleType],
+  const active = useIsFocused();
+  const { available, items, failed, browse, retry } = useSimilarTitles(item, active);
+  const tiles = useMemo<RowItem[] | null>(
+    () => items?.map((other) => ({ item: other, key: `${other.type}:${other.id}` })) ?? null,
+    [items],
   );
-  const query = useMemo(
-    () =>
-      source
-        ? addonClient.catalog(source.addon, titleType, source.catalog.id, [['genre', source.genre]])
-        : null,
-    [source, titleType],
-  );
-  const state = useQuery(query);
-  const items = useMemo<RowItem[] | null>(() => {
-    if (!state.data) return null;
-    const kids = isKidsProfile();
-    return state.data
-      .filter((other) => other.id !== item.id && (!kids || kidsTitleAllowed(other, true)))
-      .slice(0, MORE_ITEMS)
-      .map((other, index) => ({ item: other, key: `${index}:${other.id}` }));
-  }, [state.data, item.id]);
-  if (!source || state.status === 'error' || items?.length === 0) return null;
-  const title = t('phone.moreFrom', { genre: source.genre, addon: source.addon.manifest.name });
+  if (!available || (!failed && items?.length === 0)) return null;
   return (
     <Row
-      title={title}
-      items={items}
+      title={t('browsing.similarTitles')}
+      tag={item.genres.slice(0, 2).join(' · ')}
+      items={tiles}
       shape="poster"
       onPress={(entry) => openTitle(entry.item)}
-      seeAllLabel={t('home.seeAll')}
-      onSeeAll={() =>
-        openCatalog({
-          transportUrl: source.addon.transportUrl,
-          type: titleType,
-          catalogId: source.catalog.id,
-          genre: source.genre,
-          title,
-        })
-      }
+      {...(failed
+        ? {
+            footer: (
+              <View style={styles.actions}>
+                <Text style={styles.body}>{t('browsing.similarUnavailable')}</Text>
+                <Button label={t('common.tryAgain')} onPress={retry} />
+              </View>
+            ),
+          }
+        : {})}
+      {...(browse
+        ? {
+            seeAllLabel: t('home.seeAll'),
+            onSeeAll: () =>
+              openCatalog({
+                transportUrl: browse.addon.transportUrl,
+                type: item.type,
+                catalogId: browse.catalog.id,
+                genre: browse.genre,
+                title: t('phone.moreFrom', {
+                  genre: browse.genre,
+                  addon: browse.addon.manifest.name,
+                }),
+              }),
+          }
+        : {})}
     />
   );
 }
@@ -369,6 +360,18 @@ export function TitleScreen({
   const seasonExtras = useQuery(seasonQuery).data;
   // The episode long-pressed, while its sheet shows what marking it offers.
   const [held, setHeld] = useState<Video | null>(null);
+  const [handoff, setHandoff] = useState<WatchHandoff | null>(null);
+  const handoffFor = (videoId: string | null) =>
+    !kids && videoId
+      ? readWatchHandoff({
+          type: titleType,
+          metaId: id,
+          videoId,
+          startAt: Math.floor(progress.resumeAt(videoId) ?? 0),
+        })
+      : undefined;
+  const primaryHandoff = handoffFor(primaryVideoId);
+  const heldHandoff = handoffFor(held?.id ?? null);
   const offer: MarkOffer | null = held && season ? markOffer(held, season, isWatched, now) : null;
   const route = { metaId: id, type: titleType };
 
@@ -472,6 +475,9 @@ export function TitleScreen({
           {primaryVideoId !== null && kidsAllowed ? (
             <StreamReady type={titleType} videoId={primaryVideoId} />
           ) : null}
+          {primaryHandoff && (
+            <Button label={t('phoneWatch.send')} onPress={() => setHandoff(primaryHandoff)} />
+          )}
           <View style={styles.actionRow}>
             {watchVideoId !== null && resumeAt !== undefined ? (
               <ActionTile
@@ -585,7 +591,9 @@ export function TitleScreen({
         keyExtractor={(video, index) => `${index}:${video.id}`}
         ListHeaderComponent={header}
         ListFooterComponent={
-          kidsAllowed ? <MoreFrom item={item} titleType={titleType} /> : undefined
+          kidsAllowed ? (
+            <SimilarRow item={item.genres.length ? item : (preview ?? item)} />
+          ) : undefined
         }
         renderItem={({ item: video, index }) => (
           <EpisodeRow
@@ -603,6 +611,7 @@ export function TitleScreen({
         initialNumToRender={8}
         windowSize={9}
       />
+      {handoff && <PhoneWatchSheet offer={handoff} onClose={() => setHandoff(null)} />}
       <Sheet
         visible={offer !== null}
         {...(held
@@ -612,6 +621,15 @@ export function TitleScreen({
       >
         {offer ? (
           <>
+            {heldHandoff && (
+              <SheetOption
+                label={t('phoneWatch.send')}
+                onPress={() => {
+                  setHeld(null);
+                  setHandoff(heldHandoff);
+                }}
+              />
+            )}
             <SheetOption
               label={offer.watched ? t('browsing.markUnwatched') : t('browsing.markWatched')}
               onPress={() => onMark(false)}

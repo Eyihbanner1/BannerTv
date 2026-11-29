@@ -26,16 +26,19 @@ const readLayout = (): HomeLayout | null => (homeLayout.loaded() ? homeLayout.ge
  */
 const LIVE_SPORT_PLACE = 2;
 
+export const RECOMMENDATIONS_LINE = 'bannertv:recommendations';
+
 /**
  * Home's own lines and where each sits until it is moved: Continue Watching
- * first (it can be hidden, not moved), My List under it, and Live sport,
- * while a sports addon is installed, third.
+ * first (it can be hidden, not moved), then My List and a grown-up profile's
+ * recommendations. Live sport has a place while a sports addon is installed.
  */
 export function homeOwnLines(sportShown: boolean, continueFilled: boolean): OwnLine[] {
   const lines: OwnLine[] = [
     { id: CONTINUE_LINE, place: 0, fixed: true },
     { id: MY_LIST_LINE, place: 0 },
   ];
+  if (!isKidsProfile()) lines.push({ id: RECOMMENDATIONS_LINE, place: 0 });
   if (sportShown) {
     lines.push({
       id: LIVE_SPORT_LINE,

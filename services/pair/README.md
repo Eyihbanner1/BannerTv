@@ -38,3 +38,7 @@ Wrangler prints the address, `https://pair.<account subdomain>.workers.dev`; Ban
 Deploy the relay before a TV build that asks for key sessions goes out. A TV that asks an older relay gets an addon session with no `kind`, and shows SubDL's own key page instead of its phone code, so either order is safe, but the phone way works only once both are out.
 
 The free Workers plan covers a person or a household: each pairing makes one request every three seconds while its screen is open.
+
+## Play from phone
+
+On a grown-up TV profile, Settings → Play from phone opens a single-use session (`?for=watch`). From a title in the BannerTV phone app, tap Play on my TV and enter the code shown on the destination TV. For another episode, long-press it and choose Play on my TV. The phone sends the movie or series ID, video ID and saved position in seconds. The TV checks the title and episode against its own addons and waits for the viewer to press Watch or Resume. The session lasts up to ten minutes and stops polling when the viewer closes the receiving screen.

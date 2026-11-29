@@ -130,6 +130,13 @@ export const createHlsEngine: EngineFactory = (video, listener) => {
       maxBufferLength: 15,
       maxMaxBufferLength: 30,
       backBufferLength: 10,
+      // React to a slow segment promptly, and leave room for bitrate peaks before
+      // climbing again. hls.js chooses the next compatible segment on the same timeline.
+      abrEwmaFastLive: 2,
+      abrEwmaFastVoD: 2,
+      abrBandWidthFactor: 0.85,
+      abrBandWidthUpFactor: 0.7,
+      maxStarvationDelay: 1,
     });
     hls = instance;
     let recoveries = 0;

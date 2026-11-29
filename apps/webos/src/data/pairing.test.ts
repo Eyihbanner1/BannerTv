@@ -106,6 +106,33 @@ describe('createPairing', () => {
   beforeEach(() => vi.useFakeTimers({ now: new Date('2026-10-27T12:00:00Z') }));
   afterEach(() => vi.useRealTimers());
 
+  it('collects one watch request and ignores it if the receiving screen was closed', async () => {
+    const watch = { type: 'movie', metaId: 'tt1', videoId: 'tt1', startAt: 12 };
+    const request = vi.fn(
+      async (url: RequestInfo | URL) =>
+        new Response(
+          JSON.stringify(
+            String(url).endsWith('?for=watch')
+              ? { kind: 'watch', code: 'ABC234', secret: 'local', expiresIn: 600 }
+              : { status: 'sent', watch },
+          ),
+        ),
+    );
+    const pairing = createPairing({ kind: 'watch', service: SERVICE, fetch: request, pollMs: 3 });
+    const received = vi.fn();
+    pairing.onWatch(received);
+    pairing.start();
+    await settle();
+    await vi.advanceTimersByTimeAsync(30);
+    expect(received).toHaveBeenCalledExactlyOnceWith(watch);
+    expect(request).toHaveBeenCalledTimes(2);
+    pairing.start();
+    await settle();
+    pairing.stop();
+    await vi.advanceTimersByTimeAsync(30);
+    expect(received).toHaveBeenCalledTimes(1);
+  });
+
   it('opens a session, waits for the phone, hands over the address and opens a new code', async () => {
     const relay = fakeRelay();
     const received: string[] = [];

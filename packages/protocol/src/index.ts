@@ -45,3 +45,4 @@ export type {
   SubtitlesResponse,
   Video,
 } from './types';
+export { handoffMatches, readWatchHandoff, type WatchHandoff } from './watch-handoff';

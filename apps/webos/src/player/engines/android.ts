@@ -139,7 +139,7 @@ function playable(tracks: AndroidTrack[]): AndroidTrack[] {
  * viewer's style, as files from addons are; Android draws only picture
  * subtitles (PGS, VobSub, DVB) itself, under the page.
  */
-export const createAndroidEngine: EngineFactory = (video, listener) => {
+export const createAndroidEngine: EngineFactory = (video, listener, sourceMime) => {
   let position = 0;
   /** performance.now() when `position` was read. */
   let positionAt = 0;
@@ -384,7 +384,7 @@ export const createAndroidEngine: EngineFactory = (video, listener) => {
       cueHistory = [];
       if (!loaded) attach();
       loaded = true;
-      const mime = guessMimeType(url);
+      const mime = sourceMime ?? guessMimeType(url);
       const headers = requestHeadersFor(url);
       loadId = ++loads;
       sendPlayerCommand({

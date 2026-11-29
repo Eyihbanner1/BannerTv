@@ -30,7 +30,7 @@ class FakePlayer {
   getTextTracks = () => [];
   isDynamic = () => FakePlayer.dynamic;
   seekRange = () => ({ start: 50, end: 290 });
-  load = () => Promise.resolve();
+  load = vi.fn(() => Promise.resolve());
   destroy = () => Promise.resolve();
 }
 
@@ -102,6 +102,14 @@ describe('the Shaka engine', () => {
     await engine.load('https://media.example.com/manifest.mpd', 0);
     expect(FakePlayer.created).toHaveLength(1);
     expect(video.play).toHaveBeenCalled();
+  });
+
+  it('passes the DASH MIME directly, so an opaque endpoint needs no type probe', async () => {
+    script.finish();
+    const engine = createShakaEngine(video, listener);
+    const endpoint = 'https://media.example.com/play/123';
+    await engine.load(endpoint, 24);
+    expect(FakePlayer.created[0]!.load).toHaveBeenCalledWith(endpoint, 24, 'application/dash+xml');
   });
 
   it('counts a dynamic manifest as live, whatever length Shaka gives the video', async () => {

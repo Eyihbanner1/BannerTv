@@ -616,9 +616,10 @@ test('Home rows hides and moves rows for this profile only', async ({ page }) =>
   await openSettings(page);
   await press(page, 'ArrowRight', 'settings-profiles');
   await press(page, 'ArrowDown', 'settings-home-rows');
-  // Continue Watching and My List come first; the catalogs follow.
+  // The personal rows come first; the catalogs follow.
   await press(page, 'Enter', 'home-rows-bannertv-continue-show');
   await press(page, 'ArrowDown', 'home-rows-bannertv-my-list-show');
+  await press(page, 'ArrowDown', 'home-rows-bannertv-recommendations-show');
   const top = 'home-rows-0-movie-top';
   // Hide the first catalog row, then move the series row up above it.
   await press(page, 'ArrowDown', `${top}-show`);

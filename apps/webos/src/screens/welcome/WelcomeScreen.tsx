@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import lockupUrl from '../../../../../brand/logo/bannertv-lockup-horizontal.svg';
 import { openSection, push } from '../../app/router';
 import { Button } from '../../components/Button';
-import { activeProfileId } from '../../data/profiles';
+import { activeProfileId, isKidsProfile } from '../../data/profiles';
 import { accountSection, accountState, checkAccountSection, openAccount } from '../../data/sync';
 import { syncOn } from '../../data/sync-clock';
 import { finishWelcome } from '../../data/welcome';
@@ -39,7 +39,9 @@ export function WelcomeScreen() {
   // it: a screen whose localStorage lost the welcome may still be in an account, or part
   // way into one.
   const account = useSyncExternalStore(accountState.subscribe, accountState.get);
-  const isMain = activeProfileId.get() === MAIN_PROFILE_ID;
+  const profileId = activeProfileId.get();
+  const isMain = profileId === MAIN_PROFILE_ID;
+  const canConnect = profileId !== null && !isKidsProfile();
   const offerAccount =
     isMain &&
     section.shown &&
@@ -63,7 +65,9 @@ export function WelcomeScreen() {
           <img className={styles.lockup} src={lockupUrl} alt="BannerTV" />
           <h1 className={styles.title}>{t('welcome.title')}</h1>
           <p className={styles.lead}>{t('welcome.lead')}</p>
-          <p className={styles.ready}>{t('welcome.ready')}</p>
+          <p className={styles.ready}>
+            {t(isKidsProfile() ? 'welcome.kidsReady' : 'welcome.tvReady')}
+          </p>
           <div className={styles.notice}>
             <h2 className={styles.noticeTitle}>{t('welcome.noticeTitle')}</h2>
             <p>{t('welcome.notice')}</p>
@@ -72,18 +76,20 @@ export function WelcomeScreen() {
             <Button
               variant="primary"
               focusKey="welcome-start"
-              label={t('welcome.start')}
+              label={t('welcome.browseCatalogue')}
               onPress={finishWelcome}
             />
-            <Button
-              focusKey="welcome-add"
-              label={t('welcome.addAddon')}
-              onPress={() => {
-                requestInstallDialog();
-                openSection('addons');
-                finishWelcome();
-              }}
-            />
+            {canConnect && (
+              <Button
+                focusKey="welcome-add"
+                label={t('welcome.connectSource')}
+                onPress={() => {
+                  requestInstallDialog();
+                  openSection('addons');
+                  finishWelcome();
+                }}
+              />
+            )}
           </div>
         </div>
         {offerAccount && (
