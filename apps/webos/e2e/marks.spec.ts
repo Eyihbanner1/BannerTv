@@ -1,7 +1,16 @@
 import { expect, type Page, test } from '@playwright/test';
 import { FIRST_ROW, mockAddons, SERIES_ROW } from './addons';
 import { mockPlayback, readKv, type SeedPlayed, seedStreamAddon } from './play';
-import { APP_URL, expectFocus, expectFocusLabel, press, pressBack, watchErrors } from './tv';
+import {
+  APP_URL,
+  downPastRecommendations,
+  focusCatalogTitle,
+  expectFocus,
+  expectFocusLabel,
+  press,
+  pressBack,
+  watchErrors,
+} from './tv';
 
 const CONTINUE_ROW = 'home-continue';
 /** Morevna Project, whose first season has eight episodes and second three. */
@@ -67,8 +76,9 @@ test('Details opens a series at the episode after the one finished, with Next on
     'aria-label',
     /^Morevna Project, Next: S2:E1/,
   );
-  await press(page, 'ArrowDown', `${FIRST_ROW}-tile-0`);
+  await downPastRecommendations(page, FIRST_ROW);
   await press(page, 'ArrowDown', `${SERIES_ROW}-tile-0`);
+  await focusCatalogTitle(page, SERIES_ROW, 'Morevna Project');
   // Focus is on that episode, in season 2, with the button saying so.
   await press(page, 'Enter', 'details-episodes-0');
   await expect(page.locator('[data-focus-key="details-start"]')).toHaveText('Next: S2:E1');
@@ -108,8 +118,9 @@ test('Back from the episode Details opened on, far down the season, returns to i
   await mockPlayback(page);
   await page.goto(APP_URL);
   await expectFocus(page, `${CONTINUE_ROW}-tile-0`);
-  await press(page, 'ArrowDown', `${FIRST_ROW}-tile-0`);
+  await downPastRecommendations(page, FIRST_ROW);
   await press(page, 'ArrowDown', `${SERIES_ROW}-tile-0`);
+  await focusCatalogTitle(page, SERIES_ROW, 'Morevna Project');
   // The last of season 1's eight, below the five in view at the top.
   await press(page, 'Enter', 'details-episodes-7');
   // Played straight away, without moving in the list first.

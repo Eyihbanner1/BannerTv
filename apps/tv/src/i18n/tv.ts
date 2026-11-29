@@ -22,6 +22,7 @@ const TV = {
   continueEyebrow: 'Continue watching',
   findingStream: 'Finding the best stream',
   more: 'More',
+  moreTitles: 'Load more titles',
   sources: 'Streams',
   quality: 'Quality',
   leave: 'Leave the player',
@@ -31,7 +32,7 @@ const TV = {
   myListEmptyLead: 'Press My List on any title to keep it here.',
   soonTitle: '{{section}} is coming to this app',
   soonLead:
-    'This native test build has Home, Details, the player and Settings. {{section}} works in the BannerTV app beside it for now.',
+    'This native test build has Home, Discover, Details, the player and Settings. {{section}} works in the BannerTV app beside it for now.',
   settings: {
     title: 'Settings',
     profiles: 'Profiles',

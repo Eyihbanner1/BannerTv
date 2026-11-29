@@ -9,6 +9,7 @@ import { top } from './nav/stack';
 import { DetailsScreen } from './screens/details/DetailsScreen';
 import { StreamsScreen } from './screens/details/StreamsScreen';
 import { HomeScreen } from './screens/home/HomeScreen';
+import { DiscoverScreen } from './screens/DiscoverScreen';
 import { LibraryScreen } from './screens/LibraryScreen';
 import { PlayerScreen } from './player/PlayerScreen';
 import { SettingsScreen } from './screens/settings/SettingsScreen';
@@ -21,6 +22,7 @@ function Screen({ route, active }: { route: Route; active: boolean }) {
   switch (route.name) {
     case 'section':
       if (route.section === 'home') return <HomeScreen active={active} fromNav={!!route.fromNav} />;
+      if (route.section === 'discover') return <DiscoverScreen active={active} />;
       if (route.section === 'library')
         return <LibraryScreen active={active} fromNav={!!route.fromNav} />;
       return <SoonScreen section={route.section} active={active} />;

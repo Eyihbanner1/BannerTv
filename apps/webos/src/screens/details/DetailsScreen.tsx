@@ -527,7 +527,7 @@ export function DetailsScreen({ type, id, preview, video, visit }: DetailsScreen
           {item && kidsAllowed && !failed && (
             <div className={isMovie ? `${styles.more} ${styles.moreWide}` : styles.more}>
               <MoreLikeThis
-                item={item}
+                item={item.genres.length ? item : (preview ?? item)}
                 type={type}
                 visible={isMovie ? undefined : MORE_BESIDE_EPISODES}
                 onFocus={onMoreFocus}

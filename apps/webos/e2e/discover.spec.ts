@@ -1,9 +1,51 @@
 import { expect, test } from '@playwright/test';
 import { FIRST_ROW, mockAddons } from './addons';
+import { seedStreamAddon } from './play';
 import { APP_URL, expectFocus, openSection, press, pressBack, railSections } from './tv';
 
 const picker = (page: import('@playwright/test').Page, key: string) =>
   page.locator(`[data-focus-key="discover-${key}"]`);
+
+test('Discover ranks each page for the profile without losing titles or moving the focused poster', async ({
+  page,
+}) => {
+  const metas = (start: number) =>
+    Array.from({ length: 14 }, (_, index) => ({
+      id: `tt${start + index}`,
+      type: 'movie',
+      name: `Film ${start + index}`,
+      genres: [index === 4 ? 'Mystery' : 'Comedy'],
+    }));
+  const reply = (start: number) => ({
+    json: { metas: metas(start) },
+    headers: { 'access-control-allow-origin': '*' },
+  });
+  const requests = await mockAddons(page, {
+    catalogs: {
+      'movie/top': (route) => route.fulfill(reply(1)),
+      'movie/top/skip=14': (route) => route.fulfill(reply(15)),
+    },
+  });
+  const seen = { type: 'movie' as const, videoId: 'tt100', metaId: 'tt100' };
+  const card = { ...seen, name: 'Old mystery', genres: ['Mystery'] };
+  await seedStreamAddon(page, {
+    progress: [{ ...seen, watched: true, position: 3600, duration: 3600 }],
+    played: [card],
+  });
+  await page.goto(APP_URL);
+  await expect(page.locator('[data-focus-key^="home-"][data-focused="true"]')).toHaveCount(1);
+  await openSection(page, 'discover');
+  const tile = (index: number) => page.locator(`[data-focus-key="discover-tile-${index}"]`);
+  await expect(tile(0)).toHaveAttribute('aria-label', 'Film 5');
+  await expect(tile(1)).toHaveAttribute('aria-label', 'Film 1');
+  await press(page, 'ArrowDown', 'discover-tile-7');
+  await expect.poll(() => requests.catalogs).toContain('movie/top/skip=14');
+  await expectFocus(page, 'discover-tile-7');
+  await expect(tile(7)).toHaveAttribute('aria-label', 'Film 8');
+  await press(page, 'ArrowDown', 'discover-tile-14');
+  await expect(tile(14)).toHaveAttribute('aria-label', 'Film 19');
+  await expect(tile(15)).toHaveAttribute('aria-label', 'Film 15');
+});
 
 test('Discover pages through a catalog and filters it by genre', async ({ page }) => {
   const requests = await mockAddons(page);

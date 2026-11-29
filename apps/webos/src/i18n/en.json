@@ -38,6 +38,7 @@
     "loadingTile": "Loading",
     "seeAll": "See all",
     "continueWatching": "Continue watching",
+    "recommendedForYou": "Recommended for you",
     "episodeNote": "S{{season}}:E{{episode}}",
     "nextEpisodeNote": "Next: S{{season}}:E{{episode}}",
     "nextNote": "Next episode",
@@ -838,6 +839,7 @@
     "hidden": "Hidden",
     "continueNote": "Always first",
     "myListNote": "Your list, newest first",
+    "recommendationsNote": "Films and series based on what this profile watches",
     "liveSportNote": "Matches live now on your sports addons"
   },
   "library": {
@@ -1095,6 +1097,8 @@
     "notStarted": "BannerTV {{version}} didn't start on this TV, so it runs the build installed here."
   },
   "browsing": {
+    "similarTitles": "Similar titles",
+    "similarUnavailable": "The sources for similar titles couldn’t be reached.",
     "play": "Play",
     "playEpisode": "Play S{{season}}:E{{episode}}",
     "outOn": "Not out yet. Out on {{date}}",

@@ -1,13 +1,13 @@
 import { phone } from '@brand/tokens/design';
-import { kidsDetailsAllowed, kidsTitleAllowed, moreLikeSource, tmdbImageUrl } from '@bannertv/core';
+import { kidsDetailsAllowed, tmdbImageUrl } from '@bannertv/core';
 import type { MetaDetail, MetaPreview, Video } from '@bannertv/protocol';
-import { addonClient, addonCollection } from '@tv/data/addons';
+import { addonClient } from '@tv/data/addons';
 import { describeAddonError, formatDate, metaFacts } from '@tv/data/describe';
 import { library, watchedSet } from '@tv/data/library';
 import { isWatched, markEpisodes, markFilm } from '@tv/data/marks';
 import { progress } from '@tv/data/playback';
 import { activeProfile, isKidsProfile } from '@tv/data/profiles';
-import { sportsState } from '@tv/data/sports';
+import { useSimilarTitles } from '@tv/data/use-similar-titles';
 import { tmdbClient, useTmdbDetails } from '@tv/data/tmdb';
 import { useQuery } from '@tv/data/use-query';
 import { resolutionLabel } from '@tv/player/describe';
@@ -28,6 +28,7 @@ import {
   type StartReader,
   startReader,
 } from '@tv/screens/details/seasons';
+import { useIsFocused } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -129,60 +130,48 @@ function StreamReady({ type: titleType, videoId }: { type: string; videoId: stri
   );
 }
 
-const MORE_ITEMS = 20;
-
-/**
- * "More Drama from Cinemeta" under the episodes, with the TV's More like this rule (core's
- * moreLikeSource): a catalog that lists the title's first genre, its own addon first, sport
- * catalogs passed over.
- */
-function MoreFrom({ item, titleType }: { item: MetaPreview; titleType: string }) {
+function SimilarRow({ item }: { item: MetaPreview }) {
   const { t } = useTranslation();
-  const collection = useSyncExternalStore(addonCollection.subscribe, addonCollection.get);
-  const sports = useSyncExternalStore(sportsState.subscribe, sportsState.get);
-  const source = useMemo(
-    () =>
-      collection.ready && sports.ready
-        ? moreLikeSource(collection.addons, item, titleType, sports.homeLeaveOut)
-        : undefined,
-    // The title's genres and id decide it; the rest of the item may refresh underneath.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [collection, sports.ready, sports.homeLeaveOut, item.id, item.genres[0], titleType],
+  const active = useIsFocused();
+  const { available, items, failed, browse, retry } = useSimilarTitles(item, active);
+  const tiles = useMemo<RowItem[] | null>(
+    () => items?.map((other) => ({ item: other, key: `${other.type}:${other.id}` })) ?? null,
+    [items],
   );
-  const query = useMemo(
-    () =>
-      source
-        ? addonClient.catalog(source.addon, titleType, source.catalog.id, [['genre', source.genre]])
-        : null,
-    [source, titleType],
-  );
-  const state = useQuery(query);
-  const items = useMemo<RowItem[] | null>(() => {
-    if (!state.data) return null;
-    const kids = isKidsProfile();
-    return state.data
-      .filter((other) => other.id !== item.id && (!kids || kidsTitleAllowed(other, true)))
-      .slice(0, MORE_ITEMS)
-      .map((other, index) => ({ item: other, key: `${index}:${other.id}` }));
-  }, [state.data, item.id]);
-  if (!source || state.status === 'error' || items?.length === 0) return null;
-  const title = t('phone.moreFrom', { genre: source.genre, addon: source.addon.manifest.name });
+  if (!available || (!failed && items?.length === 0)) return null;
   return (
     <Row
-      title={title}
-      items={items}
+      title={t('browsing.similarTitles')}
+      tag={item.genres.slice(0, 2).join(' · ')}
+      items={tiles}
       shape="poster"
       onPress={(entry) => openTitle(entry.item)}
-      seeAllLabel={t('home.seeAll')}
-      onSeeAll={() =>
-        openCatalog({
-          transportUrl: source.addon.transportUrl,
-          type: titleType,
-          catalogId: source.catalog.id,
-          genre: source.genre,
-          title,
-        })
-      }
+      {...(failed
+        ? {
+            footer: (
+              <View style={styles.actions}>
+                <Text style={styles.body}>{t('browsing.similarUnavailable')}</Text>
+                <Button label={t('common.tryAgain')} onPress={retry} />
+              </View>
+            ),
+          }
+        : {})}
+      {...(browse
+        ? {
+            seeAllLabel: t('home.seeAll'),
+            onSeeAll: () =>
+              openCatalog({
+                transportUrl: browse.addon.transportUrl,
+                type: item.type,
+                catalogId: browse.catalog.id,
+                genre: browse.genre,
+                title: t('phone.moreFrom', {
+                  genre: browse.genre,
+                  addon: browse.addon.manifest.name,
+                }),
+              }),
+          }
+        : {})}
     />
   );
 }
@@ -585,7 +574,9 @@ export function TitleScreen({
         keyExtractor={(video, index) => `${index}:${video.id}`}
         ListHeaderComponent={header}
         ListFooterComponent={
-          kidsAllowed ? <MoreFrom item={item} titleType={titleType} /> : undefined
+          kidsAllowed ? (
+            <SimilarRow item={item.genres.length ? item : (preview ?? item)} />
+          ) : undefined
         }
         renderItem={({ item: video, index }) => (
           <EpisodeRow

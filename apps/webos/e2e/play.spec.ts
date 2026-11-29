@@ -24,6 +24,8 @@ import {
 import {
   addStorageInitScript,
   APP_URL,
+  downPastRecommendations,
+  focusCatalogTitle,
   expectFocus,
   focusedKey,
   openSection,
@@ -100,7 +102,8 @@ async function routeDemoFilms(page: Page) {
 async function openResumableMovie(page: Page) {
   await page.goto(APP_URL);
   await expectFocus(page, 'home-continue-tile-0');
-  await press(page, 'ArrowDown', `${FIRST_ROW}-tile-0`);
+  await downPastRecommendations(page, FIRST_ROW);
+  await focusCatalogTitle(page, FIRST_ROW, 'Elephants Dream');
   await press(page, 'Enter', 'details-watch');
   await expect(page.locator('section[aria-label="Elephants Dream"]:visible')).toBeVisible();
 }

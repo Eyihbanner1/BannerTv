@@ -14,8 +14,8 @@ Android TV app and does not replace it.
 - `src/ui`: the focus ring, tiles, rows, buttons, sheets and the 1920 to device scale. Sizes,
   colours, motion and easing come from `brand/tokens/design.json`; `pnpm tokens` rebuilds the CSS
   and TypeScript made from it.
-- `src/screens`: Home, title details, All streams, My List, Settings, "Who's watching?" and the
-  welcome. Search, Discover and Sports say they are coming, in this build.
+- `src/screens`: Home, Discover, title details, All streams, My List, Settings, "Who's watching?" and
+  the welcome. Search and Sports are still in development.
 - `src/player`: the player's controls, tracks and quality sheets, Up Next and "Still watching?".
   The playback session, stream finder, subtitles and scrobbling are the LG app's, unchanged.
 

@@ -17,7 +17,7 @@ import { useScreenFocus } from '../../app/use-screen-focus';
 import { Button } from '../../components/Button';
 import { addonCollection } from '../../data/addons';
 import { typeLabel } from '../../data/describe';
-import { homeOwnLines } from '../../data/home-board';
+import { homeOwnLines, RECOMMENDATIONS_LINE } from '../../data/home-board';
 import { homeLayout } from '../../data/library';
 import { sportsState } from '../../data/sports';
 import { canSlide } from '../../platform/input-mode';
@@ -36,11 +36,13 @@ const NO_ROWS: readonly BoardRow[] = [];
 const OWN_NAMES: Record<string, string> = {
   [CONTINUE_LINE]: 'home.continueWatching',
   [MY_LIST_LINE]: 'library.myList',
+  [RECOMMENDATIONS_LINE]: 'home.recommendedForYou',
   [LIVE_SPORT_LINE]: 'sports.liveRow',
 };
 const OWN_NOTES: Record<string, string> = {
   [CONTINUE_LINE]: 'homeRows.continueNote',
   [MY_LIST_LINE]: 'homeRows.myListNote',
+  [RECOMMENDATIONS_LINE]: 'homeRows.recommendationsNote',
   [LIVE_SPORT_LINE]: 'homeRows.liveSportNote',
 };
 
