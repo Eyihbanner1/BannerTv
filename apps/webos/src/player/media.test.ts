@@ -12,6 +12,16 @@ import {
 } from './media';
 
 describe('guessMimeType', () => {
+  it('uses an addon playlist filename on opaque URLs and preserves explicit file types', () => {
+    const url = 'https://streams.example/watch/123?redirect=1';
+    expect(guessMimeType(url, 'master.M3U8')).toBe('application/vnd.apple.mpegurl');
+    expect(guessMimeType(url, 'event.mpd')).toBe('application/dash+xml');
+    expect(guessMimeType(url, 'release.mkv')).toBe('video/mp4');
+    expect(guessMimeType('https://streams.example/video.mp4', 'master.m3u8')).toBe('video/mp4');
+    expect(guessMimeType('https://streams.example/play.m3u8', 'event.mpd')).toBe(
+      'application/vnd.apple.mpegurl',
+    );
+  });
   it.each([
     ['https://example.com/a.mkv', 'video/x-matroska'],
     ['https://example.com/a.MP4?token=1', 'video/mp4'],

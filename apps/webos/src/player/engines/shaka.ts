@@ -220,6 +220,14 @@ export const createShakaEngine: EngineFactory = (video, listener) => {
         // Shaka's forward buffer is already small; keep less behind, for TVs
         // with 1.5 GB shared by everything.
         streaming: { bufferBehind: 10 },
+        // Reconsider the next segment sooner on a changing connection. A comfortable
+        // margin before going higher avoids bouncing between pictures. Keep buffered video.
+        abr: {
+          switchInterval: 4,
+          bandwidthDowngradeTarget: 0.85,
+          bandwidthUpgradeTarget: 0.7,
+          clearBufferSwitch: false,
+        },
         textDisplayFactory: () =>
           new CueHandoff((cues) => {
             const track = activeText();
@@ -234,7 +242,9 @@ export const createShakaEngine: EngineFactory = (video, listener) => {
         instance.addEventListener(type, tracksChanged),
       );
       try {
-        await instance.load(url, startAt > 0 ? startAt : undefined);
+        // This engine is DASH-only. An opaque URL cannot identify the manifest and
+        // some addons reject HEAD or return a generic HTTP Content-Type.
+        await instance.load(url, startAt > 0 ? startAt : undefined, 'application/dash+xml');
       } catch (error) {
         if (player === instance) report(listener, error);
         return;

@@ -539,21 +539,34 @@ export function qualityChoices(
  * stream that names only other languages than the one heard now: a switch
  * the viewer did not ask for must not change what they hear. Among the rest
  * the likeliest to play well, then one in the language heard or probably
- * so, then the order given. Undefined when none is left.
+ * so, then the same release and source family to preserve timing, then the order given.
+ * Undefined when none is left.
  */
 export function closestCandidate(
   ordered: readonly StreamEntry[],
   reference: QualityReference,
 ): StreamEntry | undefined {
   const heard = heardLanguages(reference);
+  const playing = releaseOf(reference.entry);
+  const playingWithWarning = isSevere(reference.entry);
   let best: StreamEntry | undefined;
   let bestKey: Key = [];
   for (let index = 0; index < ordered.length; index++) {
     const entry = ordered[index]!;
-    if (isClip(entry, reference)) continue;
+    if (isClip(entry, reference) || (!playingWithWarning && isSevere(entry))) continue;
     const fit = languageFit(entry.facts, heard);
     if (fit === OTHER_LANGUAGES) continue;
-    const key = [playGroup(entry), fit === UNSTATED ? 1 : 0, index];
+    const release = releaseOf(entry);
+    const sameRelease =
+      same(release.group, playing.group) ||
+      (entry.addonId === reference.entry.addonId && same(release.binge, playing.binge));
+    const key = [
+      playGroup(entry),
+      fit === UNSTATED ? 1 : 0,
+      sameRelease ? 0 : 1,
+      same(release.family, playing.family) ? 0 : 1,
+      index,
+    ];
     if (best === undefined || compareKeys(key, bestKey) < 0) {
       best = entry;
       bestKey = key;

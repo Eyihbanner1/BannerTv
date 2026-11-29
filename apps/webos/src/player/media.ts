@@ -2,13 +2,20 @@
  * Media helpers shared by the player and the playback lab. Pure functions, tested off-device.
  */
 
-export function guessMimeType(url: string): string {
+export function guessMimeType(url: string, filename?: string): string {
   const path = (url.split(/[?#]/)[0] ?? '').toLowerCase();
   if (path.endsWith('.m3u8')) return 'application/vnd.apple.mpegurl';
   if (path.endsWith('.mpd')) return 'application/dash+xml';
   if (path.endsWith('.mkv')) return 'video/x-matroska';
   if (path.endsWith('.webm')) return 'video/webm';
   if (path.endsWith('.ts') || path.endsWith('.m2ts')) return 'video/mp2t';
+  // Signed playback endpoints often have no media extension. The addon may still name
+  // the playlist; don't let that hint override a URL explicitly pointing at a video file.
+  if (filename && !/\.(?:mp4|m4v|mov|avi|wmv|flv|mpg|mpeg|iso)$/.test(path)) {
+    const name = filename.toLowerCase();
+    if (name.endsWith('.m3u8')) return 'application/vnd.apple.mpegurl';
+    if (name.endsWith('.mpd')) return 'application/dash+xml';
+  }
   return 'video/mp4';
 }
 

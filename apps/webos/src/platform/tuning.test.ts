@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyTuning, changedTuning, parseTuning, TUNING_DEFAULTS } from './tuning';
 
 describe('TUNING_DEFAULTS', () => {
-  it('are the lightest set the TV comparison chose', () => {
+  it('sets the defaults used without a local override', () => {
     expect(TUNING_DEFAULTS).toEqual({
       motion: 'jump',
       screenMotion: 'jump',
@@ -27,7 +27,7 @@ describe('TUNING_DEFAULTS', () => {
       prefetchRestMs: 1500,
       settleAfterFirstMs: 2000,
       playFirst: false,
-      metadataTimeoutMs: 0,
+      metadataTimeoutMs: 8000,
       aheadMode: 'decode',
       aheadOversize: 1.5,
       gridAhead: false,
@@ -83,6 +83,7 @@ describe('parseTuning', () => {
     expect(parseTuning('{"playFirst":true}').playFirst).toBe(true);
     expect(parseTuning('{"playFirst":1}')).toEqual(TUNING_DEFAULTS);
     expect(parseTuning('{"metadataTimeoutMs":12000}').metadataTimeoutMs).toBe(12000);
+    expect(parseTuning('{"metadataTimeoutMs":0}').metadataTimeoutMs).toBe(0);
     expect(parseTuning('{"metadataTimeoutMs":60000}')).toEqual(TUNING_DEFAULTS);
     expect(parseTuning('{"metadataTimeoutMs":-1}')).toEqual(TUNING_DEFAULTS);
   });
