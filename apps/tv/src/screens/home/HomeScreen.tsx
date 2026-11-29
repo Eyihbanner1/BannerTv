@@ -3,7 +3,7 @@ import {
   buildBoard,
   CONTINUE_LINE,
   type ContinueItem,
-  kidsTitleAllowed,
+  type WatchTaste,
 } from '@bannertv/core';
 import type { MetaPreview } from '@bannertv/protocol';
 import { useContinueItems } from '@phone/data/use-continue';
@@ -15,10 +15,12 @@ import {
   useHomeBoard,
   useOwnLinePlaces,
 } from '@tv/data/home-board';
+import { useHomeCatalogItems } from '@tv/data/home-catalog-items';
 import { isKidsProfile } from '@tv/data/profiles';
 import { noteFirstPage, sportsState } from '@tv/data/sports';
 import { useQuery } from '@tv/data/use-query';
 import { useWatchRecommendations } from '@tv/data/watch-recommendations';
+import { useWatchTaste } from '@tv/data/watch-taste';
 import {
   memo,
   useCallback,
@@ -44,7 +46,6 @@ import { Row, type RowItem } from '../../ui/Row';
 import { color, layout, motion, px, spacing, type } from '../../ui/theme';
 import { HeroBackdrop, type HeroTitle, HeroText } from './Hero';
 
-const MAX_ROW_ITEMS = 40;
 const NO_RECOMMENDATIONS: readonly MetaPreview[] = [];
 /** Rows load this many rows ahead of the one the remote is on. */
 const LOAD_AHEAD = 3;
@@ -102,6 +103,8 @@ type Back =
 
 const HomeRow = memo(function HomeRow({
   row,
+  taste,
+  keepOrder,
   enabled,
   onFirst,
   onEmpty,
@@ -111,6 +114,8 @@ const HomeRow = memo(function HomeRow({
   onOpen,
 }: {
   row: BoardRow;
+  taste: WatchTaste | null;
+  keepOrder: boolean;
   enabled: boolean;
   /** A tile on this row took focus: Home scrolls the row up under the hero. */
   onRowFocus: () => void;
@@ -126,13 +131,7 @@ const HomeRow = memo(function HomeRow({
     [row.addon, row.type, row.catalog.id, row.extra],
   );
   const state = useQuery(query, enabled);
-  const items = useMemo(() => {
-    if (!state.data) return null;
-    const shown = isKidsProfile()
-      ? state.data.filter((item) => kidsTitleAllowed(item, true))
-      : state.data;
-    return shown.slice(0, MAX_ROW_ITEMS);
-  }, [state.data]);
+  const items = useHomeCatalogItems(row, state.data, taste, keepOrder);
 
   useEffect(() => {
     if (state.data && row.extra.length === 0) noteFirstPage(row.addon, row.catalog, state.data);
@@ -145,7 +144,7 @@ const HomeRow = memo(function HomeRow({
   }, [items, onFirst, row.key]);
 
   const rowItems = useMemo<RowItem[]>(
-    () => items?.map((item, index) => ({ item, key: `${index}:${item.id}` })) ?? [],
+    () => items?.map((item) => ({ item, key: `${item.type}:${item.id}` })) ?? [],
     [items],
   );
   const title = `${row.name} · ${typeLabel(t, row.type)}`;
@@ -205,6 +204,7 @@ export function HomeScreen({ active, fromNav }: { active: boolean; fromNav: bool
   const collection = useSyncExternalStore(addonCollection.subscribe, addonCollection.get);
   const sports = useSyncExternalStore(sportsState.subscribe, sportsState.get);
   const ready = collection.ready && sports.ready;
+  const taste = useWatchTaste(active && ready);
   // Sports catalogs leave Home, as on the LG; they belong to Sports.
   const board = useHomeBoard(collection.addons, ready, sports.homeLeaveOut);
   const kids = isKidsProfile();
@@ -255,6 +255,7 @@ export function HomeScreen({ active, fromNav }: { active: boolean; fromNav: bool
   const [focusedHero, setFocusedHero] = useState<HeroTitle | null>(null);
   // While the remote is on the rows, the hero drops its description to give them room.
   const [inRows, setInRows] = useState(false);
+  const [focusedRow, setFocusedRow] = useState<string>();
   const list = useRef<FlatList<HomeEntry>>(null);
   const heroTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(heroTimer.current), []);
@@ -307,7 +308,8 @@ export function HomeScreen({ active, fromNav }: { active: boolean; fromNav: bool
 
   // Called from the tile's own focus, which Android always reports, so the focused row is
   // brought to the top of the list rather than left where Android's minimal scroll puts it.
-  const focusRow = useCallback((index: number) => {
+  const focusRow = useCallback((index: number, key: string) => {
+    setFocusedRow(key);
     setInRows(true);
     setLoadUpTo((before) => Math.max(before, index + LOAD_AHEAD));
     list.current?.scrollToIndex({ index, viewPosition: 0, animated: true });
@@ -336,7 +338,7 @@ export function HomeScreen({ active, fromNav }: { active: boolean; fromNav: bool
                 openTitle(tile.item);
               }}
               onItemFocus={(tile) => {
-                focusRow(index);
+                focusRow(index, entry.key);
                 onFocusTitle(titleHero(t, tile.item, title));
               }}
             />
@@ -365,7 +367,7 @@ export function HomeScreen({ active, fromNav }: { active: boolean; fromNav: bool
               playContinue(item);
             }}
             onItemFocus={(rowEntry) => {
-              focusRow(index);
+              focusRow(index, entry.key);
               const item = continueRow.find((candidate) => candidate.videoId === rowEntry.key);
               if (!item) return;
               onFocusTitle({
@@ -383,11 +385,13 @@ export function HomeScreen({ active, fromNav }: { active: boolean; fromNav: bool
       <TVFocusGuideView autoFocus>
         <HomeRow
           row={entry.row}
+          taste={index <= loadUpTo ? taste : null}
+          keepOrder={focusedRow === entry.key}
           enabled={index <= loadUpTo}
           onFirst={onFirst}
           onEmpty={onEmpty}
           onFocusTitle={onFocusTitle}
-          onRowFocus={() => focusRow(index)}
+          onRowFocus={() => focusRow(index, entry.key)}
           preferredKey={preferredIn(entry.row.key)}
           onOpen={onOpen}
         />
@@ -412,6 +416,7 @@ export function HomeScreen({ active, fromNav }: { active: boolean; fromNav: bool
           onPlay={() => setBack({ kind: 'hero' })}
           onButtonFocus={() => {
             setInRows(false);
+            setFocusedRow(undefined);
             list.current?.scrollToOffset({ offset: 0, animated: true });
           }}
         />

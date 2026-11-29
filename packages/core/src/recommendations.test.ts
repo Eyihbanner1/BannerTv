@@ -1,7 +1,13 @@
 import type { MetaPreview } from '@bannertv/protocol';
 import { describe, expect, it } from 'vitest';
 import type { ProgressEntry } from './playback/progress';
-import { buildWatchTaste, rankRecommendations, type RecommendationPool } from './recommendations';
+import {
+  buildWatchTaste,
+  canPersonalizeCatalog,
+  rankBrowseTitles,
+  rankRecommendations,
+  type RecommendationPool,
+} from './recommendations';
 
 function watch(metaId: string, update: Partial<ProgressEntry> = {}): ProgressEntry {
   return {
@@ -125,5 +131,61 @@ describe('rankRecommendations', () => {
       ),
     ).toEqual([]);
     expect(rankRecommendations(taste, pools, 0)).toEqual([]);
+  });
+});
+
+describe('ranking a browse page', () => {
+  const taste = buildWatchTaste([watch('seen')], () => ({ genres: ['Mystery', 'Sci-Fi'] }));
+
+  it('promotes unseen matches, keeps source order on ties, and retains sparse and seen titles', () => {
+    const input = [
+      title('sparse', []),
+      title('seen', ['Mystery', 'Sci-Fi']),
+      title('one', ['Mystery']),
+      title('unrelated', ['Comedy']),
+      title('another', ['SCI FI']),
+      title('two', ['Science Fiction', 'Mystery']),
+    ];
+    expect(rankBrowseTitles(input, taste).map((item) => item.id)).toEqual([
+      'two',
+      'one',
+      'another',
+      'sparse',
+      'seen',
+      'unrelated',
+    ]);
+    expect(input[0]?.id).toBe('sparse');
+  });
+
+  it('uses the requested genre only for sparse previews and leaves an unfiltered row alone', () => {
+    const input = [title('seen', []), title('wrong genre', ['Comedy']), title('sparse', [])];
+    expect(rankBrowseTitles(input, taste, 'Mystery').map((item) => item.id)).toEqual([
+      'sparse',
+      'seen',
+      'wrong genre',
+    ]);
+    expect(rankBrowseTitles(input, taste)).toBe(input);
+  });
+
+  it('keeps the original list when history or genre signals cannot improve its order', () => {
+    const input = [title('sparse', []), title('other', ['Comedy'])];
+    expect(rankBrowseTitles(input, taste)).toBe(input);
+    expect(rankBrowseTitles(input, null)).toBe(input);
+  });
+
+  it('keeps the order of new releases, date and explicitly sorted lists on each provider', () => {
+    for (const [id, name] of [
+      ['year', 'New'],
+      ['catalog', 'Recently added'],
+      ['latestShows', 'Premieres'],
+      ['released', 'Oldest first'],
+      ['imdbRating', 'Featured'],
+      ['a-z', 'Films'],
+    ]) {
+      expect(canPersonalizeCatalog({ id: id!, name: name!, type: 'movie' })).toBe(false);
+    }
+    expect(canPersonalizeCatalog({ id: 'top', name: 'Popular', type: 'series' })).toBe(true);
+    expect(canPersonalizeCatalog({ id: 'nz', name: 'New Zealand', type: 'movie' })).toBe(true);
+    expect(canPersonalizeCatalog({ id: 'picks', name: 'Picks', type: 'channel' })).toBe(false);
   });
 });

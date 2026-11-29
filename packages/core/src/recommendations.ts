@@ -1,4 +1,4 @@
-import type { MetaPreview } from '@bannertv/protocol';
+import type { ManifestCatalog, MetaPreview } from '@bannertv/protocol';
 import type { PlayedVideo } from './playback/continue';
 import { isUnmarked, MIN_RESUME_SECONDS, type ProgressEntry } from './playback/progress';
 
@@ -91,6 +91,59 @@ function byMatch(a: ScoredTitle, b: ScoredTitle): number {
   return b.score - a.score || a.order - b.order;
 }
 
+/** A catalog such as New Releases promises a particular order to viewers. */
+export function canPersonalizeCatalog(
+  catalog: Pick<ManifestCatalog, 'type' | 'name' | 'id'>,
+): boolean {
+  if (catalog.type !== 'movie' && catalog.type !== 'series') return false;
+  const ordered = (label: string) => {
+    const words = label
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
+    return (
+      /^(new|year)$/.test(words) ||
+      /\b(newest|oldest|latest|recent|recently|upcoming|chronological|calendar|schedule|airing|premieres|alphabetical)\b/.test(
+        words,
+      ) ||
+      /\b(new (releases?|movies?|films?|series|episodes?)|last (added|aired|released|videos?)|release date|top rated|imdb rating|a z)\b/.test(
+        words,
+      )
+    );
+  };
+  return !ordered(catalog.name) && !ordered(catalog.id);
+}
+
+function genreScore(item: MetaPreview, taste: WatchTaste, fallbackGenre?: string): number {
+  const keys = new Set(item.genres.map(recommendationGenreKey).filter(Boolean));
+  if (keys.size === 0 && fallbackGenre) keys.add(recommendationGenreKey(fallbackGenre));
+  let score = 0;
+  for (const key of keys) score += taste.weights.get(key) ?? 0;
+  return score;
+}
+
+/**
+ * Bring unseen titles matching the profile to the front of a browse page.
+ * The rest, including titles without genres and those already watched, retain
+ * their source order. Screens may still need them for browsing and pagination.
+ */
+export function rankBrowseTitles(
+  items: readonly MetaPreview[],
+  taste: WatchTaste | null,
+  filteredGenre?: string,
+): readonly MetaPreview[] {
+  if (!taste || taste.weights.size === 0 || items.length < 2) return items;
+  const scored = items.map((item, order) => {
+    const eligible =
+      (item.type === 'movie' || item.type === 'series') &&
+      !taste.seen.has(`${item.type}:${item.id}`);
+    return { item, order, score: eligible ? genreScore(item, taste, filteredGenre) : 0 };
+  });
+  if (scored.every((entry, i) => i === 0 || scored[i - 1]!.score >= entry.score)) return items;
+  return scored.sort(byMatch).map((entry) => entry.item);
+}
+
 export function rankRecommendations(
   taste: WatchTaste,
   pools: readonly RecommendationPool[],
@@ -102,10 +155,7 @@ export function rankRecommendations(
     for (const item of pool.items.slice(0, MAX_CANDIDATES_PER_POOL)) {
       const title = `${item.type}:${item.id}`;
       if (item.type !== pool.type || taste.seen.has(title)) continue;
-      const keys = new Set(item.genres.map(recommendationGenreKey).filter(Boolean));
-      if (keys.size === 0 && pool.genre) keys.add(recommendationGenreKey(pool.genre));
-      let score = 0;
-      for (const key of keys) score += taste.weights.get(key) ?? 0;
+      const score = genreScore(item, taste, pool.genre);
       if (score === 0) continue;
       const previous = matches.get(title);
       if (!previous || score > previous.score) {

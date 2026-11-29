@@ -2,9 +2,9 @@ import {
   type BoardRow,
   buildBoard,
   CONTINUE_LINE,
-  kidsTitleAllowed,
   LIVE_SPORT_LINE,
   MY_LIST_LINE,
+  type WatchTaste,
 } from '@bannertv/core';
 import type { MetaPreview } from '@bannertv/protocol';
 import { doesFocusableExist, setFocus } from '@noriginmedia/norigin-spatial-navigation';
@@ -38,11 +38,13 @@ import {
   useHomeBoard,
   useOwnLinePlaces,
 } from '../../data/home-board';
+import { keepFocusedOrder, useHomeCatalogItems } from '../../data/home-catalog-items';
 import { library } from '../../data/library';
 import { isKidsProfile } from '../../data/profiles';
 import { noteFirstPage, sportsState } from '../../data/sports';
 import { useQuery } from '../../data/use-query';
 import { useWatchRecommendations } from '../../data/watch-recommendations';
+import { useWatchTaste } from '../../data/watch-taste';
 import { activityGap } from '../../navigation/activity';
 import { focusedKey } from '../../navigation/spatial';
 import { useBack } from '../../navigation/use-back';
@@ -56,8 +58,6 @@ import { LIVE_SPORT_FOCUS_KEY, LIVE_SPORT_ROW_KEY, LiveSportRow } from './LiveSp
 import { MY_LIST_FOCUS_KEY, MY_LIST_ROW_KEY, MyListRow } from './MyListRow';
 import styles from './HomeScreen.module.css';
 
-/** Rows show the first titles of a catalog; Discover pages through the rest. */
-const MAX_ROW_ITEMS = 40;
 /** Rows further than this from the focused one are drawn as empty boxes and not fetched yet. */
 const ROWS_AROUND = tuning.rowsAround;
 /** The hero waits for focus to rest, so holding an arrow does not load every backdrop. */
@@ -82,23 +82,10 @@ const emptyRows = new Set<string>();
 const NO_ITEMS: readonly MetaPreview[] = [];
 const NO_ROWS: readonly BoardRow[] = [];
 
-/** Keep the remote's tile indices stable while new catalogs answer. */
-function keepFocusedOrder(
-  shown: readonly MetaPreview[],
-  ranked: readonly MetaPreview[],
-): readonly MetaPreview[] {
-  if (shown.length === 0) return ranked;
-  if (shown.length >= ranked.length) return shown;
-  const newTitles = ranked.filter(
-    (item) => !shown.some((old) => old.type === item.type && old.id === item.id),
-  );
-  return newTitles.length > 0
-    ? shown.concat(newTitles.slice(0, ranked.length - shown.length))
-    : shown;
-}
-
 interface HomeRowProps {
   row: BoardRow;
+  taste: WatchTaste | null;
+  keepOrder: boolean;
   first: boolean;
   near: boolean;
   /** The row's catalog came back empty; `focused` if focus was in it. */
@@ -123,6 +110,8 @@ function openCatalog(row: BoardRow): void {
 // that come into or leave the drawn window, not every row on Home.
 const HomeRow = memo(function HomeRow({
   row,
+  taste,
+  keepOrder,
   first,
   near,
   onEmpty,
@@ -137,14 +126,7 @@ const HomeRow = memo(function HomeRow({
   );
   const state = useQuery(query, near);
   useRowFillMarks(query, state);
-  const items = useMemo(() => {
-    if (!state.data) return null;
-    // A kids row asked its catalog for Family titles; this keeps out any that are not for children.
-    const allowed = isKidsProfile()
-      ? state.data.filter((item) => kidsTitleAllowed(item, true))
-      : state.data;
-    return allowed.slice(0, MAX_ROW_ITEMS);
-  }, [state.data]);
+  const items = useHomeCatalogItems(row, state.data, taste, keepOrder);
   const empty = state.status === 'success' && items !== null && items.length === 0;
   const failed = state.status === 'error';
   const onRetry = useCallback(() => query.retry(), [query]);
@@ -258,6 +240,7 @@ export function HomeScreen() {
   const isNear = (at: number) =>
     Math.abs(at - focusedIndex) <= 1 || Math.abs(at - nearIndex) <= ROWS_AROUND;
   const homeActive = useScreenActive();
+  const taste = useWatchTaste(homeActive && ready);
   const canRecommend = arranged !== null && recommendationsAt >= 0 && !isKidsProfile();
   const nearRecommendations = canRecommend && isNear(recommendationsAt);
   const readRecommendations = homeActive && nearRecommendations;
@@ -625,6 +608,8 @@ export function HomeScreen() {
       <HomeRow
         key={row.key}
         row={row}
+        taste={isNear(index) ? taste : null}
+        keepOrder={focusedRow === row.key}
         first={
           continueItems !== null &&
           !continuing &&

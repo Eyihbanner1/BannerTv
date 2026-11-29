@@ -8,6 +8,7 @@ import { progress } from '@tv/data/playback';
 import { activeProfile, isKidsProfile } from '@tv/data/profiles';
 import { tmdbClient, useTmdbDetails } from '@tv/data/tmdb';
 import { useQuery } from '@tv/data/use-query';
+import { useSimilarTitles } from '@tv/data/use-similar-titles';
 import { formatTime } from '@tv/player/media';
 import { usePrefetch } from '@tv/player/prefetch';
 import { playTrailer } from '@tv/platform/youtube';
@@ -31,10 +32,11 @@ import {
   TVFocusGuideView,
   View,
 } from 'react-native';
-import { openPlayer, openStreams } from '../../nav/routes';
+import { openPlayer, openStreams, openTitle } from '../../nav/routes';
 import { Button } from '../../ui/Button';
 import { Focusable } from '../../ui/Focusable';
 import { Icon } from '../../ui/icons';
+import { Row } from '../../ui/Row';
 import { tvArt } from '../../ui/Tile';
 import { color, layout, px, radii, spacing, type } from '../../ui/theme';
 
@@ -133,9 +135,59 @@ const EpisodeCard = memo(function EpisodeCard({
   );
 });
 
+function SimilarRow({
+  item,
+  active,
+  returnKey,
+  setReturnKey,
+}: {
+  item: MetaPreview;
+  active: boolean;
+  returnKey: string | null;
+  setReturnKey: (key: string | null) => void;
+}) {
+  const { t } = useTranslation();
+  const { available, items, failed, retry } = useSimilarTitles(item, active);
+  const tiles = useMemo(
+    () => items?.map((other) => ({ item: other, key: `${other.type}:${other.id}` })),
+    [items],
+  );
+  useEffect(() => {
+    if (active && returnKey && (!available || (tiles && !tiles.length))) setReturnKey(null);
+  }, [active, returnKey, available, tiles, setReturnKey]);
+  if (!available) return null;
+  if (failed)
+    return (
+      <View style={styles.inset}>
+        <Text style={styles.facts}>{t('browsing.similarUnavailable')}</Text>
+        <Button label={t('common.tryAgain')} onPress={retry} />
+      </View>
+    );
+  if (!tiles?.length) return null;
+  return (
+    <TVFocusGuideView autoFocus>
+      <Row
+        title={t('browsing.similarTitles')}
+        items={tiles}
+        shape="poster"
+        preferredKey={
+          active && returnKey
+            ? ((tiles.find((tile) => tile.key === returnKey) ?? tiles[0])?.key ?? null)
+            : null
+        }
+        onPress={(tile) => {
+          setReturnKey(tile.key);
+          openTitle(tile.item);
+        }}
+      />
+    </TVFocusGuideView>
+  );
+}
+
 /** A title: what it is, the one thing to press to watch it, and its episodes. */
 export function DetailsScreen({ item: preview, active }: { item: MetaPreview; active: boolean }) {
   const { t } = useTranslation();
+  const [similarReturn, setSimilarReturn] = useState<string | null>(null);
   const titleType = preview.type;
   const id = preview.id;
   const query = useMemo(() => addonClient.meta(titleType, id), [titleType, id]);
@@ -322,7 +374,11 @@ export function DetailsScreen({ item: preview, active }: { item: MetaPreview; ac
         {failed ? (
           <View style={styles.actions}>
             <Text style={styles.facts}>{describeAddonError(t, state.error, t('rail.addons'))}</Text>
-            <Button label={t('common.tryAgain')} onPress={() => query.retry()} preferred={active} />
+            <Button
+              label={t('common.tryAgain')}
+              onPress={() => query.retry()}
+              preferred={active && !similarReturn}
+            />
           </View>
         ) : !meta && !primary ? (
           <ActivityIndicator color={color.accent} size="large" style={styles.loading} />
@@ -335,7 +391,7 @@ export function DetailsScreen({ item: preview, active }: { item: MetaPreview; ac
                 label={primary.label}
                 onPress={() => play(primary.videoId, primary.startAt)}
                 width={layout.detailsResumeW}
-                preferred={active}
+                preferred={active && !similarReturn}
               />
             ) : null}
             {watchVideoId !== null && resumeAt !== undefined ? (
@@ -359,7 +415,7 @@ export function DetailsScreen({ item: preview, active }: { item: MetaPreview; ac
               icon={saved ? 'check' : 'plus'}
               label={t(saved ? 'tv.onMyList' : 'tv.myList')}
               onPress={() => void (saved ? library.remove(item.id) : library.add(meta ?? item))}
-              {...(primary ? {} : { preferred: active })}
+              {...(primary ? {} : { preferred: active && !similarReturn })}
             />
             {trailer && kidsAllowed ? (
               <Button label={t('details.trailer')} onPress={() => void playTrailer(trailer)} />
@@ -429,6 +485,14 @@ export function DetailsScreen({ item: preview, active }: { item: MetaPreview; ac
           </View>
         ) : !isMovie && meta && !hasEpisodes && !canWatch && kidsAllowed ? (
           <Text style={[styles.facts, styles.inset]}>{t('details.noEpisodes')}</Text>
+        ) : null}
+        {kidsAllowed && !failed ? (
+          <SimilarRow
+            item={item.genres.length ? item : preview}
+            active={active}
+            returnKey={similarReturn}
+            setReturnKey={setSimilarReturn}
+          />
         ) : null}
       </ScrollView>
     </View>

@@ -24,7 +24,12 @@ const card = { ...seen, metaId: seen.id, videoId: seen.id, type: 'movie' as cons
 /** The only installed catalog addon uses its own title IDs and serves both movies and series. */
 async function mockCinema(
   page: Page,
-  options: { kidsHistory?: boolean; requireGenre?: boolean; holdMovieGenre?: Promise<void> } = {},
+  options: {
+    kidsHistory?: boolean;
+    requireGenre?: boolean;
+    holdMovieGenre?: Promise<void>;
+    holdMovieCatalog?: Promise<void>;
+  } = {},
 ) {
   const manifest = {
     id: 'org.example.cinema',
@@ -70,7 +75,7 @@ async function mockCinema(
     if (resource === 'catalog') {
       const genre = new URLSearchParams(extra).get('genre');
       genres.push(genre);
-      if (type === 'movie' && genre) await options.holdMovieGenre;
+      if (type === 'movie') await (genre ? options.holdMovieGenre : options.holdMovieCatalog);
       body = {
         metas: titles.filter((t) => t.type === type && (!genre || t.genres.includes(genre))),
       };
@@ -174,4 +179,33 @@ test('a late recommendation leaves the remote on the title the viewer chose', as
     /^home-0-movie-picks-tile-/,
   );
   await expect(first).toHaveAttribute('aria-label', film.name);
+});
+
+test('a normal movie row ranks unseen matches first and keeps watched films available on Back', async ({
+  page,
+}) => {
+  let release!: () => void;
+  const holdMovieCatalog = new Promise<void>((done) => {
+    release = done;
+  });
+  await mockCinema(page, { holdMovieCatalog });
+  await page.goto(APP_URL);
+  const recommended = page.locator(`[data-row-key="${ROW}"]`);
+  await expect(recommended.getByRole('button', { name: film.name })).toBeVisible();
+  if (!(await recommended.locator('[data-focused="true"]').count())) await pressBack(page);
+  release();
+  const key = 'home-0-movie-picks';
+  const regular = page.locator(`[data-row-key="${key}"]`);
+  await expect(regular.locator(`[data-focus-key="${key}-tile-0"]`)).toHaveAttribute(
+    'aria-label',
+    film.name,
+  );
+  await press(page, 'ArrowDown', key + '-tile-0');
+  await press(page, 'ArrowRight', key + '-tile-1');
+  await expect(regular.locator('[data-focused="true"]')).toHaveAttribute('aria-label', seen.name);
+  await page.keyboard.press('Enter');
+  await expect(page.locator(`section[aria-label="${seen.name}"]:visible`)).toBeVisible();
+  await pressBack(page);
+  await expectFocus(page, key + '-tile-1');
+  await expect(regular.locator('[data-focused="true"]')).toHaveAttribute('aria-label', seen.name);
 });

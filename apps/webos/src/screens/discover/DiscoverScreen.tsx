@@ -1,28 +1,30 @@
 import {
+  canPersonalizeCatalog,
   catalogsFromManyAddons,
-  createCatalogPager,
   type DiscoverSelection,
   discoverSelection,
   discoverSources,
   kidsDiscoverSources,
-  kidsTitleAllowed,
-  type PagerState,
   resolveDiscover,
+  type WatchTaste,
 } from '@bannertv/core';
-import type { ExtraArg, MetaPreview } from '@bannertv/protocol';
+import type { MetaPreview } from '@bannertv/protocol';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { push, router } from '../../app/router';
+import { useScreenActive } from '../../app/screen-slot';
 import { useScreenFocus } from '../../app/use-screen-focus';
 import type { MenuOption } from '../../components/Menu';
 import { Picker } from '../../components/Picker';
-import { addonClient, addonCollection } from '../../data/addons';
+import { addonCollection } from '../../data/addons';
 import { describeAddonError, typeLabel } from '../../data/describe';
 import { isKidsProfile } from '../../data/profiles';
+import { loadWatchTaste } from '../../data/watch-taste';
 import { forgetFocus } from '../../navigation/focus-memory';
 import { eventForItem, noteFirstPage, prepareItems, sportsState } from '../../data/sports';
 import { openDetails } from '../home/Hero';
 import { gridTileKey, PosterGrid } from './PosterGrid';
+import { useDiscoverPage } from '../../data/use-discover-page';
 import styles from './DiscoverScreen.module.css';
 
 export type { DiscoverSelection };
@@ -35,6 +37,9 @@ interface Memory {
 
 // Per Discover screen for this session: the section itself, and each "See all" by its row.
 const memories = new Map<string, Memory>();
+// See all can unmount underneath Details. The route (including Back to the same
+// entry) owns one taste snapshot, so watching a film cannot move the return tile.
+const visits = new WeakMap<object, Promise<WatchTaste | null>>();
 
 function memoryFor(key: string): Memory {
   let memory = memories.get(key);
@@ -54,9 +59,6 @@ function startSectionAtTop(): void {
   forgetFocus('discover:section:');
 }
 
-const IDLE: PagerState = { items: [], status: 'loading' };
-const noSubscription = () => () => undefined;
-
 /**
  * Browse one catalog at a time, with pickers for type, catalog and genre, as
  * a poster grid that loads more as the user moves down. "See all" on a Home
@@ -64,6 +66,7 @@ const noSubscription = () => () => undefined;
  */
 export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
   const { t } = useTranslation();
+  const active = useScreenActive();
   const memoryKey = preset
     ? `see-all:${preset.transportUrl}|${preset.type}|${preset.catalogId}|${preset.genre ?? ''}`
     : 'section';
@@ -88,46 +91,48 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
   const resolved = useMemo(() => resolveDiscover(sources, wanted), [sources, wanted]);
   const source = resolved?.source;
   const genre = resolved?.genre;
-
-  const pager = useMemo(() => {
-    if (!source) return null;
-    const { addon, catalog } = source;
-    const filter: ExtraArg[] = genre === undefined ? [] : [['genre', genre]];
-    return createCatalogPager({
-      pageable: source.pageable,
-      page: (skip) =>
-        addonClient.catalog(
-          addon,
-          catalog.type,
-          catalog.id,
-          skip > 0 ? filter.concat([['skip', String(skip)]]) : filter,
-        ),
+  const [visit] = useState(() => preset ?? router.get().stack[0]!.route);
+  const [taste, setTaste] = useState<WatchTaste | null>();
+  const personalize =
+    !!source &&
+    !isKidsProfile() &&
+    !source.addon.manifest.behaviorHints.adult &&
+    !sports.homeLeaveOut?.(source.addon, source.catalog) &&
+    canPersonalizeCatalog(source.catalog);
+  useEffect(() => {
+    if (!active || !personalize || taste !== undefined) return;
+    let reading = visits.get(visit);
+    if (!reading) {
+      reading = loadWatchTaste().catch(() => null);
+      visits.set(visit, reading);
+    }
+    let mounted = true;
+    void reading.then((saved) => {
+      if (mounted) setTaste(saved);
     });
-  }, [source, genre]);
-  const paged = useSyncExternalStore(
-    pager ? pager.subscribe : noSubscription,
-    pager ? pager.get : () => IDLE,
-  );
-  const state = useMemo(
-    () =>
-      isKidsProfile()
-        ? { ...paged, items: paged.items.filter((item) => kidsTitleAllowed(item, true)) }
-        : paged,
-    [paged],
-  );
+    return () => {
+      mounted = false;
+    };
+  }, [active, personalize, taste, visit]);
 
-  // The first page, then, on return from a title, enough pages to reach the tile left.
+  const {
+    pager,
+    state,
+    raw: paged,
+  } = useDiscoverPage(source, genre, personalize ? taste : null, active);
+  // On return from a title, load enough pages to reach the tile left.
   const restoreTo = memoryFor(memoryKey).index;
   useEffect(() => {
-    if (!pager) return;
-    const { status, items } = pager.get();
     if (
-      items.length === 0 ||
-      (status === 'ready' && restoreTo !== undefined && items.length <= restoreTo)
+      active &&
+      pager &&
+      paged.status === 'ready' &&
+      restoreTo !== undefined &&
+      paged.items.length <= restoreTo
     ) {
       pager.loadMore();
     }
-  }, [pager, state, restoreTo]);
+  }, [active, pager, paged, restoreTo]);
 
   // What a first page looked like settles whether a catalog is sport (data/sports.ts).
   const firstItems = paged.items.length > 0 ? paged.items : null;

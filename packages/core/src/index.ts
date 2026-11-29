@@ -410,6 +410,8 @@ export {
 export * from './search';
 export {
   buildWatchTaste,
+  canPersonalizeCatalog,
+  rankBrowseTitles,
   rankRecommendations,
   recommendationGenreKey,
   type RecommendationPool,
