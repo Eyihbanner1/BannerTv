@@ -1,12 +1,24 @@
-import { type BoardRow, buildBoard, type ContinueItem, kidsTitleAllowed } from '@bannertv/core';
+import {
+  type BoardRow,
+  buildBoard,
+  CONTINUE_LINE,
+  type ContinueItem,
+  kidsTitleAllowed,
+} from '@bannertv/core';
 import type { MetaPreview } from '@bannertv/protocol';
 import { useContinueItems } from '@phone/data/use-continue';
 import { addonClient, addonCollection } from '@tv/data/addons';
 import { describeAddonError, typeLabel } from '@tv/data/describe';
-import { useHomeBoard } from '@tv/data/home-board';
+import {
+  homeOwnLines,
+  RECOMMENDATIONS_LINE,
+  useHomeBoard,
+  useOwnLinePlaces,
+} from '@tv/data/home-board';
 import { isKidsProfile } from '@tv/data/profiles';
 import { noteFirstPage, sportsState } from '@tv/data/sports';
 import { useQuery } from '@tv/data/use-query';
+import { useWatchRecommendations } from '@tv/data/watch-recommendations';
 import {
   memo,
   useCallback,
@@ -33,6 +45,7 @@ import { color, layout, motion, px, spacing, type } from '../../ui/theme';
 import { HeroBackdrop, type HeroTitle, HeroText } from './Hero';
 
 const MAX_ROW_ITEMS = 40;
+const NO_RECOMMENDATIONS: readonly MetaPreview[] = [];
 /** Rows load this many rows ahead of the one the remote is on. */
 const LOAD_AHEAD = 3;
 /** Rows found empty this run; they stay off Home until the app starts again. */
@@ -172,19 +185,16 @@ const HomeRow = memo(function HomeRow({
   );
 });
 
-type HomeEntry = { key: 'continue' } | { key: string; row: BoardRow };
+type HomeEntry = { key: 'continue' | typeof RECOMMENDATIONS_LINE } | { key: string; row: BoardRow };
 
 export function HomeScreen({ active, fromNav }: { active: boolean; fromNav: boolean }) {
   const { t } = useTranslation();
   // Android forgets focus when a screen is hidden, so Home puts it back itself.
-  const [back, setBack] = useState<Back>(() =>
+  const [returnTo, setBack] = useState<Back>(() =>
     fromNav ? { kind: 'nav', target: 'current' } : { kind: 'hero' },
   );
   const onOpen = useCallback((row: string, key: string) => setBack({ kind: 'tile', row, key }), []);
   const onLeaveNav = useCallback((target: NavTarget) => setBack({ kind: 'nav', target }), []);
-  const preferredIn = (row: string) =>
-    active && back.kind === 'tile' && back.row === row ? back.key : null;
-  const restoreKey = active && back.kind === 'tile' ? `${back.row}\n${back.key}` : '';
   // The list of rows is sized from the space under the hero, measured, rather than by flex:
   // on Android TV the list's own wrapper took no height and the rows were drawn at 0 px.
   const [rowsHeight, setRowsHeight] = useState(0);
@@ -197,7 +207,48 @@ export function HomeScreen({ active, fromNav }: { active: boolean; fromNav: bool
   const ready = collection.ready && sports.ready;
   // Sports catalogs leave Home, as on the LG; they belong to Sports.
   const board = useHomeBoard(collection.addons, ready, sports.homeLeaveOut);
+  const kids = isKidsProfile();
   const continueItems = useContinueItems();
+  const continueFilled = Boolean(continueItems?.length);
+  const own = useMemo(() => homeOwnLines(false, continueFilled), [continueFilled]);
+  const places = useOwnLinePlaces(collection.addons, ready, own, sports.homeLeaveOut);
+  const recommendationPlace = places.get(RECOMMENDATIONS_LINE);
+  const canRecommend = board !== null && !kids && recommendationPlace !== undefined;
+  const readRecommendations = active && canRecommend;
+  const freshRecommendations = useWatchRecommendations(
+    board,
+    readRecommendations,
+    collection.addons,
+    sports.homeLeaveOut,
+  );
+  // Keep the row in place behind the player without following playback progress.
+  const [lastRecommendations, setLastRecommendations] = useState({
+    board,
+    items: NO_RECOMMENDATIONS,
+  });
+  const recommendations = readRecommendations
+    ? freshRecommendations
+    : canRecommend && lastRecommendations.board === board
+      ? lastRecommendations.items
+      : NO_RECOMMENDATIONS;
+  if (lastRecommendations.board !== board || lastRecommendations.items !== recommendations) {
+    setLastRecommendations({ board, items: recommendations });
+  }
+  const recommendationItems = useMemo<RowItem[]>(
+    () => recommendations.map((item) => ({ item, key: `${item.type}:${item.id}` })),
+    [recommendations],
+  );
+  // Watching a recommendation can remove it before Back returns here.
+  let back = returnTo;
+  if (returnTo.kind === 'tile' && returnTo.row === RECOMMENDATIONS_LINE) {
+    if (!recommendationItems.some((tile) => tile.key === returnTo.key)) {
+      const first = recommendationItems[0];
+      back = first ? { ...returnTo, key: first.key } : { kind: 'nav', target: 'current' };
+    }
+  }
+  const preferredIn = (row: string) =>
+    active && back.kind === 'tile' && back.row === row ? back.key : null;
+  const restoreKey = active && back.kind === 'tile' ? `${back.row}\n${back.key}` : '';
   const [empty, setEmpty] = useState<ReadonlySet<string>>(() => new Set(emptyRows));
   const [firsts, setFirsts] = useState<Readonly<Record<string, MetaPreview>>>({});
   const [loadUpTo, setLoadUpTo] = useState(LOAD_AHEAD);
@@ -223,16 +274,21 @@ export function HomeScreen({ active, fromNav }: { active: boolean; fromNav: bool
   }, []);
 
   const rows = useMemo(() => (board ?? []).filter((row) => !empty.has(row.key)), [board, empty]);
-  const continueRow = continueItems ?? [];
-  const entries = useMemo<HomeEntry[]>(
-    () => [
-      ...(continueRow.length > 0 ? [{ key: 'continue' } as const] : []),
-      ...rows.map((row) => ({ key: row.key, row })),
-    ],
-    [continueRow.length, rows],
-  );
+  const continueRow = (places.has(CONTINUE_LINE) ? continueItems : null) ?? [];
+  const entries = useMemo<HomeEntry[]>(() => {
+    const lines: HomeEntry[] = rows.map((row) => ({ key: row.key, row }));
+    if (recommendationItems.length > 0 && recommendationPlace !== undefined) {
+      // The saved position counts catalog rows, including any found empty this run.
+      const at = (board ?? [])
+        .slice(0, recommendationPlace)
+        .filter((row) => !empty.has(row.key)).length;
+      lines.splice(at, 0, { key: RECOMMENDATIONS_LINE });
+    }
+    if (continueRow.length > 0) lines.unshift({ key: 'continue' });
+    return lines;
+  }, [board, empty, rows, continueRow.length, recommendationItems.length, recommendationPlace]);
 
-  // Before the remote moves: the first title to continue, or the first row's first title.
+  // Before the remote moves, the hero shows a title from the leading row.
   const firstContinue = continueRow[0];
   const firstRow = rows.find((row) => firsts[row.key]);
   const startHero: HeroTitle | null = firstContinue
@@ -242,9 +298,11 @@ export function HomeScreen({ active, fromNav }: { active: boolean; fromNav: bool
         play: () => playContinue(firstContinue),
         playLabel: t('tv.resume'),
       }
-    : firstRow
-      ? titleHero(t, firsts[firstRow.key]!, firstRow.name)
-      : null;
+    : entries[0]?.key === RECOMMENDATIONS_LINE && recommendationItems[0]
+      ? titleHero(t, recommendationItems[0].item, t('home.recommendedForYou'))
+      : firstRow
+        ? titleHero(t, firsts[firstRow.key]!, firstRow.name)
+        : null;
   const hero = focusedHero ?? startHero;
 
   // Called from the tile's own focus, which Android always reports, so the focused row is
@@ -255,8 +313,7 @@ export function HomeScreen({ active, fromNav }: { active: boolean; fromNav: bool
     list.current?.scrollToIndex({ index, viewPosition: 0, animated: true });
   }, []);
 
-  const kids = isKidsProfile();
-  const noRows = ready && board !== null && rows.length === 0 && continueRow.length === 0;
+  const noRows = ready && board !== null && entries.length === 0;
   const allHidden =
     board !== null &&
     board.length === 0 &&
@@ -265,6 +322,27 @@ export function HomeScreen({ active, fromNav }: { active: boolean; fromNav: bool
 
   const renderEntry = ({ item: entry, index }: { item: HomeEntry; index: number }) => {
     if (!('row' in entry)) {
+      if (entry.key === RECOMMENDATIONS_LINE) {
+        const title = t('home.recommendedForYou');
+        return (
+          <TVFocusGuideView autoFocus>
+            <Row
+              title={title}
+              items={recommendationItems}
+              shape="poster"
+              preferredKey={preferredIn(entry.key)}
+              onPress={(tile) => {
+                onOpen(entry.key, tile.key);
+                openTitle(tile.item);
+              }}
+              onItemFocus={(tile) => {
+                focusRow(index);
+                onFocusTitle(titleHero(t, tile.item, title));
+              }}
+            />
+          </TVFocusGuideView>
+        );
+      }
       return (
         <TVFocusGuideView autoFocus>
           <Row

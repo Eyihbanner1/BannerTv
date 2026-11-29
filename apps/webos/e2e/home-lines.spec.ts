@@ -52,7 +52,7 @@ test('My List shows as a row under Continue Watching, and Home rows moves it and
   await expectFocusLabel(page, 'Sintel');
   await press(page, 'ArrowDown', `${FIRST_ROW}-tile-0`);
 
-  // Settings > Home rows: hide Continue Watching, and move My List down one.
+  // Hide Continue Watching and move My List past recommendations and the first catalog.
   await press(page, 'ArrowUp', `${MY_LIST_ROW}-tile-0`);
   await press(page, 'ArrowLeft', 'rail-home');
   for (const item of ['search', 'discover', 'library', 'addons', 'settings']) {
@@ -67,15 +67,16 @@ test('My List shows as a row under Continue Watching, and Home rows moves it and
   await expectFocusLabel(page, 'Show Continue watching on Home');
   await press(page, 'ArrowDown', 'home-rows-bannertv-my-list-show');
   await press(page, 'ArrowLeft', 'home-rows-bannertv-my-list-down');
+  await press(page, 'Enter', 'home-rows-bannertv-my-list-down');
   await page.keyboard.press('Enter');
   await expect
     .poll(async () => {
       const saved = (await readKv(page, 'homeLayout')) as
         { order: string[]; hidden: string[] } | undefined;
-      return saved && { first: saved.order.slice(0, 2), hidden: saved.hidden };
+      return saved && { first: saved.order.slice(0, 3), hidden: saved.hidden };
     })
     .toEqual({
-      first: ['com.linvo.cinemeta|movie|top|', 'bannertv:my-list'],
+      first: ['bannertv:recommendations', 'com.linvo.cinemeta|movie|top|', 'bannertv:my-list'],
       hidden: ['bannertv:continue'],
     });
 

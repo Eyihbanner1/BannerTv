@@ -408,6 +408,13 @@ export {
   memoryKeyValueStore,
 } from './storage';
 export * from './search';
+export {
+  buildWatchTaste,
+  rankRecommendations,
+  recommendationGenreKey,
+  type RecommendationPool,
+  type WatchTaste,
+} from './recommendations';
 export * from './sports';
 export { createStore } from './store';
 export * from './sync';

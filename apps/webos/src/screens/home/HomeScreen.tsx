@@ -10,6 +10,7 @@ import type { MetaPreview } from '@bannertv/protocol';
 import { doesFocusableExist, setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import {
   memo,
+  type FocusEvent,
   type ReactElement,
   useCallback,
   useDeferredValue,
@@ -24,24 +25,31 @@ import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useRowFillMarks } from '../../app/boot-marks';
 import { push } from '../../app/router';
+import { useScreenActive } from '../../app/screen-slot';
 import { useScreenFocus } from '../../app/use-screen-focus';
 import { RAIL_FOCUS_KEY } from '../../components/Rail';
 import { Row, RowPlaceholder } from '../../components/Row';
 import { slideTrack } from '../../components/row-track';
 import { addonClient, addonCollection } from '../../data/addons';
 import { describeAddonError, typeLabel } from '../../data/describe';
-import { homeOwnLines, useHomeBoard, useOwnLinePlaces } from '../../data/home-board';
+import {
+  homeOwnLines,
+  RECOMMENDATIONS_LINE,
+  useHomeBoard,
+  useOwnLinePlaces,
+} from '../../data/home-board';
 import { library } from '../../data/library';
 import { isKidsProfile } from '../../data/profiles';
 import { noteFirstPage, sportsState } from '../../data/sports';
 import { useQuery } from '../../data/use-query';
+import { useWatchRecommendations } from '../../data/watch-recommendations';
 import { activityGap } from '../../navigation/activity';
 import { focusedKey } from '../../navigation/spatial';
 import { useBack } from '../../navigation/use-back';
 import { canSlide, inputMode } from '../../platform/input-mode';
 import { noteHomeFocused } from '../../platform/launch';
 import { tuning } from '../../platform/tuning';
-import { CONTINUE_FOCUS_KEY, CONTINUE_ROW_KEY, ContinueRow, useContinueItems } from './ContinueRow';
+import { CONTINUE_ROW_KEY, ContinueRow, useContinueItems } from './ContinueRow';
 import { Hero, openDetails } from './Hero';
 import { cancelHero, heroItem, showInHero } from './hero-item';
 import { LIVE_SPORT_FOCUS_KEY, LIVE_SPORT_ROW_KEY, LiveSportRow } from './LiveSportRow';
@@ -59,6 +67,9 @@ const BUSY_GAP_MS = 800;
 /** ...and then the hero waits this long, so its picture does not land on the next press. */
 const HERO_BUSY_MS = Math.max(HERO_DELAY_MS, tuning.heroBusyMs);
 
+const RECOMMENDATIONS_ROW_KEY = 'recommendations';
+const RECOMMENDATIONS_FOCUS_KEY = `home-${RECOMMENDATIONS_ROW_KEY}`;
+
 export const rowFocusKey = (row: BoardRow) => `home-${row.key}`;
 const hasMyList = () => library.items().length > 0;
 
@@ -70,6 +81,21 @@ function pointedAt(): boolean {
 const emptyRows = new Set<string>();
 const NO_ITEMS: readonly MetaPreview[] = [];
 const NO_ROWS: readonly BoardRow[] = [];
+
+/** Keep the remote's tile indices stable while new catalogs answer. */
+function keepFocusedOrder(
+  shown: readonly MetaPreview[],
+  ranked: readonly MetaPreview[],
+): readonly MetaPreview[] {
+  if (shown.length === 0) return ranked;
+  if (shown.length >= ranked.length) return shown;
+  const newTitles = ranked.filter(
+    (item) => !shown.some((old) => old.type === item.type && old.id === item.id),
+  );
+  return newTitles.length > 0
+    ? shown.concat(newTitles.slice(0, ranked.length - shown.length))
+    : shown;
+}
 
 interface HomeRowProps {
   row: BoardRow;
@@ -212,31 +238,74 @@ export function HomeScreen() {
     return at;
   };
   const myListAt = placeOf(MY_LIST_LINE);
-  // My List leads Home when nothing comes before it and it has titles.
+  const recommendationsAt = placeOf(RECOMMENDATIONS_LINE);
   const myListFilled = useSyncExternalStore(library.subscribe, hasMyList);
-  const myListFirst = !continuing && myListFilled && myListAt === 0;
-  const firstRowKey = continuing
-    ? CONTINUE_FOCUS_KEY
-    : myListFirst
-      ? MY_LIST_FOCUS_KEY
-      : rows.length > 0
-        ? rowFocusKey(rows[0]!)
-        : undefined;
-  // The Live sport row sits before the catalog row at this index, while sport is installed.
   const liveAt = sportShown ? placeOf(LIVE_SPORT_LINE) : -1;
-  const focusedIndex =
-    focusedRow === LIVE_SPORT_ROW_KEY
-      ? liveAt
-      : focusedRow === MY_LIST_ROW_KEY
-        ? myListAt
-        : Math.max(
-            0,
-            rows.findIndex((row) => row.key === focusedRow),
-          );
+  const ownIndex = new Map([
+    [LIVE_SPORT_ROW_KEY, liveAt],
+    [MY_LIST_ROW_KEY, myListAt],
+    [RECOMMENDATIONS_ROW_KEY, recommendationsAt],
+  ]);
+  const focusedIndex = Math.max(
+    0,
+    ownIndex.get(focusedRow ?? '') ?? rows.findIndex((row) => row.key === focusedRow),
+  );
   // Rows coming into the drawn window mount after the focus move has painted,
   // in a render React can interrupt, so a press rarely waits on a new row. The
   // rows next to focus are drawn at once, so the next press has a row to go to.
   const nearIndex = useDeferredValue(focusedIndex);
+
+  const isNear = (at: number) =>
+    Math.abs(at - focusedIndex) <= 1 || Math.abs(at - nearIndex) <= ROWS_AROUND;
+  const homeActive = useScreenActive();
+  const canRecommend = arranged !== null && recommendationsAt >= 0 && !isKidsProfile();
+  const nearRecommendations = canRecommend && isNear(recommendationsAt);
+  const readRecommendations = homeActive && nearRecommendations;
+  const freshRecommendations = useWatchRecommendations(
+    board,
+    readRecommendations,
+    collection.addons,
+    sports.homeLeaveOut,
+  );
+  // A far or covered row keeps its place without following playback's progress saves.
+  // Discard that snapshot if the user changes which catalogs or rows are visible.
+  const [lastRecommendations, setLastRecommendations] = useState({ board, items: NO_ITEMS });
+  const [recommendationsFocused, setRecommendationsFocused] = useState(false);
+  if (recommendationsFocused && (!homeActive || !canRecommend)) setRecommendationsFocused(false);
+  const sameBoard = canRecommend && lastRecommendations.board === board;
+  const recommendations = useMemo(() => {
+    if (!readRecommendations) return sameBoard ? lastRecommendations.items : NO_ITEMS;
+    if (sameBoard && recommendationsFocused && freshRecommendations.length > 0) {
+      return keepFocusedOrder(lastRecommendations.items, freshRecommendations);
+    }
+    return freshRecommendations;
+  }, [
+    readRecommendations,
+    sameBoard,
+    lastRecommendations,
+    recommendationsFocused,
+    freshRecommendations,
+  ]);
+  if (lastRecommendations.board !== board || lastRecommendations.items !== recommendations) {
+    setLastRecommendations({ board, items: recommendations });
+  }
+  const recommendationsFilled = canRecommend && recommendations.length > 0;
+  // Moved rows keep their saved order even when several precede the first catalog.
+  const firstOwn = Array.from(places.keys()).find(
+    (id) =>
+      (id === MY_LIST_LINE && myListAt === 0 && myListFilled) ||
+      (id === RECOMMENDATIONS_LINE && recommendationsAt === 0 && recommendationsFilled),
+  );
+  const myListFirst = !continuing && firstOwn === MY_LIST_LINE;
+  const recommendationsFirst = !continuing && firstOwn === RECOMMENDATIONS_LINE;
+  const firstRow = continuing
+    ? CONTINUE_ROW_KEY
+    : myListFirst
+      ? MY_LIST_ROW_KEY
+      : recommendationsFirst
+        ? RECOMMENDATIONS_ROW_KEY
+        : rows[0]?.key;
+  const firstRowKey = firstRow && `home-${firstRow}`;
 
   // Saved progress is read first, so the first focus lands on Continue Watching.
   // A title can leave the row while the player is on top, so focus falls back.
@@ -248,7 +317,8 @@ export function HomeScreen() {
   // The hero starts on the first title focus will land on.
   useEffect(() => {
     if (continuing && heroItem.get() === null) heroItem.set(continueItems[0]!.preview);
-  }, [continuing, continueItems]);
+    if (recommendationsFirst && heroItem.get() === null) heroItem.set(recommendations[0]!);
+  }, [continuing, continueItems, recommendationsFirst, recommendations]);
 
   // On Home, Back first returns to the first row. Only from there does it exit.
   // Genre rows share the first row's key as a prefix, so match its tiles exactly.
@@ -256,14 +326,13 @@ export function HomeScreen() {
   // have, not on a row Continue Watching is about to come above. That includes
   // while the profile's rows are still being read and none is drawn yet.
   useBack('screen', () => {
-    const first = rows[0];
     if (!focusReady) return true;
     if (!firstRowKey || focusedKey().indexOf(`${firstRowKey}-tile-`) === 0) {
       return false;
     }
     // From far down, the first row is an empty box with nothing to focus: draw it first.
-    if (first && !doesFocusableExist(firstRowKey)) {
-      flushSync(() => setFocusedRow(myListFirst ? MY_LIST_ROW_KEY : first.key));
+    if (!doesFocusableExist(firstRowKey)) {
+      flushSync(() => setFocusedRow(firstRow));
     }
     void setFocus(firstRowKey);
     return true;
@@ -274,16 +343,30 @@ export function HomeScreen() {
   // so Home comes back as it was. A first focus on a row still loading has not
   // slid anything yet, so the row holding focus counts first.
   const drawnRows = useRef(rows);
+  const previousRecommendationsAt = useRef(recommendationsAt);
   useLayoutEffect(() => {
     const before = drawnRows.current;
     drawnRows.current = rows;
+    const oldRecommendationsAt = previousRecommendationsAt.current;
+    previousRecommendationsAt.current = recommendationsAt;
     const onHome = (rowKey: string) =>
       rowKey === LIVE_SPORT_ROW_KEY ||
       rowKey === MY_LIST_ROW_KEY ||
+      (rowKey === RECOMMENDATIONS_ROW_KEY && recommendationsFilled) ||
       (rowKey === CONTINUE_ROW_KEY && continuing) ||
       rows.some((row) => row.key === rowKey);
     // The row now in the place of one that has left, as for an empty row.
     const inPlaceOf = (rowKey: string) => {
+      if (rowKey === RECOMMENDATIONS_ROW_KEY) {
+        return (
+          rows[Math.min(Math.max(0, oldRecommendationsAt), rows.length - 1)]?.key ??
+          (continuing
+            ? CONTINUE_ROW_KEY
+            : myListFilled && myListAt >= 0
+              ? MY_LIST_ROW_KEY
+              : undefined)
+        );
+      }
       const index = before.findIndex((row) => row.key === rowKey);
       if (index === -1) return undefined;
       return (
@@ -304,6 +387,8 @@ export function HomeScreen() {
         slideRow.current = next;
         setFocusedRow(next);
         void setFocus(`home-${next}`);
+      } else if (focused === RECOMMENDATIONS_ROW_KEY) {
+        void setFocus(RAIL_FOCUS_KEY);
       }
     }
     // The same for the row the view was on while focus was elsewhere, in the rail.
@@ -311,7 +396,7 @@ export function HomeScreen() {
       slideRow.current = inPlaceOf(slideRow.current);
     }
     slideTrack(trackRef.current, slideRow.current && `home-${slideRow.current}`);
-  }, [rows, continuing]);
+  }, [rows, continuing, recommendationsAt, recommendationsFilled, myListAt, myListFilled]);
 
   useEffect(
     () => () => {
@@ -328,6 +413,8 @@ export function HomeScreen() {
   for (const id of places.keys()) {
     if (placeOf(id) !== 0) continue;
     if (id === MY_LIST_LINE) ownFirst.push(MY_LIST_FOCUS_KEY);
+    if (id === RECOMMENDATIONS_LINE && recommendationsFilled)
+      ownFirst.push(RECOMMENDATIONS_FOCUS_KEY);
     if (id === LIVE_SPORT_LINE && sportShown) ownFirst.push(LIVE_SPORT_FOCUS_KEY);
   }
   const latestOwnFirst = useRef(ownFirst);
@@ -396,6 +483,26 @@ export function HomeScreen() {
     showInHero(item, activityGap() < BUSY_GAP_MS ? HERO_BUSY_MS : HERO_DELAY_MS);
   }, []);
 
+  const onRecommendationFocus = useCallback(
+    (item: MetaPreview | undefined) => {
+      setRecommendationsFocused(true);
+      onItemFocus(RECOMMENDATIONS_ROW_KEY, item);
+    },
+    [onItemFocus],
+  );
+
+  // Moving between two tiles in this row must not release the order between presses.
+  const onRowBlur = (event: FocusEvent<HTMLDivElement>) => {
+    if (!recommendationsFocused) return;
+    const next = event.relatedTarget;
+    if (
+      !(next instanceof Element) ||
+      !next.closest(`[data-row-key="${RECOMMENDATIONS_FOCUS_KEY}"]`)
+    ) {
+      setRecommendationsFocused(false);
+    }
+  };
+
   // The Live sport row comes and goes by itself, as matches start and end. When
   // nothing is live any more, focus in it moves to the row that takes its place,
   // as for an empty catalog row. Either way the rows under it have moved, so the
@@ -436,7 +543,7 @@ export function HomeScreen() {
     slideTrack(trackRef.current, slideRow.current && `home-${slideRow.current}`);
   }, []);
 
-  if (ready && arranged !== null && rows.length === 0 && !continuing) {
+  if (ready && arranged !== null && rows.length === 0 && !continuing && !recommendationsFilled) {
     // Rows can be missing because the profile hid them all, because no catalog
     // has family titles for a kids profile, or because the addons only list
     // sport, which has its own screen, as well as for want of addons.
@@ -461,8 +568,6 @@ export function HomeScreen() {
 
   // One flat, keyed list, so Live sport or My List moving never remounts a catalog row.
   const catalogRows: ReactElement[] = [];
-  const isNear = (at: number) =>
-    Math.abs(at - focusedIndex) <= 1 || Math.abs(at - nearIndex) <= ROWS_AROUND;
   // Home's own lines, each before the catalog row at its index, in Home rows order.
   const ownRows: Array<{ at: number; row: ReactElement }> = [];
   for (const id of places.keys()) {
@@ -476,6 +581,24 @@ export function HomeScreen() {
             onItemFocus={onItemFocus}
             onShown={onLiveShown}
           />
+        ),
+      });
+    } else if (id === RECOMMENDATIONS_LINE && recommendationsFilled) {
+      const title = t('home.recommendedForYou');
+      ownRows.push({
+        at: recommendationsAt,
+        row: nearRecommendations ? (
+          <Row
+            key={RECOMMENDATIONS_ROW_KEY}
+            focusKey={RECOMMENDATIONS_FOCUS_KEY}
+            title={title}
+            shape="poster"
+            items={recommendations}
+            onItemFocus={onRecommendationFocus}
+            onItemPress={openDetails}
+          />
+        ) : (
+          <RowPlaceholder key={RECOMMENDATIONS_ROW_KEY} title={title} shape="poster" />
         ),
       });
     } else if (id === MY_LIST_LINE && myListAt >= 0) {
@@ -502,8 +625,14 @@ export function HomeScreen() {
       <HomeRow
         key={row.key}
         row={row}
-        first={continueItems !== null && !continuing && !myListFirst && index === heroIndex}
-        near={Math.abs(index - focusedIndex) <= 1 || Math.abs(index - nearIndex) <= ROWS_AROUND}
+        first={
+          continueItems !== null &&
+          !continuing &&
+          !myListFirst &&
+          !recommendationsFirst &&
+          index === heroIndex
+        }
+        near={isNear(index)}
         onEmpty={onEmpty}
         onFailed={onFailed}
         onItemFocus={onItemFocus}
@@ -516,7 +645,7 @@ export function HomeScreen() {
     <div className={styles.home}>
       <Hero />
       <div className={styles.rows}>
-        <div ref={trackRef} className={styles.track}>
+        <div ref={trackRef} className={styles.track} onBlur={onRowBlur}>
           {continuing && (
             <ContinueRow
               items={continueItems}
