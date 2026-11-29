@@ -74,6 +74,28 @@ export async function press(page: Page, key: string, focusKey: string): Promise<
   await page.waitForTimeout(KEY_GAP_MS);
 }
 
+/** For a profile with qualifying history, the first catalog follows Recommended for you. */
+export async function downPastRecommendations(page: Page, catalog: string): Promise<void> {
+  await expect(page.locator('[data-row-key="home-recommendations"]')).toBeAttached();
+  await press(page, 'ArrowDown', 'home-recommendations-tile-0');
+  await press(page, 'ArrowDown', `${catalog}-tile-0`);
+}
+
+/** Starting at the first catalog tile, find a named film or show in the profile's actual order. */
+export async function focusCatalogTitle(page: Page, row: string, title: string): Promise<void> {
+  const focused = page.locator('[data-focused="true"]');
+  await expectFocus(page, `${row}-tile-0`);
+  await expectLoadedFocus(page);
+  for (
+    let index = 1;
+    !(await focused.getAttribute('aria-label'))?.startsWith(`${title},`);
+    index++
+  ) {
+    await expect(focused).not.toHaveAttribute('aria-label', 'See all');
+    await press(page, 'ArrowRight', `${row}-tile-${index}`);
+  }
+}
+
 /** The LG Back key: keyCode 461, which a desktop keyboard cannot type. */
 export async function pressBack(page: Page): Promise<void> {
   await page.evaluate(() => {

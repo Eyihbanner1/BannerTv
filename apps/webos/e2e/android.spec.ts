@@ -27,7 +27,14 @@ import {
 } from './play';
 import { openTiming, subtitlesDiagnostics } from './player';
 import { GUEST_ID, lockedWith, main, seedProfiles } from './profiles';
-import { expectFocus, expectFocusLabel, press, watchErrors } from './tv';
+import {
+  downPastRecommendations,
+  focusCatalogTitle,
+  expectFocus,
+  expectFocusLabel,
+  press,
+  watchErrors,
+} from './tv';
 
 /** The page's own colours, which must let Android's picture through while it plays. */
 function backgrounds(page: Page) {
@@ -201,7 +208,8 @@ test('a film resumes on Android where it was left, and keeps its place', async (
   await openAsAndroid(page);
   await page.goto(ANDROID_URL);
   await expectFocus(page, 'home-continue-tile-0');
-  await press(page, 'ArrowDown', `${FIRST_ROW}-tile-0`);
+  await downPastRecommendations(page, FIRST_ROW);
+  await focusCatalogTitle(page, FIRST_ROW, 'Elephants Dream');
   await press(page, 'Enter', 'details-watch');
   await expect(page.locator('[data-focus-key="details-watch"]')).toHaveText('Resume from 0:35');
 
