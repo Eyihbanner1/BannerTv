@@ -22,6 +22,7 @@ import { pushAccountSoon } from '../data/sync';
 import { tuning } from '../platform/tuning';
 import { chooseEngine, createEngine, type EngineName, fallbackEngine } from './engines/choose';
 import { type Engine, type EngineTrack, PlaybackError } from './engines/types';
+import { guessMimeType } from './media';
 import type { FileTextReport } from './file-subtitles';
 import { entryKey, type StreamFinder } from './finder';
 import {
@@ -758,7 +759,6 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
       () => fail(new PlaybackError('network', 'The stream did not start'), current),
       START_TIMEOUT_MS,
     );
-    armMetadata(current);
   }
 
   /**
@@ -777,7 +777,7 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
     if (!(limit > 0) || !options.autoFailover || handPicked || viewerChose) return;
     metadataTimer = window.setTimeout(() => {
       metadataTimer = undefined;
-      if (current !== attempt || destroyed || startedPlaying) return;
+      if (current !== attempt || destroyed || !engine || startedPlaying) return;
       // Read from the element too: Android's player says so without the event.
       if (video.readyState >= HAVE_METADATA) return;
       if (failovers >= MAX_FAILOVERS || !finder.next(tried)) return;
@@ -828,6 +828,7 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
         if (startTimer === undefined && (status === 'loading' || status === 'paused')) {
           if (status === 'paused') patch({ status: 'loading' });
           armStart(attempt);
+          if (engine) armMetadata(attempt);
         }
       },
     ],
@@ -1086,6 +1087,8 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
       offlineStop?.();
       const current = ++attempt;
       const url = entry.stream.source.url;
+      const mime = guessMimeType(url, entry.stream.behaviorHints.filename);
+      const adaptive = mime === 'application/vnd.apple.mpegurl' || mime === 'application/dash+xml';
       tried.add(entryKey(entry));
       clearTimers();
       release();
@@ -1212,7 +1215,7 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
           fatal: (error: PlaybackError) => {
             if (current !== attempt) return;
             // One HLS engine refused the stream before it played: the other may still open it.
-            const fallback = startedPlaying ? undefined : fallbackEngine(name, url, engines);
+            const fallback = startedPlaying ? undefined : fallbackEngine(name, url, engines, mime);
             if (fallback) {
               release();
               void open(fallback);
@@ -1228,8 +1231,9 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
           // The file's own subtitles, read where the TV's player is the engine: not for the Lab's
           // test streams, nor BannerTV Demo's, which only check how subtitles look.
           const fileReadable =
-            options.fileSubtitles !== false && entry.addonId !== BANNERTV_DEMO_ID;
+            options.fileSubtitles !== false && entry.addonId !== BANNERTV_DEMO_ID && !adaptive;
           const created = createEngine(name, video, listener, {
+            sourceMime: adaptive ? mime : undefined,
             file: fileReadable ? { name: entry.stream.behaviorHints.filename } : undefined,
           });
           if (current !== attempt || destroyed) {
@@ -1246,6 +1250,9 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
             lastPosition = undefined;
           }
           playMark(finder, 'load', created.name);
+          // Engine selection and releasing the previous decoder can take time on a TV.
+          // Give each engine its own window from the moment it asks for the stream.
+          if (!pausedByViewer) armMetadata(current);
           const loading = created.load(url, at);
           // Named with what its load knows at once: a video file whose own tracks are to be read
           // holds the subtitle choice from the start, not from when the stream tells its length.
@@ -1261,7 +1268,7 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
           );
         }
       };
-      void chooseEngine(url).then(open);
+      void chooseEngine(url, mime).then(open);
     },
 
     playNext() {

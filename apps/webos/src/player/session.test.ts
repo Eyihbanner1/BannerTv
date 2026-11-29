@@ -2208,13 +2208,9 @@ describe('the media clock', () => {
 });
 
 describe('a stream that says nothing of itself', () => {
-  const METADATA_MS = 12000;
+  const METADATA_MS = TUNING_DEFAULTS.metadataTimeoutMs;
 
-  beforeEach(() => {
-    tuned.metadataTimeoutMs = METADATA_MS;
-  });
-
-  it('gives way to the next once the metadataTimeoutMs switch has run out', async () => {
+  it('gives way to the next after eight seconds of silence by default', async () => {
     const { session, markFailed } = setup();
     session.play(first, 0);
     await settle();
@@ -2223,6 +2219,35 @@ describe('a stream that says nothing of itself', () => {
     vi.advanceTimersByTime(1);
     expect(markFailed).toHaveBeenCalledWith(first);
     expect(session.get()).toMatchObject({ entry: second, status: 'loading', failedOver: true });
+    session.destroy();
+  });
+
+  it('starts the short wait when the engine asks for the stream', async () => {
+    const { session, markFailed } = setup();
+    session.play(first, 0);
+    vi.advanceTimersByTime(METADATA_MS);
+    expect(markFailed).not.toHaveBeenCalled();
+    await settle();
+    vi.advanceTimersByTime(METADATA_MS - 1);
+    expect(session.get().entry).toBe(first);
+    vi.advanceTimersByTime(1);
+    expect(session.get().entry).toBe(second);
+    session.destroy();
+  });
+
+  it('gives a fallback engine the same chance to open the selected stream', async () => {
+    fake.fallback = 'native';
+    const { session, markFailed } = setup();
+    session.play(first, 0);
+    await settle();
+    vi.advanceTimersByTime(METADATA_MS - 100);
+    lastEngine().listener.fatal(new PlaybackError('network', 'First engine refused the stream'));
+    await settle();
+    expect(lastEngine().name).toBe('native');
+    vi.advanceTimersByTime(METADATA_MS - 1);
+    expect(markFailed).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(session.get().entry).toBe(second);
     session.destroy();
   });
 

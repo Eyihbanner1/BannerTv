@@ -51,7 +51,7 @@ export function resetVideo(video: HTMLVideoElement): void {
  * source's mediaOption on webOS, so the TV starts there instead of seeking
  * after load; if the TV ignores it, the engine seeks once playback starts.
  */
-export const createNativeEngine: EngineFactory = (video, listener) => {
+export const createNativeEngine: EngineFactory = (video, listener, sourceMime) => {
   const tracked = video as TrackedVideo;
   let cleanup: Array<() => void> = [];
   let mime = '';
@@ -81,7 +81,7 @@ export const createNativeEngine: EngineFactory = (video, listener) => {
       detach();
       resetVideo(video);
       moved = false;
-      mime = guessMimeType(url);
+      mime = sourceMime ?? guessMimeType(url);
       const resume = startAt > 0 && isWebOS();
       // webOS holds adaptive streams to 1080p unless told the screen is bigger.
       const lift =
@@ -89,14 +89,19 @@ export const createNativeEngine: EngineFactory = (video, listener) => {
         knownCapabilities().uhd === true &&
         (mime === 'application/vnd.apple.mpegurl' || mime === 'application/dash+xml');
       const useMediaOption = resume || lift;
-      if (useMediaOption) {
+      const namedPlaylist =
+        (mime === 'application/vnd.apple.mpegurl' || mime === 'application/dash+xml') &&
+        mime !== guessMimeType(url);
+      if (useMediaOption || namedPlaylist) {
         const source = document.createElement('source');
         source.src = url;
         // Matroska reads "no" from canPlayType yet plays (ADR 0001); the type only carries the option.
-        source.type = buildMediaOptionType(video.canPlayType(mime) ? mime : 'video/mp4', {
-          startMs: resume ? startAt * 1000 : undefined,
-          maxSize: lift ? UHD : undefined,
-        });
+        source.type = useMediaOption
+          ? buildMediaOptionType(namedPlaylist || video.canPlayType(mime) ? mime : 'video/mp4', {
+              startMs: resume ? startAt * 1000 : undefined,
+              maxSize: lift ? UHD : undefined,
+            })
+          : mime;
         video.appendChild(source);
         // A <source> that fails reports it on itself: the video's own error never fires.
         const onSourceError = () =>

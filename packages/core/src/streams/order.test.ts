@@ -1020,6 +1020,20 @@ describe('otherLanguages', () => {
 });
 
 describe('closestCandidate, for a step-down after buffering', () => {
+  it('keeps a playable picture when the only lighter copy needs an unsupported decoder', () => {
+    const playing = entry('original', {}, HD);
+    const lighter = entry('unsupported', { facts: { videoCodec: 'AV1' } }, { ...HD, av1: false });
+    expect(lighter.assessment.warnings).toContain('av1');
+    expect(closestCandidate([lighter], { entry: playing })).toBeUndefined();
+  });
+  it('prefers a lighter copy of the same release so the saved position still fits its edit', () => {
+    const [playing, another, sameRelease] = entries(UHD_HDR, [
+      ['playing', { bingeGroup: 'studio|2160p|main', facts: { releaseSource: 'WEB-DL' } }],
+      ['disc', { facts: { releaseSource: 'BluRay' } }],
+      ['same edit', { bingeGroup: 'studio|720p|main', facts: { releaseSource: 'WEB-DL' } }],
+    ]);
+    expect(closestCandidate([another!, sameRelease!], { entry: playing! })).toBe(sameRelease);
+  });
   const GB = 1e9;
   const MB = 1024 * 1024;
   const TWO_HOURS = 7200;

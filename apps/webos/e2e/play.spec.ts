@@ -1707,6 +1707,68 @@ test('after 90 minutes with nothing pressed the next episode asks "Still watchin
   expect(await episodePlaying(page)).toMatch(/^S1:E3/);
 });
 
+test('an opaque playback URL uses the addon’s playlist filename and keeps its segment base', async ({
+  page,
+}) => {
+  await mockAddons(page);
+  await seedStreamAddon(page);
+  const path = '/hls/watch';
+  const mock = await mockPlayback(page, {
+    streams: {
+      [MOVIE]: [{ name: 'Open Movie', description: 'HLS', path, filename: 'master.m3u8' }],
+    },
+  });
+  await page.route(MEDIA_HOST + path, (route) =>
+    route.fulfill({
+      path: resolve(import.meta.dirname, 'fixtures/hls/master.m3u8'),
+      contentType: 'application/vnd.apple.mpegurl',
+      headers: { 'access-control-allow-origin': '*' },
+    }),
+  );
+  await openMovie(page);
+  await press(page, 'Enter', 'player-surface');
+  await expect.poll(async () => (await video(page)).playing).toBe(true);
+  expect((await video(page)).src).toMatch(/^blob:/);
+  expect(mock.media).toContain('/hls/p0.m3u8');
+});
+
+test('an opaque DASH endpoint can play with a generic content type and no HEAD support', async ({
+  page,
+}) => {
+  await mockAddons(page);
+  await seedStreamAddon(page);
+  // The existing VP9 test segments are fragmented MP4, usable from either playlist format.
+  const path = '/hls/dash-watch';
+  const mock = await mockPlayback(page, {
+    streams: { [MOVIE]: [{ name: 'Open film', description: 'DASH', path, filename: 'film.mpd' }] },
+  });
+  const methods: string[] = [];
+  await page.route(MEDIA_HOST + path, (route) => {
+    const method = route.request().method();
+    methods.push(method);
+    return route.fulfill({
+      headers: { 'access-control-allow-origin': '*' },
+      status: method === 'HEAD' ? 405 : 200,
+      contentType: 'application/octet-stream',
+      body:
+        method === 'HEAD'
+          ? ''
+          : `<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT10S" minBufferTime="PT2S" profiles="urn:mpeg:dash:profile:isoff-live:2011">
+        <Period><AdaptationSet contentType="video" mimeType="video/mp4">
+          <Representation id="picture" codecs="vp09.00.10.08" bandwidth="81400" width="160" height="90">
+            <SegmentTemplate timescale="1" duration="2" startNumber="0" initialization="init_0.mp4" media="s0_$Number%03d$.m4s"/>
+          </Representation>
+        </AdaptationSet></Period></MPD>`,
+    });
+  });
+  await openMovie(page);
+  await press(page, 'Enter', 'player-surface');
+  await expect.poll(async () => (await video(page)).playing).toBe(true);
+  expect((await video(page)).src).toMatch(/^blob:/);
+  expect(methods).not.toContain('HEAD');
+  expect(mock.media).toContain('/hls/s0_000.m4s');
+});
+
 test('HLS with audio and subtitle choices plays through hls.js, and both show in the sheet', async ({
   page,
 }) => {

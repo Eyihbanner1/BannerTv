@@ -37,14 +37,18 @@ class FakeVideo extends EventTarget {
   play = () => Promise.resolve();
 }
 
-function open(startAt: number, url = 'https://media.example.com/film.mkv') {
+function open(startAt: number, url = 'https://media.example.com/film.mkv', mime?: string) {
   const video = new FakeVideo();
   const fatal = vi.fn<(error: PlaybackError) => void>();
-  const engine = createNativeEngine(video as unknown as HTMLVideoElement, {
-    tracks: () => undefined,
-    cues: () => undefined,
-    fatal,
-  });
+  const engine = createNativeEngine(
+    video as unknown as HTMLVideoElement,
+    {
+      tracks: () => undefined,
+      cues: () => undefined,
+      fatal,
+    },
+    mime,
+  );
   void engine.load(url, startAt);
   return { video, fatal, engine };
 }
@@ -57,6 +61,12 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+it('hands the LG player an opaque playlist as HLS even on a Full HD TV', () => {
+  const url = 'https://media.example.com/watch/token';
+  const { video } = open(0, url, 'application/vnd.apple.mpegurl');
+  expect(video.children[0]).toMatchObject({ src: url, type: 'application/vnd.apple.mpegurl' });
 });
 
 describe('the native engine', () => {

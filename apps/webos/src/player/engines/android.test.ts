@@ -60,7 +60,7 @@ function state(change: Partial<Extract<AndroidPlayerEvent, { event: 'state' }>> 
   });
 }
 
-function open(url = 'https://media.example.com/film.mkv', startAt = 0) {
+function open(url = 'https://media.example.com/film.mkv', startAt = 0, mime?: string) {
   const video = new FakeVideo();
   const events: string[] = [];
   for (const type of ['play', 'playing', 'pause', 'waiting', 'seeking', 'seeked', 'ended']) {
@@ -69,11 +69,15 @@ function open(url = 'https://media.example.com/film.mkv', startAt = 0) {
   const fatal = vi.fn<(error: PlaybackError) => void>();
   const tracks = vi.fn();
   const cues = vi.fn<(trackId: string, cues: Cue[], replace?: boolean) => void>();
-  const engine = createAndroidEngine(video as unknown as HTMLVideoElement, {
-    tracks,
-    cues,
-    fatal,
-  });
+  const engine = createAndroidEngine(
+    video as unknown as HTMLVideoElement,
+    {
+      tracks,
+      cues,
+      fatal,
+    },
+    mime,
+  );
   void engine.load(url, startAt);
   const element = video as unknown as HTMLVideoElement;
   return { video, element, engine, events, fatal, tracks, cues };
@@ -153,9 +157,11 @@ describe("Android's engine", () => {
   it('names HLS and DASH, which Android cannot tell from a link without an extension', () => {
     open('https://media.example.com/live/master.m3u8');
     open('https://media.example.com/film/manifest.mpd');
+    open('https://media.example.com/play/token', 30, 'application/vnd.apple.mpegurl');
     expect(bridge.commands.map((command) => command.op === 'load' && command.mime)).toEqual([
       'application/vnd.apple.mpegurl',
       'application/dash+xml',
+      'application/vnd.apple.mpegurl',
     ]);
   });
 

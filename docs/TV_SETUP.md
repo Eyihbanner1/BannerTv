@@ -133,6 +133,13 @@ Repeat with **HLS, alternate audio and subtitles**.
 
 ## 6. Your own test files
 
+To check automatic quality changes on a computer, build the webOS app with `pnpm build`. From
+`apps/webos`, run `pnpm exec playwright test --config=playback-check` with Chromium installed
+for Playwright and FFmpeg built with libvpx available on the command line. This opt-in test
+generates a two-resolution HLS film in a temporary folder, slows the connection while the film
+plays, then restores it. It checks the decoded picture gets smaller and larger on the same
+timeline and prints the playback times and any buffering waits after the first picture.
+
 The lab can play any URL the TV can reach. To add some:
 
 1. Copy `apps/webos/lab-sources.example.json` to `apps/webos/lab-sources.local.json` and put your URLs in it. That file is never committed.
