@@ -119,6 +119,7 @@ export type Route =
 
   /** Settings > Stream helper: run it (Android) or pair with one (the LG). */
   | { name: 'stream-helper' }
+  | { name: 'phone-watch' }
   /** Settings > Languages and picture: the profile's audio, subtitles and picture limits. */
   | { name: 'languages' }
   /** Settings > SubDL subtitles: the profile's own SubDL key. */

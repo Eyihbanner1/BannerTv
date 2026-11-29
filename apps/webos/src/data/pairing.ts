@@ -1,3 +1,5 @@
+import { readWatchHandoff, type WatchHandoff } from '@bannertv/protocol';
+
 /**
  * "Send it from your phone": the TV side of the pairing relay (services/pair).
  *
@@ -6,9 +8,8 @@
  * simple cross-origin requests (POST with no body or a plain-text body), so
  * the TV never sends a preflight. The secret goes in the body, never the URL.
  *
- * A session is for an addon's address (the default) or for a SubDL key, which
- * the phone seals with a key only the TV holds (phone-key.ts), so the relay
- * passes on what it cannot read.
+ * Sessions carry an addon address, an encrypted SubDL key, or a movie or episode
+ * for the viewer to confirm. Playback sessions open from the TV's Settings.
  */
 
 /** The deployed relay (services/pair). Empty hides "Send it from your phone" and addon settings. */
@@ -24,8 +25,8 @@ const REQUEST_TIMEOUT_MS = 10000;
  */
 const GRACE_MS = 2 * 30000;
 
-/** What the phone sends: an addon's address, or a sealed SubDL key. */
-export type PairKind = 'addon' | 'subdl-key';
+/** What the phone is allowed to send for this code. */
+export type PairKind = 'addon' | 'subdl-key' | 'watch';
 
 export interface PairSession {
   code: string;
@@ -57,6 +58,8 @@ export interface Pairing {
   onAddress(handler: (url: string) => void): () => void;
   /** As onAddress, for a SubDL key session: what the phone sealed, and the session it came by. */
   onSealed(handler: (sealed: string, session: PairSession) => void): () => void;
+  /** Receives one title and stops polling until a new watch session is opened. */
+  onWatch(handler: (title: WatchHandoff) => void): () => void;
   /** Opens a new session (a new code) and waits for the phone. */
   start(): void;
   stop(): void;
@@ -71,14 +74,16 @@ export interface PairingOptions {
   now?: () => number;
 }
 
-function readSession(value: unknown, now: number): PairSession | undefined {
+function readSession(value: unknown, now: number, kind: PairKind): PairSession | undefined {
   const body = value as Partial<Record<keyof PairSession | 'expiresIn', unknown>> | null;
   if (!body || typeof body !== 'object') return undefined;
-  const { code, secret, pageUrl, expiresIn } = body;
+  const { code, secret, expiresIn } = body;
+  const pageUrl = kind === 'watch' ? '' : body.pageUrl;
   if (typeof code !== 'string' || typeof secret !== 'string' || typeof pageUrl !== 'string') {
     return undefined;
   }
-  if (!/^https?:\/\//.test(pageUrl) || typeof expiresIn !== 'number') return undefined;
+  if ((kind !== 'watch' && !/^https?:\/\//.test(pageUrl)) || typeof expiresIn !== 'number')
+    return undefined;
   return { code, secret, pageUrl, expiresAt: now + expiresIn * 1000 };
 }
 
@@ -112,6 +117,7 @@ export function createPairing(options: PairingOptions): Pairing {
   let state: PairingState = { status: 'opening' };
   let timer: ReturnType<typeof setTimeout> | undefined;
   let handler: ((url: string) => void) | undefined;
+  let watchHandler: ((title: WatchHandoff) => void) | undefined;
   let sealedHandler: ((sealed: string, session: PairSession) => void) | undefined;
   // Each start or stop moves on a generation, so late answers from the last one are ignored.
   let generation = 0;
@@ -146,7 +152,7 @@ export function createPairing(options: PairingOptions): Pairing {
           return response.ok ? response.json() : { status: 'retry' };
         })
         .catch(() => ({ status: 'retry' }))
-        .then((answer: { status?: unknown; url?: unknown; sealed?: unknown }) => {
+        .then((answer: { status?: unknown; url?: unknown; sealed?: unknown; watch?: unknown }) => {
           if (current !== generation) return;
           if (kind === 'addon' && answer.status === 'sent' && typeof answer.url === 'string') {
             handler?.(answer.url);
@@ -158,6 +164,10 @@ export function createPairing(options: PairingOptions): Pairing {
           ) {
             sealedHandler?.(answer.sealed, session);
             start();
+          } else if (kind === 'watch' && answer.status === 'sent') {
+            const title = readWatchHandoff(answer.watch);
+            if (title) watchHandler?.(title);
+            else set({ status: 'unavailable' });
           } else if (answer.status === 'expired') {
             set({ status: 'expired' });
           } else {
@@ -177,12 +187,15 @@ export function createPairing(options: PairingOptions): Pairing {
       .catch(() => undefined)
       .then((body: unknown) => {
         if (current !== generation) return;
-        const session = readSession(body, now());
+        const session = readSession(body, now(), kind);
         if (!session) {
           set({ status: 'unavailable' });
           return;
         }
-        if (kind === 'subdl-key' && !isKeySession(body, session, keyOrigin)) {
+        if (
+          (kind === 'subdl-key' && !isKeySession(body, session, keyOrigin)) ||
+          (kind === 'watch' && (body as { kind?: unknown }).kind !== 'watch')
+        ) {
           set({ status: 'unavailable', older: true });
           return;
         }
@@ -201,6 +214,12 @@ export function createPairing(options: PairingOptions): Pairing {
       handler = next;
       return () => {
         if (handler === next) handler = undefined;
+      };
+    },
+    onWatch(next) {
+      watchHandler = next;
+      return () => {
+        if (watchHandler === next) watchHandler = undefined;
       };
     },
     onSealed(next) {

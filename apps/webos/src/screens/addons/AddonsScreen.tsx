@@ -26,6 +26,7 @@ import { syncOn } from '../../data/sync-clock';
 import { canSlide } from '../../platform/input-mode';
 import { ConfigureDialog } from './ConfigureDialog';
 import { InstallDialog } from './InstallDialog';
+import { SourceResult } from './SourceResult';
 import { clearInstallRequest, installRequested } from './install-request';
 import styles from './AddonsScreen.module.css';
 
@@ -209,6 +210,8 @@ export function AddonsScreen() {
   const { off } = useSyncExternalStore(addonSwitches.subscribe, addonSwitches.get);
   const [focusedUrl, setFocusedUrl] = useState<string | null>(null);
   const [installing, setInstalling] = useState(installRequested);
+  const [firstInstall, setFirstInstall] = useState(installing);
+  const [connected, setConnected] = useState<InstalledAddon | null>(null);
   const [removing, setRemoving] = useState<InstalledAddon | null>(null);
   const [configuring, setConfiguring] = useState<InstalledAddon | null>(null);
   const [sportsFor, setSportsFor] = useState<InstalledAddon | null>(null);
@@ -354,16 +357,35 @@ export function AddonsScreen() {
       {installing && (
         <InstallDialog
           returnFocusKey={ADD_BUTTON}
-          focusAfterInstall={upKey}
+          focusAfterInstall={(addon) => (firstInstall ? 'source-browse' : upKey(addon))}
           onInstalled={(addon, updated, dropped) => {
             setFocusedUrl(addon.transportUrl);
-            const done = t(updated ? 'addons.updated' : 'addons.added', {
-              name: addon.manifest.name,
-            });
+            const hasCatalog = addon.manifest.catalogs.length > 0;
+            const done = t(
+              updated ? 'addons.updated' : hasCatalog ? 'addons.added' : 'addons.installed',
+              {
+                name: addon.manifest.name,
+              },
+            );
             setNotice(dropped ? `${done} ${t('addons.phone.dropped')}` : done);
+            if (firstInstall) setConnected(addon);
             setInstalling(false);
           }}
           onClose={() => setInstalling(false)}
+        />
+      )}
+      {connected && (
+        <SourceResult
+          addon={connected}
+          returnFocusKey={upKey(connected)}
+          onClose={() => {
+            setConnected(null);
+            setFirstInstall(false);
+          }}
+          onConnect={() => {
+            setConnected(null);
+            setInstalling(true);
+          }}
         />
       )}
       {configuring && (

@@ -62,7 +62,7 @@ interface Delivery {
 }
 
 function kindOf(stored: Session): SessionKind {
-  return stored.kind === 'subdl-key' ? 'subdl-key' : 'addon';
+  return stored.kind ?? 'addon';
 }
 
 const API_HEADERS = {
@@ -132,7 +132,7 @@ async function openSession(request: Request, env: Env): Promise<Response> {
         code,
         secret,
         expiresIn: Math.round(SESSION_TTL_MS / 1000),
-        pageUrl: `${address.origin}${page}#code=${code}`,
+        ...(kind === 'watch' ? {} : { pageUrl: `${address.origin}${page}#code=${code}` }),
         kind,
       },
       201,
@@ -149,23 +149,30 @@ async function submit(request: Request, env: Env, code: string): Promise<Respons
   } catch {
     return json({ error: 'invalid-url' }, 400);
   }
-  const { url, sealed } = (typeof body === 'object' && body !== null ? body : {}) as {
+  const { url, sealed, watch } = (typeof body === 'object' && body !== null ? body : {}) as {
     url?: unknown;
     sealed?: unknown;
+    watch?: unknown;
   };
   // Where the one field sent settles it, a malformed one is answered before the session is
   // asked, as before there were kinds, so a phone hears about it even for a code that has run
   // out. Anything else needs the session's kind (wrong-kind among it), so the session reads it.
-  if (url !== undefined && sealed === undefined) {
+  if (url !== undefined && sealed === undefined && watch === undefined) {
     const sent = readSubmission('addon', { url });
     if ('error' in sent) return json({ error: sent.error }, 400);
-  } else if (sealed !== undefined && url === undefined) {
+  } else if (sealed !== undefined && url === undefined && watch === undefined) {
     const sent = readSubmission('subdl-key', { sealed });
     if ('error' in sent) return json({ error: sent.error }, 400);
   }
-  return session(env, code).fetch('https://session/submit', {
+  const response = await session(env, code).fetch('https://session/submit', {
     method: 'POST',
-    body: JSON.stringify({ url, sealed }),
+    body: JSON.stringify({ url, sealed, watch }),
+  });
+  if (watch === undefined) return response;
+  // The phone app also runs in a browser. Only the TV with its secret can collect the offer.
+  return new Response(response.body, {
+    status: response.status,
+    headers: { ...TV_HEADERS, 'Content-Type': 'application/json; charset=utf-8' },
   });
 }
 
@@ -269,7 +276,7 @@ export class PairSession {
       await this.state.storage.put<Session>('session', {
         secretHash: body.secretHash ?? '',
         expiresAt,
-        kind: body.kind === 'subdl-key' ? 'subdl-key' : 'addon',
+        kind: readSessionKind(body.kind ?? null) ?? 'addon',
       });
       await this.state.storage.setAlarm(expiresAt);
       return json({ ok: true }, 201);
