@@ -91,7 +91,10 @@ test('Details opens a series at the episode after the one finished, with Next on
   await press(page, 'ArrowDown', 'details-episodes-0');
   await press(page, 'ArrowDown', 'details-episodes-1');
   await pressBack(page);
-  await expectFocus(page, `${SERIES_ROW}-tile-0`);
+  // Home restores the same series even when this profile ranks it further along the row.
+  await expect(
+    page.locator(`[data-focused="true"][data-focus-key^="${SERIES_ROW}-tile-"]`),
+  ).toHaveAttribute('aria-label', /^Morevna Project,/);
   await press(page, 'Enter', 'details-episodes-0');
   await expect(page.locator('[data-focus-key="details-start"]')).toHaveText('Next: S2:E1');
   await expect(page.getByText('1. Season 2 episode 1')).toBeVisible();

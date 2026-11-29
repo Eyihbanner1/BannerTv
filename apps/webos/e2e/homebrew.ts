@@ -121,6 +121,13 @@ export interface FakeRepo {
 /** Answers for BannerTV's Homebrew Channel list. Call after mockAddons, which fails every request. */
 export async function mockHomebrewRepo(page: Page, answer: RepoAnswer): Promise<FakeRepo> {
   const repo: FakeRepo = { answer, requests: [] };
+  // The signed in-app updater also checks on Settings. Model a current install
+  // independently from the Homebrew package offered by the fixture.
+  const update = new URL('update', HOMEBREW_REPO_URL);
+  await page.route(
+    (url) => url.origin === update.origin && url.pathname === update.pathname,
+    (route) => route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*' } }),
+  );
   await page.route(HOMEBREW_REPO_URL, (route) => {
     repo.requests.push(route.request());
     const now = repo.answer;
