@@ -187,6 +187,9 @@ importers:
         specifier: ^17.1.0
         version: 17.1.9(i18next@26.5.11(typescript@6.0.3))(react-dom@18.3.1(react@18.3.1))(react@18.3.1)(typescript@6.0.3)
     devDependencies:
+      '@bannertv/pair':
+        specifier: workspace:*
+        version: link:../../services/pair
       '@playwright/test':
         specifier: 1.63.0
         version: 1.63.0
