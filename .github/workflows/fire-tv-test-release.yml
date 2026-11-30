@@ -1,0 +1,78 @@
+name: Publish verified Fire TV test build
+on:
+  push:
+    branches: [release/fire-tv-test-a390f63]
+permissions:
+  contents: read
+concurrency:
+  group: fire-tv-test-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Eyihbanner1/BannerTv
+      TAG: fire-tv-test
+      PREVIOUS: 36253f8d4402052fa7104b2c1dbea47e58aedd5ef4862db1edf7ae8873a167ab
+      EXPECTED: 5cade07f027633854f273d01707cd7c8b55809fc9cd2a6cc62e48e14c002f23a
+    steps:
+      - name: Publish the APK that passed CI on main
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          api="repos/$GH_REPO"
+          release=$(gh api "$api/releases/tags/$TAG")
+          release_id=$(jq -er '.id' <<<"$release")
+          get_asset() {
+            gh api "$api/releases/$release_id/assets" --paginate |
+              jq -ces --arg name "$1" 'add | map(select(.name == $name)) | first // {}'
+          }
+          verify_download() {
+            local name=$1 expected=$2 file=$3
+            curl -fsSL --retry 3 -A BannerTV-release-verification               "https://github.com/$GH_REPO/releases/download/$TAG/$name" -o "$file"
+            echo "$expected  $file" | sha256sum -c -
+          }
+          primary=bannertv.apk
+          candidate=bannertv-a390f63.apk
+          archive=bannertv-2026-11-20.apk
+          current=$(get_asset "$primary")
+          current_digest=$(jq -r '.digest' <<<"$current")
+          if [[ "$current_digest" != "sha256:$EXPECTED" ]]; then
+            [[ "$current_digest" == "sha256:$PREVIOUS" ]]
+            previous_id=$(jq -er '.id' <<<"$current")
+            verify_download "$primary" "$PREVIOUS" previous.apk
+            run=$(gh api "$api/actions/runs/46280471461")
+            jq -e '.head_sha == "a390f63f154f66b91f2b004bcac12ff84fba16b1" and .conclusion == "success" and .head_branch == "main"' <<<"$run" >/dev/null
+            gh run download 46280471461 --repo "$GH_REPO" --name bannertv-apk --dir apk
+            shopt -s nullglob
+            files=(apk/*-debug.apk)
+            [[ ${#files[@]} == 1 ]]
+            cp "${files[0]}" "$candidate"
+            echo "$EXPECTED  $candidate" | sha256sum -c -
+            staging=$(get_asset "$candidate")
+            if [[ $(jq -r '.id' <<<"$staging") == null ]]; then
+              gh release upload "$TAG" "$candidate" --repo "$GH_REPO"
+              staging=$(get_asset "$candidate")
+            fi
+            jq -e --arg d "sha256:$EXPECTED" '.digest == $d and .state == "uploaded"' <<<"$staging" >/dev/null
+            verify_download "$candidate" "$EXPECTED" staged.apk
+            new_id=$(jq -er '.id' <<<"$staging")
+            [[ $(get_asset "$archive" | jq -r '.id') == null ]]
+            gh api -X PATCH "$api/releases/assets/$previous_id" -f name="$archive" --silent
+            if ! gh api -X PATCH "$api/releases/assets/$new_id" -f name="$primary" --silent; then
+              if [[ $(get_asset "$primary" | jq -r '.id') == null ]]; then
+                gh api -X PATCH "$api/releases/assets/$previous_id" -f name="$primary" --silent
+              fi
+              exit 1
+            fi
+          fi
+          get_asset "$primary" | jq -e --arg d "sha256:$EXPECTED" '.digest == $d' >/dev/null
+          printf '%s\n' 'BannerTV test for Fire TV, Android TV and Google TV.' ''             'Install bannertv.apk over the existing BannerTV test app and choose Update.' ''             'Includes personalized TV discovery and similar titles, playback quality improvements on supported streams, and phone-to-TV handoff.' ''             "Tested build: a390f63 (CI run 46280471461). SHA-256: $EXPECTED" > notes.txt
+          gh release edit "$TAG" --repo "$GH_REPO" --notes-file notes.txt
