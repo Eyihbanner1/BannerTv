@@ -47,6 +47,7 @@ import { isKidsProfile } from '../../data/profiles';
 import { openedSuggestion, passedOver } from '../../data/recommendation-signals';
 import { noteFirstPage, sportsState } from '../../data/sports';
 import { useQuery } from '../../data/use-query';
+import { useTitleEnrichment } from '../../data/title-enrichment';
 import { useWatchRecommendations } from '../../data/watch-recommendations';
 import { useWatchTaste } from '../../data/watch-taste';
 import { activityGap } from '../../navigation/activity';
@@ -261,6 +262,11 @@ export function HomeScreen() {
     collection.addons,
     sports.homeLeaveOut,
     60,
+  );
+  useTitleEnrichment(
+    'home',
+    readRecommendations && (!!taste?.seen.size || freshRecommendations.length > 0),
+    freshRecommendations,
   );
   const freshShelves = useMemo(
     () =>

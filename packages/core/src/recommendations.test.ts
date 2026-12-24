@@ -6,6 +6,8 @@ import {
   buildWatchTaste,
   canPersonalizeCatalog,
   recommendationScore,
+  watchNext,
+  enrichedTitle,
   titleSimilarity,
   rankBrowseTitles,
   rankRecommendations,
@@ -304,5 +306,48 @@ describe('personalised discovery', () => {
     );
     expect(new Set(ids).size).toBe(ids.length);
     expect(discoveryRows(ranked.slice(0, 10), taste, now)).toHaveLength(1);
+  });
+});
+
+describe('Library with title details', () => {
+  it('finds shared credits missing on both the played card and the saved title', () => {
+    const metadata = new Map([
+      ['movie:seen', { cast: ['Grace Lake'], directors: ['R. Grey'] }],
+      ['movie:credit', { cast: ['Grace Lake'], genres: ['Thriller'] }],
+      ['movie:director', { directors: ['R. Grey'] }],
+    ]);
+    const taste = buildWatchTaste(
+      [watch('seen')],
+      () => ({ name: 'Last week', genres: ['Mystery'] }),
+      { metadata },
+    );
+    const saved = [
+      title('other', []),
+      title('credit', []),
+      title('director', []),
+      title('seen', []),
+    ];
+    expect(watchNext(saved, taste, () => false).map((m) => m.id)).toEqual([
+      'director',
+      'credit',
+      'other',
+    ]);
+    expect(taste.people).toContain('Grace Lake');
+    const synced = buildWatchTaste([watch('seen')], () => undefined, { metadata });
+    expect(synced.people).toContain('Grace Lake');
+    expect(recommendationScore(saved[1]!, synced)).toBeGreaterThan(0);
+    expect(recommendationScore(title('credit', [], 'series'), taste)).toBe(0);
+    expect(enrichedTitle(title('credit', ['Comedy']), 'movie:credit', metadata).genres).toEqual([
+      'Comedy',
+    ]);
+    expect(saved[1]?.genres).toEqual([]);
+  });
+  it('keeps My List intact and hides played, disliked and externally watched items from Next', () => {
+    const saved = ['seen', 'no', 'trakt', 'fresh', 'unknown'].map((id) => title(id, []));
+    const taste = buildWatchTaste([watch('seen')], () => undefined, {
+      preferences: [{ key: 'movie:no', reaction: 'dislike', traits: {} }],
+    });
+    expect(watchNext(saved, taste, (id) => id === 'trakt')).toEqual(saved.slice(3));
+    expect(watchNext(saved, null, () => false)).toEqual(saved);
   });
 });

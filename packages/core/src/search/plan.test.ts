@@ -4,7 +4,8 @@ import type { InstalledAddon } from '../addons/collection';
 import { BANNERTV_DEMO_URL, DEFAULT_ADDONS } from '../addons/defaults';
 import { discoverSources } from '../addons/sources';
 import { addonPhrases, planSearch } from './plan';
-import { topResults } from './rank';
+import { buildWatchTaste } from '../recommendations';
+import { rankSearchPage, topResults } from './rank';
 import { didYouMean, genreChips, suggestions } from './suggest';
 import { understand } from './understand';
 
@@ -305,5 +306,76 @@ describe('planSearch with TMDB', () => {
         (row) => row.label,
       ),
     ).toEqual(['Comedy']);
+  });
+});
+
+describe('personalised search', () => {
+  const taste = buildWatchTaste([], () => undefined, {
+    preferences: [
+      {
+        key: 'movie:seed',
+        reaction: 'like',
+        traits: {
+          genres: ['Mystery'],
+          cast: ['Jamie Lane'],
+          directors: ['Sofia Shore'],
+          description: 'A spy at the embassy.',
+        },
+      },
+      { key: 'movie:dislike', reaction: 'dislike', traits: {} },
+    ],
+  });
+  it('prefers relevant credits and plots with exact titles ahead of even a saved favourite', () => {
+    const unranked = meta('other', 'Moon Garden');
+    const favourite = {
+      ...meta('best', 'Moon Protocol'),
+      description: 'A covert operation',
+      cast: ['Jamie Lane'],
+    };
+    const exact = meta('dislike', 'Moon');
+    const input = [unranked, favourite, exact];
+    expect(rankSearchPage(understand('Moon'), input, { taste })).toEqual([
+      exact,
+      favourite,
+      unranked,
+    ]);
+    expect(
+      topResults(understand('Moon'), [[unranked, exact], [favourite]], {
+        taste,
+        saved: (id) => id === 'best',
+      }),
+    ).toEqual([exact, favourite, unranked]);
+    expect(input[0]).toEqual(unranked);
+  });
+  it('retains year relevance and stable ties', () => {
+    const a = { ...meta('old', 'Sky', '1992'), genres: ['Mystery'] },
+      b = meta('right', 'Sky', '2024');
+    expect(rankSearchPage(understand('Sky 2024'), [a, b], { taste })).toEqual([b, a]);
+    expect(rankSearchPage(understand('Sky'), [a, { ...a, id: 'again' }], { taste })[0]).toBe(a);
+  });
+  it('offers matching cast, directors, genres, related themes and relevant titles, without kids leakage', () => {
+    for (const [term, expected] of [
+      ['jam', 'Jamie Lane'],
+      ['sho', 'Sofia Shore'],
+      ['mys', 'Mystery'],
+      ['esp', 'Espionage'],
+      ['moon', 'Moon Protocol'],
+    ] as const) {
+      expect(suggestions(term, { taste, matches: ['Moon Protocol'] })[0]?.label).toBe(expected);
+    }
+    expect(suggestions('jam', { taste, kids: true })).toEqual(suggestions('jam', { kids: true }));
+    expect(
+      suggestions('jam', {
+        taste,
+        recent: ['Jam jar', 'Jamie Lane', 'James', 'Jam tomorrow'],
+        max: 2,
+      }).map((x) => x.label),
+    ).toEqual(['Jam jar', 'Jamie Lane']);
+    expect(
+      suggestions('jam', {
+        taste,
+        remote: { people: [{ id: 1, name: 'Jamie Lane', knownFor: [] }], titles: [] },
+      }).filter((s) => s.label === 'Jamie Lane'),
+    ).toHaveLength(1);
   });
 });

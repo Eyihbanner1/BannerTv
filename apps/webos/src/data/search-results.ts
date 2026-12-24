@@ -16,6 +16,8 @@ import {
   type PersonRole,
   personFor,
   type PlannedRow,
+  rankSearchPage,
+  type WatchTaste,
   planRemote,
   planSearch,
   type Query,
@@ -269,8 +271,10 @@ export function useSmartSearch(
   term: string,
   sources: readonly CatalogSource[],
   discover: readonly DiscoverSource[],
+  taste: WatchTaste | null = null,
 ): SmartSearch {
   const kids = isKidsProfile();
+  const preference = kids ? null : taste;
   const understanding = useMemo(() => understand(term, addonPhrases(discover)), [term, discover]);
   const asked = useRemoteRows(term, understanding);
   // TMDB's rows stand for the moods it tags by keyword only while they may yet
@@ -291,10 +295,14 @@ export function useSmartSearch(
   const states = useQueryStates(queries);
   const results = useMemo(
     () =>
-      states.map((state) =>
-        state.data ? visibleTitles(state.data) : state.status === 'error' ? NO_ITEMS : null,
-      ),
-    [states],
+      states.map((state, index) => {
+        if (!state.data) return state.status === 'error' ? NO_ITEMS : null;
+        const items = visibleTitles(state.data);
+        return preference && !sources[index]?.addon.manifest.behaviorHints.adult
+          ? rankSearchPage(understanding, items, { ...rankContext, taste: preference })
+          : items;
+      }),
+    [states, preference, understanding, sources],
   );
   const failed = useMemo(
     () => states.map((state) => state.status === 'error' && state.data === undefined),
@@ -311,9 +319,16 @@ export function useSmartSearch(
           const kept = visibleTitles(items);
           return types ? kept.filter((item) => types.indexOf(item.type) !== -1) : kept;
         },
-        (groups) => topResults(understanding, groups, rankContext),
+        (groups) => {
+          const excluded = new Set<MetaPreview>();
+          groups.forEach((group, i) => {
+            if (sources[i]?.addon.manifest.behaviorHints.adult)
+              for (const item of group) excluded.add(item);
+          });
+          return topResults(understanding, groups, { ...rankContext, taste: preference, excluded });
+        },
       ),
-    [queries, understanding],
+    [queries, understanding, preference, sources],
   );
   const topState = useSyncExternalStore(top.subscribe, top.get);
   const intents = understanding.intents;
@@ -510,8 +525,12 @@ export function searchSuggestions(
   text: string,
   multi: MultiAnswer | undefined,
   max: number,
+  taste?: WatchTaste | null,
+  matches?: readonly string[],
 ): Suggestion[] {
   return suggestions(text, {
+    taste,
+    matches,
     recent: recentSearches.get(),
     known: library.items().map((item) => item.name),
     remote: multi,

@@ -25,13 +25,17 @@ export interface Viewing {
   seconds: number;
   duration: number;
 }
+export type TitleMetadata = ReadonlyMap<string, TitleTraits>;
 export interface RecommendationSignals {
+  metadata?: TitleMetadata;
   preferences?: readonly Preference[];
   views?: readonly Viewing[];
   neighbours?: readonly string[][];
   now?: number;
 }
 export interface WatchTaste {
+  metadata?: TitleMetadata;
+  people?: readonly string[];
   vector?: ReadonlyMap<string, number>;
   feedback?: ReadonlyMap<string, Preference>;
   seeds?: readonly { traits: TitleTraits; watched: boolean }[];
@@ -54,6 +58,22 @@ const MAX_WATCHED_TITLES = 40;
 const MAX_CANDIDATES_PER_POOL = 100;
 
 export const titleKey = (item: Pick<MetaPreview, 'type' | 'id'>) => item.type + ':' + item.id;
+/** Add only missing descriptive fields. A provider cannot change the item's identity or artwork. */
+export function enrichedTitle<T extends TitleTraits>(
+  item: T,
+  key: string,
+  metadata?: TitleMetadata,
+): T {
+  const detail = metadata?.get(key);
+  if (!detail) return item;
+  const combined = { ...item };
+  for (const field of ['genres', 'cast', 'directors', 'keywords'] as const) {
+    if (!item[field]?.length && detail[field]?.length) combined[field] = detail[field];
+  }
+  if (!item.description && detail.description) combined.description = detail.description;
+  if (!item.country && detail.country) combined.country = detail.country;
+  return combined;
+}
 const day = 86400000;
 export const dayPart = (now: number) => Math.floor(new Date(now).getHours() / 6);
 
@@ -85,6 +105,7 @@ export function buildWatchTaste(
   const views = new Map<string, Viewing[]>();
   const seeds: { traits: TitleTraits; watched: boolean }[] = [];
   let seriesAffinity = 0;
+  const people = new Map<string, number>();
   for (const play of signals.views ?? []) {
     if (now - play.at > 90 * day) continue;
     const list = views.get(play.key) ?? [];
@@ -101,6 +122,12 @@ export function buildWatchTaste(
       weights.set(key, (weights.get(key) ?? 0) + weight);
     }
     addFeatures(vector, item, weight);
+    for (const name of new Set([
+      ...(item.directors ?? []).slice(0, 3),
+      ...(item.cast ?? []).slice(0, 6),
+    ])) {
+      if (name.trim()) people.set(name, (people.get(name) ?? 0) + weight);
+    }
   }
   // A short preview is neutral. Only treat an early exit as weak negative
   // evidence after a grace period, and drop it as soon as viewing resumes.
@@ -118,9 +145,13 @@ export function buildWatchTaste(
     if (settled.has(key) || votes >= MAX_WATCHED_TITLES || entry.continueRow === false) continue;
     const saved = feedback.get(key);
     if (saved?.reaction) continue;
-    const card = cardFor(entry.videoId);
+    const card = cardFor(entry.videoId) ?? signals.metadata?.get(key);
     if (!card && !saved) continue;
-    const traits = saved ? { ...card, ...saved.traits } : card!;
+    const traits = enrichedTitle(
+      saved ? { ...card, ...saved.traits } : card!,
+      key,
+      signals.metadata,
+    );
     if (!traits.genres?.length && !features(traits).size) continue;
     const history = views.get(key) ?? [];
     const exits = history.filter(
@@ -173,9 +204,10 @@ export function buildWatchTaste(
   }
   for (const pref of feedback.values()) {
     if (!pref.reaction) continue;
-    vote(pref.traits, pref.reaction === 'like' ? 3 : -1.4);
-    if (pref.reaction === 'like' && pref.traits.name && seeds.length < 8)
-      seeds.push({ traits: pref.traits, watched: false });
+    const traits = enrichedTitle(pref.traits, pref.key, signals.metadata);
+    vote(traits, pref.reaction === 'like' ? 3 : -1.4);
+    if (pref.reaction === 'like' && traits.name && seeds.length < 8)
+      seeds.push({ traits, watched: false });
   }
   // Compare only opted-in genre summaries. A shared favourite is a prerequisite.
   const personal = Array.from(weights)
@@ -197,7 +229,23 @@ export function buildWatchTaste(
     .filter((key) => weights.get(key)! > 0)
     .sort((a, b) => weights.get(b)! - weights.get(a)! || a.localeCompare(b))
     .map((k) => labels.get(k)!);
-  return { genres, weights, seen, vector, feedback, seeds, seriesAffinity, asOf: now };
+  const favourites = Array.from(people)
+    .filter(([, v]) => v > 0)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 72)
+    .map(([name]) => name);
+  return {
+    genres,
+    weights,
+    seen,
+    vector,
+    feedback,
+    seeds,
+    seriesAffinity,
+    asOf: now,
+    metadata: signals.metadata,
+    people: favourites,
+  };
 }
 
 /** Strength of plot, tone and credit matches independent of the viewer. */
@@ -244,6 +292,7 @@ export function recommendationScore(
   taste: WatchTaste,
   fallbackGenre?: string,
 ): number {
+  item = enrichedTitle(item, titleKey(item), taste.metadata);
   const keys = new Set(item.genres.map(recommendationGenreKey).filter(Boolean));
   if (keys.size === 0 && fallbackGenre) keys.add(recommendationGenreKey(fallbackGenre));
   const preference = taste.feedback?.get(titleKey(item));
@@ -280,6 +329,23 @@ export function rankBrowseTitles(
   return scored.sort(byMatch).map((entry) => entry.item);
 }
 
+/** A separate Library view. Unscored saved titles stay available in the original order. */
+export function watchNext(
+  items: readonly MetaPreview[],
+  taste: WatchTaste | null,
+  watched: (id: string) => boolean,
+): readonly MetaPreview[] {
+  const remaining = items.filter(
+    (item) =>
+      (item.type === 'movie' || item.type === 'series') &&
+      !item.sport &&
+      !watched(item.id) &&
+      !taste?.seen.has(titleKey(item)) &&
+      taste?.feedback?.get(titleKey(item))?.reaction !== 'dislike',
+  );
+  return rankBrowseTitles(remaining, taste);
+}
+
 export function rankRecommendations(
   taste: WatchTaste,
   pools: readonly RecommendationPool[],
@@ -296,7 +362,11 @@ export function rankRecommendations(
       if (score <= 0) continue;
       const previous = matches.get(title);
       if (!previous || score > previous.score) {
-        matches.set(title, { item, score, order: previous?.order ?? matches.size });
+        matches.set(title, {
+          item: enrichedTitle(item, title, taste.metadata),
+          score,
+          order: previous?.order ?? matches.size,
+        });
       }
     }
   }

@@ -1,4 +1,9 @@
 import {
+  canPersonalizeCatalog,
+  rankBrowseTitles,
+  recommendationScore,
+  titleKey,
+  type WatchTaste,
   type CatalogSource,
   type DiscoverSource,
   discoverSources,
@@ -45,6 +50,8 @@ import {
   visibleTitles,
 } from '../../data/search-results';
 import { sportsState } from '../../data/sports';
+import { useTitleEnrichment } from '../../data/title-enrichment';
+import { useWatchTaste } from '../../data/watch-taste';
 import { useQuery } from '../../data/use-query';
 import { forgetFocus } from '../../navigation/focus-memory';
 import { focusedKey } from '../../navigation/spatial';
@@ -159,6 +166,7 @@ const ResultRow = memo(function ResultRow({
 });
 
 interface PlannedResultRowProps {
+  taste: WatchTaste | null;
   row: PlannedRow;
   /** How many titles the row shows: -1 while it is asked, 0 when it found none or failed. */
   onCount: (key: string, count: number) => void;
@@ -173,6 +181,7 @@ interface PlannedResultRowProps {
  */
 const PlannedResultRow = memo(function PlannedResultRow({
   row,
+  taste,
   onCount,
   onGone,
   onItemFocus,
@@ -181,10 +190,19 @@ const PlannedResultRow = memo(function PlannedResultRow({
   const { t } = useTranslation();
   const query = useMemo(() => plannedQuery(row), [row]);
   const state = useQuery(query);
-  const items = useMemo(
-    () => (state.data ? visibleTitles(state.data, row.family) : null),
-    [state.data, row.family],
-  );
+  const items = useMemo(() => {
+    if (!state.data) return null;
+    const visible = visibleTitles(state.data, row.family);
+    if (
+      !taste ||
+      row.kind === 'year' ||
+      row.kind === 'new' ||
+      row.source.addon.manifest.behaviorHints.adult ||
+      !canPersonalizeCatalog(row.source.catalog)
+    )
+      return visible;
+    return rankBrowseTitles(visible, taste, row.kind === 'genre' ? row.label : undefined);
+  }, [state.data, row, taste]);
   // It only adds to what the addons found, so it goes quietly when it has nothing.
   const count = items ? items.length : state.status === 'error' ? 0 : -1;
   const focusKey = `${PLANNED_PREFIX}${row.key}`;
@@ -211,6 +229,7 @@ const PlannedResultRow = memo(function PlannedResultRow({
 });
 
 interface RemoteResultRowProps {
+  taste: WatchTaste | null;
   row: RemoteRow;
   /** How many titles the row shows: -1 while it is asked, 0 when it found none or failed. */
   onCount: (key: string, count: number) => void;
@@ -229,6 +248,7 @@ const remoteCount = (row: RemoteRow) => `t-${row.key}`;
  */
 const RemoteResultRow = memo(function RemoteResultRow({
   row,
+  taste,
   onCount,
   onGone,
   onItemFocus,
@@ -236,7 +256,13 @@ const RemoteResultRow = memo(function RemoteResultRow({
 }: RemoteResultRowProps) {
   const { t } = useTranslation();
   const state = useQuery(row.query);
-  const items = useMemo(() => (state.data ? remoteTitles(state.data) : null), [state.data]);
+  const items = useMemo(() => {
+    if (!state.data) return null;
+    const visible = remoteTitles(state.data);
+    if (!taste || row.kind === 'titles' || (row.kind === 'discover' && row.row.filter.newest))
+      return visible;
+    return rankBrowseTitles(visible, taste);
+  }, [state.data, row, taste]);
   // Like a planned row, it only adds to what the addons found: it goes quietly when it has nothing.
   const count = items ? items.length : state.status === 'error' ? 0 : -1;
   const focusKey = `${REMOTE_PREFIX}${row.key}`;
@@ -392,12 +418,43 @@ interface ResultsProps {
  */
 function Results({ term, text, sources, discover, sportsSources, onPick }: ResultsProps) {
   const { t } = useTranslation();
-  const smart = useSmartSearch(term, sources, discover);
+  // Results is keyed by the submitted term. Once the remote enters the results,
+  // freeze that term's ranking while metadata continues to arrive.
+  const live = useWatchTaste(true);
+  const [locked, setLocked] = useState<WatchTaste | null>();
+  const taste = locked === undefined ? live : locked;
+  const smart = useSmartSearch(term, sources, discover, taste);
   const { named, remote, multiQuery, planned, plannedLast, queries, states, results, failed, top } =
     smart;
+  const candidates = useMemo(() => {
+    const pool: MetaPreview[] = [];
+    results.forEach((group, i) => {
+      if (group && !sources[i]?.addon.manifest.behaviorHints.adult)
+        pool.push(
+          ...group
+            .slice(0, 12)
+            .filter((m) => !m.sport && (m.type === 'movie' || m.type === 'series')),
+        );
+    });
+    return pool;
+  }, [results, sources]);
+  useTitleEnrichment(
+    'search',
+    !!taste &&
+      term.length >= 2 &&
+      text.trim() === term &&
+      (taste.seen.size > 0 || !!taste.vector?.size || taste.genres.length > 0),
+    candidates,
+  );
+  const matches = useMemo(() => {
+    if (!taste) return [];
+    return rankBrowseTitles(candidates, taste)
+      .filter((m) => !taste.seen.has(titleKey(m)) && recommendationScore(m, taste) > 0)
+      .map((m) => m.name);
+  }, [candidates, taste]);
   const suggestions = useMemo(
-    () => searchSuggestions(text, smart.multi, MAX_SUGGESTIONS),
-    [text, smart.multi],
+    () => searchSuggestions(text, smart.multi, MAX_SUGGESTIONS, taste, matches),
+    [text, smart.multi, taste, matches],
   );
   const firstSuggestion = suggestions[0]?.key;
   const [counts, setCounts] = useState<Readonly<Record<string, number>>>({});
@@ -520,17 +577,22 @@ function Results({ term, text, sources, discover, sportsSources, onPick }: Resul
   const onGone = useCallback((rowKey: string) => {
     handOff.current = rowKey;
   }, []);
-  const onItemFocus = useCallback((rowKey: string) => {
-    if (!canSlide()) return;
-    memory.slideRow = rowKey;
-    slideTrack(trackRef.current, rowKey);
-  }, []);
+  const onItemFocus = useCallback(
+    (rowKey: string) => {
+      setLocked(taste);
+      if (!canSlide()) return;
+      memory.slideRow = rowKey;
+      slideTrack(trackRef.current, rowKey);
+    },
+    [taste],
+  );
   const onTopFocus = useCallback(() => onItemFocus(TOP_KEY), [onItemFocus]);
   const onHelpFocus = useCallback(() => {
+    setLocked(taste);
     if (!canSlide()) return;
     memory.slideRow = undefined;
     slideTrack(trackRef.current, undefined);
-  }, []);
+  }, [taste]);
   const onItemPress = useCallback(
     (item: MetaPreview) => {
       recentSearches.add(term);
@@ -557,6 +619,7 @@ function Results({ term, text, sources, discover, sportsSources, onPick }: Resul
   const tmdbRow = (row: RemoteRow) => (
     <RemoteResultRow
       key={`t-${row.key}`}
+      taste={taste}
       row={row}
       onCount={onCount}
       onGone={onGone}
@@ -570,6 +633,7 @@ function Results({ term, text, sources, discover, sportsSources, onPick }: Resul
       planned.map((row) => (
         <PlannedResultRow
           key={`u-${row.key}`}
+          taste={taste}
           row={row}
           onCount={onCount}
           onGone={onGone}

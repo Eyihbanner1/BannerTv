@@ -1,3 +1,4 @@
+import type { WatchTaste } from '../recommendations';
 import { kidsTitleAllowed } from '../profiles/kids';
 import type { DiscoverSource } from '../addons/sources';
 import type { MultiAnswer } from './service';
@@ -109,6 +110,9 @@ export interface Suggestion {
 }
 
 export interface SuggestionSources {
+  taste?: WatchTaste | null;
+  /** Relevant local title matches for this term, strongest first. */
+  matches?: readonly string[];
   /** Recent searches, newest first. */
   recent?: readonly string[];
   /** Titles already known here: My List and Continue Watching. */
@@ -148,7 +152,35 @@ export function suggestions(text: string, sources: SuggestionSources = {}): Sugg
     return other.indexOf(typed) === 0 || other.indexOf(` ${typed}`) !== -1;
   };
 
-  for (const term of sources.recent ?? []) if (begins(term)) add(term, term, 'recent');
+  const recent = (sources.recent ?? []).filter(begins);
+  const taste = sources.kids ? undefined : sources.taste;
+  if (taste) {
+    if (recent[0]) add(recent[0], recent[0], 'recent');
+    const limit = Math.min(max, found.length + 2);
+    const offer = (name: string, kind: Suggestion['kind']) => {
+      if (found.length < limit && begins(name)) add(name, name, kind);
+    };
+    for (const person of taste.people ?? []) offer(person, 'person');
+    const phrases: readonly [string, string][] = [
+      ['espionage', 'Espionage'],
+      ['espionage', 'Spy thrillers'],
+      ['investigation', 'Detective'],
+      ['military', 'Military'],
+      ['politics', 'Political thriller'],
+      ['conspiracy', 'Conspiracy'],
+      ['heist', 'Heist'],
+      ['underworld', 'Organised crime'],
+      ['survival', 'Survival'],
+      ['space', 'Space'],
+      ['supernatural', 'Supernatural'],
+      ['coming of age', 'Coming of age'],
+    ];
+    for (const [key, label] of phrases)
+      if ((taste.vector?.get('theme:' + key) ?? 0) > 0) offer(label, 'phrase');
+    for (const genre of taste.genres.slice(0, 8)) offer(genre, 'phrase');
+    for (const title of sources.matches ?? []) offer(title, 'title');
+  }
+  for (const term of recent) add(term, term, 'recent');
   if (!sources.kids && sources.remote) {
     const { people, titles } = sources.remote;
     for (const person of people.slice(0, 2)) add(person.name, person.name, 'person');
