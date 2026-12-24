@@ -78,7 +78,11 @@ async function fetchPlaylist(url: string): Promise<string | null> {
  * every segment themselves, so the stream's host must allow it (CORS); when
  * even the playlist cannot be read that way, the TV's player gets the link.
  */
-export async function chooseEngine(url: string, mime = guessMimeType(url)): Promise<EngineName> {
+export async function chooseEngine(
+  url: string,
+  mime = guessMimeType(url),
+  sports = false,
+): Promise<EngineName> {
   // Android's player opens files, HLS and DASH alike, and lists their tracks itself.
   if (isAndroid()) return 'android';
   // Through the stream helper: the playlist can't be read here without the addon's
@@ -87,7 +91,10 @@ export async function chooseEngine(url: string, mime = guessMimeType(url)): Prom
   if (mime === 'application/dash+xml') return canUseMse() ? 'shaka' : 'native';
   if (mime !== 'application/vnd.apple.mpegurl' || !canUseMse()) return 'native';
   const playlist = await fetchPlaylist(url);
-  return playlist !== null && needsHlsJs(playlist) ? 'hls.js' : 'native';
+  // A multi-variant sports feed can reduce quality before its buffer runs
+  // out. Keep native playback for opaque playlists and single renditions.
+  const adaptiveSport = sports && (playlist?.match(/^#EXT-X-STREAM-INF:/gm)?.length ?? 0) > 1;
+  return playlist !== null && (needsHlsJs(playlist) || adaptiveSport) ? 'hls.js' : 'native';
 }
 
 /**
@@ -114,12 +121,13 @@ function create(
   video: HTMLVideoElement,
   listener: EngineListener,
   sourceMime?: string,
+  sportsStability?: boolean,
 ): Engine {
   switch (name) {
     case 'hls.js':
-      return createHlsEngine(video, listener);
+      return createHlsEngine(video, listener, sourceMime, sportsStability);
     case 'shaka':
-      return createShakaEngine(video, listener);
+      return createShakaEngine(video, listener, sourceMime, sportsStability);
     case 'android':
       return createAndroidEngine(video, listener, sourceMime);
     default:
@@ -141,9 +149,9 @@ export function createEngine(
   name: EngineName,
   video: HTMLVideoElement,
   listener: EngineListener,
-  options: { file?: FileHints; sourceMime?: string } = {},
+  options: { file?: FileHints; sourceMime?: string; sportsStability?: boolean } = {},
 ): Engine {
-  const engine = create(name, video, listener, options.sourceMime);
+  const engine = create(name, video, listener, options.sourceMime, options.sportsStability);
   if (name === 'android') return engine;
   const relayed = throughStreamHelper(engine);
   return name === 'native' && options.file

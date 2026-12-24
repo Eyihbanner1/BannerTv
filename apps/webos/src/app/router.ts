@@ -29,6 +29,8 @@ export interface EventPlay {
    * any other video. A match, live or still to come, saves nothing.
    */
   replay: boolean;
+  /** Stable playback for live TV events only. */
+  stability?: boolean;
 }
 
 /** How the event page hands an event to the player and All streams. */

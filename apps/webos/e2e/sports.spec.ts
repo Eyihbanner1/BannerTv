@@ -1,6 +1,6 @@
 import { expect, type Page, type Route, test } from '@playwright/test';
 import { FIRST_ROW, mockAddons, SERIES_ROW } from './addons';
-import { mockPlayback, readKv } from './play';
+import { LIVE_HLS_PATH, MEDIA_HOST, mockPlayback, readKv } from './play';
 import {
   crowdedDay,
   MATCHES,
@@ -344,6 +344,50 @@ test('Sports groups the day by competition and works out live from kick-off time
   await pressBack(page);
   await expect(page.locator(`[data-row-key="${FIRST_ROW}"]`)).toBeVisible();
   expect(realErrors(errors)).toEqual([]);
+});
+
+test('Sports stability defaults on and remembers the remote choice', async ({ page }) => {
+  await startWithSports(page);
+  const control = page.locator('[data-focus-key="event-stability"]');
+  async function event() {
+    await press(page, 'ArrowDown', `${SERIES_ROW}-tile-0`);
+    await press(page, 'ArrowDown', `${LIVE_ROW}-tile-0`);
+    await press(page, 'Enter', 'event-watch');
+  }
+  await event();
+  await expect(control).toContainText('Sports stability · On');
+  await press(page, 'ArrowRight', 'event-streams');
+  await press(page, 'ArrowRight', 'event-stability');
+  await press(page, 'Enter', 'event-stability');
+  await expect(control).toContainText('Sports stability · Off');
+  await page.reload();
+  await expectFocus(page, `${FIRST_ROW}-tile-0`);
+  await event();
+  await expect(control).toContainText('Sports stability · Off');
+});
+
+test('a short live sports playlist keeps playing with its health in the controls', async ({
+  page,
+}) => {
+  await startWithSports(page, {
+    streams: [{ name: 'Test Sports', url: MEDIA_HOST + LIVE_HLS_PATH }],
+  });
+  await press(page, 'ArrowDown', `${SERIES_ROW}-tile-0`);
+  await press(page, 'ArrowDown', `${LIVE_ROW}-tile-0`);
+  await press(page, 'Enter', 'event-watch');
+  await press(page, 'Enter', 'player-surface');
+  await expect
+    .poll(() =>
+      page
+        .locator('video:not([aria-hidden])')
+        .evaluate((v: HTMLVideoElement) => !v.paused && v.readyState >= 3 && v.currentTime > 0),
+    )
+    .toBe(true);
+  await expect(page.getByRole('status', { name: 'Loading' })).toBeHidden();
+  await press(page, 'ArrowUp', 'player-play');
+  const health = page.locator('[aria-label="Sports stability"]');
+  await expect(health).toContainText(/\d+s buffered/);
+  await expect(health).toContainText(/Mbps video/);
 });
 
 test('a match plays from the addon that listed it, and leaves nothing in Continue watching', async ({

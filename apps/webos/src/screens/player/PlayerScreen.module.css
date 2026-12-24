@@ -280,6 +280,29 @@
   color: var(--bt-text-muted);
 }
 
+.sportHealth {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 14px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: rgba(11, 8, 21, 0.84);
+  color: var(--bt-text);
+  font: var(--bt-text-label);
+  font-variant-numeric: tabular-nums;
+}
+.sportHealth strong {
+  color: var(--bt-accent);
+}
+.sportHealth .risk {
+  color: #ffcb76;
+}
+.sportHealth span {
+  padding-left: 16px;
+  margin-left: 16px;
+  border-left: 2px solid rgba(255, 255, 255, 0.35);
+}
+
 .clock {
   position: absolute;
   top: 64px;

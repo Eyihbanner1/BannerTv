@@ -191,7 +191,7 @@ function report(listener: EngineListener, error: unknown) {
  * Shaka Player 5 over Media Source Extensions, for DASH. Shaka 4 differs in
  * text track selection and preferences, so it is not a drop-in swap.
  */
-export const createShakaEngine: EngineFactory = (video, listener) => {
+export const createShakaEngine: EngineFactory = (video, listener, _sourceMime, sportsStability) => {
   let player: ShakaPlayer | null = null;
   // Set by destroy(), so a load still waiting for Shaka never starts a player afterwards.
   let stopped = false;
@@ -219,7 +219,7 @@ export const createShakaEngine: EngineFactory = (video, listener) => {
       instance.configure({
         // Shaka's forward buffer is already small; keep less behind, for TVs
         // with 1.5 GB shared by everything.
-        streaming: { bufferBehind: 10 },
+        streaming: sportsStability ? { bufferBehind: 10, bufferingGoal: 25 } : { bufferBehind: 10 },
         // Reconsider the next segment sooner on a changing connection. A comfortable
         // margin before going higher avoids bouncing between pictures. Keep buffered video.
         abr: {
@@ -256,6 +256,19 @@ export const createShakaEngine: EngineFactory = (video, listener) => {
     // A dynamic manifest is a broadcast, endless or of a set length; Shaka can
     // give either a length where the TV takes no endless one.
     isLive: () => player?.isDynamic() === true,
+    liveRates() {
+      if (!player) return undefined;
+      const tracks = player.getVariantTracks();
+      const active = tracks.find((t) => t.active);
+      return {
+        current: active?.bandwidth,
+        estimate: player.getStats().estimatedBandwidth,
+        levels: tracks.filter((t) => t.language === active?.language).map((t) => t.bandwidth),
+      };
+    },
+    limitRate(bits) {
+      player?.configure({ abr: { restrictions: { maxBandwidth: bits ?? Infinity } } });
+    },
 
     // Shaka's seek range ends where it plays live, its delay already taken off.
     liveWindow() {

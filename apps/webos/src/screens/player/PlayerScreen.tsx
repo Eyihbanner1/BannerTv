@@ -599,6 +599,7 @@ export function PlayerScreen(props: PlayerScreenProps) {
       videoId,
       finder,
       autoFailover: !props.chosen,
+      sportsStability: !!sportsEvent?.stability && !sportsEvent.replay && !props.lab,
       remember,
       continueRow: !sportsEvent,
       fileSubtitles: !props.lab,
@@ -1830,6 +1831,7 @@ export function PlayerScreen(props: PlayerScreenProps) {
         title={title}
         subtitle={subtitle}
         facts={facts}
+        health={state.sportsHealth}
         live={state.live}
         liveWindow={state.liveWindow}
         behind={state.behind}

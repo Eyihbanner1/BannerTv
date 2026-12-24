@@ -35,6 +35,8 @@ import {
 } from './landing';
 import { rewindWindow, shouldReturnToLive } from './live';
 import { playMark } from './play-marks';
+import { sportsHistory } from '../data/sports-stability';
+import { createSportsBuffer, sportsStart, type SportsHealth } from './sports-buffer';
 
 /** Waiting longer than this mid-play counts as a stall, and auto-play moves on. */
 export const STALL_MS = 20000;
@@ -81,6 +83,7 @@ export type SessionStatus =
   | 'failed';
 
 export interface SessionState {
+  sportsHealth?: SportsHealth | null;
   status: SessionStatus;
   entry: StreamEntry | null;
   engine: Engine['name'] | null;
@@ -162,6 +165,8 @@ export interface SessionOptions {
   finder: StreamFinder;
   /** Whether the session may move to another stream by itself. False when the user chose one. */
   autoFailover: boolean;
+  /** Only for live sports events on the TV, never a replay or a film. */
+  sportsStability?: boolean;
   /** Whether progress and the addon's record are kept. False for the Lab's test streams. */
   remember?: boolean;
   /**
@@ -314,6 +319,15 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
   const { video, type, metaId, videoId, finder } = options;
   const keep = options.remember !== false;
   const offRow = options.continueRow === false;
+  const stability = !!options.sportsStability;
+  const waitLimit = stability ? 2 : REBUFFER_LIMIT;
+  const waitTotal = stability ? 6000 : REBUFFER_TOTAL_MS;
+  let sports: ReturnType<typeof createSportsBuffer> | undefined;
+  let adjustStart = false;
+  let preferEdge = false;
+  let goodSport = false;
+  let badSport = false;
+  let sportRate: number | undefined;
   const state = createStore<SessionState>(INITIAL_SESSION_STATE);
   const tried = new Set<string>();
   let engine: Engine | null = null;
@@ -419,6 +433,67 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
     metadataTimer = undefined;
   }
 
+  function observeSport(good: boolean) {
+    const entry = state.get().entry;
+    if (!sports || !entry || badSport || (good && goodSport) || isOffline()) return;
+    sportsHistory.observe(entry, good, sportRate);
+    if (good) goodSport = true;
+    else badSport = true;
+  }
+
+  // A shrinking buffer can be a normal segment boundary. Only leave a
+  // fixed feed early for a known lighter one. After stalls, allow a different
+  // compatible feed even when the addon supplied no size or resolution.
+  function changeFeed(current: StreamEntry, allowBackup: boolean) {
+    if (!options.autoFailover || viewerChose || handPicked || pausedByViewer || isOffline())
+      return false;
+    const ref = reference(current);
+    const lighter = stepDowns < MAX_STEP_DOWNS ? finder.lighter(current, tried, ref) : undefined;
+    const backup =
+      !lighter && allowBackup && failovers < MAX_FAILOVERS
+        ? finder.sportsBackup?.(current, tried, ref)
+        : undefined;
+    const next = lighter ?? backup;
+    if (!next) return false;
+    if (lighter) stepDowns++;
+    else failovers++;
+    session.play(next, 0);
+    patch(lighter ? { steppedDown: true } : { failedOver: true });
+    return true;
+  }
+
+  function sampleSport() {
+    const { entry, status } = state.get();
+    if (!sports || !startedPlaying || !engine || !entry || !live) return;
+    const playing = !video.seeking && !video.paused && !pausedByViewer && status === 'playing';
+    if (playing && adjustStart && !viewerBehind && !preferEdge) {
+      const window = liveWindow();
+      const seekable = video.seekable;
+      const edge = seekable?.length ? seekable.end(seekable.length - 1) : undefined;
+      const start = sportsStart(window, video.currentTime, edge);
+      if (window || smoothFor > 5) adjustStart = false;
+      if (start !== undefined) {
+        // Some LG feeds advertise a DVR window but reject seeking.
+        try {
+          session.seek(start);
+        } catch {
+          /* Stay at the native position. */
+        }
+        viewerBehind = false;
+        return;
+      }
+    }
+    const active =
+      playing || (status === 'buffering' && !video.paused && !pausedByViewer && !video.seeking);
+    const eligible = active && Date.now() - lastSeekAt >= SEEK_GRACE_MS && !isOffline();
+    const sample = sports.sample(video, engine.liveRates?.(), status === 'buffering', eligible);
+    if (sample.bitrate) sportRate = sample.bitrate;
+    if (sample.change) engine.limitRate?.(sample.cap);
+    patch({ sportsHealth: sample.health });
+    if (sample.risk && !viewerBehind && !preferEdge && changeFeed(entry, false)) return;
+    if (eligible && playing && smoothFor >= 90) observeSport(true);
+  }
+
   /**
    * Once the engine says the stream is live, it stays live for this attempt.
    * Only the engine can tell: a film whose file leaves its length out has
@@ -432,6 +507,8 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
     // Paused, the clock stands still while live moves on: no timeupdate says so.
     clearInterval(liveTimer);
     liveTimer = window.setInterval(() => {
+      if (sports) sampleSport();
+      if (!live) return;
       const before = state.get();
       const now = judge(video.currentTime);
       if (
@@ -536,6 +613,10 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
       waitForConnection(entry, current);
       return;
     }
+    if (sports && entry && error.kind === 'network') {
+      observeSport(false);
+      if (startedPlaying && live && !viewerBehind && changeFeed(entry, true)) return;
+    }
     // A stream that played and then stopped loading is opened again once, where it
     // was, before any other: often a moment's drop, and a debrid link hands out a
     // fresh address. The same file keeps its audio, its subtitles and their timing.
@@ -545,7 +626,7 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
       return;
     }
     if (entry) {
-      if (keep) sourceMemory.record(entry.addonId, false);
+      if (keep && !sports) sourceMemory.record(entry.addonId, false);
       finder.markFailed(entry);
       const stopped: PlayAttempt = { key: entryKey(entry), entry, kind: error.kind };
       if (error.detail !== undefined) stopped.detail = error.detail;
@@ -553,8 +634,13 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
     }
     const resumeAt = carryOn();
     const next =
-      options.autoFailover && !handPicked && failovers < MAX_FAILOVERS
-        ? finder.next(tried)
+      options.autoFailover &&
+      !handPicked &&
+      (!sports || (!viewerChose && !viewerBehind && !pausedByViewer)) &&
+      failovers < MAX_FAILOVERS
+        ? sports && entry
+          ? finder.sportsBackup?.(entry, tried, reference(entry))
+          : finder.next(tried)
         : undefined;
     if (next) {
       failovers++;
@@ -694,15 +780,20 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
     const recent = rebuffers.filter((r) => now - r.at <= REBUFFER_WINDOW_MS);
     const counted = recent.filter((r) => r.ms >= COUNTED_REBUFFER_MS).length;
     const total = recent.reduce((sum, r) => sum + r.ms, 0);
-    if (counted < REBUFFER_LIMIT && total < REBUFFER_TOTAL_MS) return;
+    if (counted < waitLimit && total < waitTotal) return;
     judgedStruggling = true;
     clearTimeout(judgeTimer);
     judgeTimer = undefined;
     const entry = state.get().entry;
     if (!entry) return;
+    if (sports && live) {
+      observeSport(false);
+      if (viewerBehind || !changeFeed(entry, true)) patch({ struggling: true });
+      return;
+    }
     const bitrate = bitrateOf(entry);
     // Never above the limit this stream started with, even if its first minutes played smoothly.
-    if (bitrate !== undefined && keep) {
+    if (bitrate !== undefined && keep && !sports) {
       bandwidth.struggled(bitrate, limitBefore, ...serviceOf(entry));
     }
     const lighter =
@@ -730,12 +821,15 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
 
   function armStall(current: number) {
     clearTimeout(stallTimer);
-    stallTimer = window.setTimeout(() => {
-      // A wait this long on a stream that has been buffering is the connection's: step down first.
-      if (endBuffering()) judgeBuffering(current);
-      if (current !== attempt || destroyed) return;
-      fail(new PlaybackError('network', 'The stream stopped loading'), current);
-    }, STALL_MS);
+    stallTimer = window.setTimeout(
+      () => {
+        // A wait this long on a stream that has been buffering is the connection's: step down first.
+        if (endBuffering()) judgeBuffering(current);
+        if (current !== attempt || destroyed) return;
+        fail(new PlaybackError('network', 'The stream stopped loading'), current);
+      },
+      sports && live ? 12000 : STALL_MS,
+    );
   }
 
   /**
@@ -750,9 +844,9 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
     const counted = earlier.filter((r) => r.ms >= COUNTED_REBUFFER_MS).length;
     const total = earlier.reduce((sum, r) => sum + r.ms, 0);
     const delay =
-      counted >= REBUFFER_LIMIT - 1
+      counted >= waitLimit - 1
         ? COUNTED_REBUFFER_MS
-        : Math.max(COUNTED_REBUFFER_MS, REBUFFER_TOTAL_MS - total);
+        : Math.max(COUNTED_REBUFFER_MS, waitTotal - total);
     clearTimeout(judgeTimer);
     judgeTimer = window.setTimeout(() => {
       judgeTimer = undefined;
@@ -878,8 +972,10 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
           attempts: [],
         });
         if (buffered) judgeBuffering(attempt);
+        if (sports && current === attempt && live && adjustStart) sampleSport();
         // A stall left the broadcast well behind: back to live, as a TV channel would be.
-        const kept = buffered && current === attempt ? liveWindow() : null;
+        const kept =
+          buffered && current === attempt && (!sports || preferEdge) ? liveWindow() : null;
         if (
           kept &&
           shouldReturnToLive(kept, video.currentTime, {
@@ -974,7 +1070,7 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
           // Played again for a while: another stop later may open it again too.
           retriedSame = false;
           const entry = state.get().entry;
-          if (entry && keep) sourceMemory.record(entry.addonId, true);
+          if (entry && keep && !sports) sourceMemory.record(entry.addonId, true);
           // Its release starts first the next time the title does (improvements list PL2):
           // the last that played, so a step-down replaces the stream that kept buffering.
           // Not a broadcast's, a clip's or a sports event's.
@@ -996,7 +1092,7 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
           judgedSmooth = true;
           const entry = state.get().entry;
           const bitrate = entry && bitrateOf(entry);
-          if (entry && bitrate && keep) {
+          if (entry && bitrate && keep && !sports) {
             limitBefore = bandwidth.maxBitrate(...serviceOf(entry));
             bandwidth.smooth(bitrate, ...serviceOf(entry));
           }
@@ -1101,6 +1197,8 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
       const mime = guessMimeType(url, entry.stream.behaviorHints.filename);
       const adaptive = mime === 'application/vnd.apple.mpegurl' || mime === 'application/dash+xml';
       tried.add(entryKey(entry));
+      // Several sports addons can list the very same feed under different keys.
+      if (stability) tried.add(url);
       clearTimers();
       release();
       tracker = createProgressTracker({ startAt });
@@ -1111,6 +1209,12 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
       pausedByViewer = playOptions?.paused === true;
       reportedWorked = false;
       clip = false;
+      sports = stability ? createSportsBuffer(sportsHistory.preference(entry).ceiling) : undefined;
+      goodSport = false;
+      badSport = false;
+      sportRate = undefined;
+      adjustStart = stability && !preferEdge;
+      if (stability) lastSeekAt = -Infinity;
       viewerChose = playOptions?.chosen === true;
       handPicked = playOptions?.handPicked === true;
       rebuffers = [];
@@ -1132,6 +1236,7 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
       patch({
         status: 'loading',
         entry,
+        sportsHealth: null,
         engine: null,
         position: startAt,
         // Unknown until this file says: never the last file's, which could be
@@ -1244,6 +1349,7 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
           const fileReadable =
             options.fileSubtitles !== false && entry.addonId !== BANNERTV_DEMO_ID && !adaptive;
           const created = createEngine(name, video, listener, {
+            ...(stability && { sportsStability: true }),
             sourceMime: adaptive ? mime : undefined,
             file: fileReadable ? { name: entry.stream.behaviorHints.filename } : undefined,
           });
@@ -1279,7 +1385,7 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
           );
         }
       };
-      void chooseEngine(url, mime).then(open);
+      void chooseEngine(url, mime, stability).then(open);
     },
 
     playNext() {
@@ -1308,6 +1414,8 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
       }
       pausedByViewer = true;
       if (live) viewerBehind = true;
+      adjustStart = false;
+      sports?.reset();
       video.pause();
     },
 
@@ -1330,6 +1438,8 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
       const target = Math.max(0, Math.min(wanted, duration - 1));
       // Back in a broadcast on purpose; forward to live again, not.
       if (kept) viewerBehind = target < kept.live - kept.slack;
+      adjustStart = false;
+      sports?.reset();
       endBuffering();
       clearTimeout(judgeTimer);
       judgeTimer = undefined;
@@ -1370,6 +1480,7 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
 
     goToLive() {
       const kept = liveWindow();
+      if (sports && kept) preferEdge = true;
       if (!kept) return;
       // Live again at once, whatever the boundary the last reading was judged by.
       wasBehind = false;

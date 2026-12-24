@@ -28,6 +28,7 @@ import { trackMemory } from '../data/library';
 import { preferences } from '../data/preferences';
 import { bandwidth, sourceMemory } from '../data/playback';
 import { itemSources } from '../data/sports';
+import { sportsHistory } from '../data/sports-stability';
 import { wantedAudio } from '../data/tracks';
 import {
   knownCapabilities,
@@ -105,6 +106,12 @@ export interface StreamFinder {
     current: StreamEntry,
     tried: ReadonlySet<string>,
     reference?: QualityReference,
+  ): StreamEntry | undefined;
+  /** Another compatible feed of this event, even when resolution is unknown. */
+  sportsBackup?(
+    current: StreamEntry,
+    tried: ReadonlySet<string>,
+    reference: QualityReference,
   ): StreamEntry | undefined;
   /** What the order weighs streams by now: the connection, the addons' record. */
   orderOptions(): OrderOptions;
@@ -187,7 +194,12 @@ function titleOf(
   return episode ? episode[1] : undefined;
 }
 
-function create(type: string, videoId: string, sources?: readonly ItemSource[]): StreamFinder {
+function create(
+  type: string,
+  videoId: string,
+  sources?: readonly ItemSource[],
+  stability = false,
+): StreamFinder {
   let answers: ReadonlyArray<AddonAnswer<Stream[]>> = [];
   let unsubscribe: Array<() => void> = [];
   let started = false;
@@ -228,6 +240,15 @@ function create(type: string, videoId: string, sources?: readonly ItemSource[]):
       maxBitrateFor: serviceLimit,
       runtimeSeconds: runtimeSeconds(),
     };
+    if (stability) {
+      // A live playlist has no file size or fixed running time. Rank from its
+      // own history, independently of movie bandwidth and source records.
+      delete options.addonScore;
+      delete options.maxBitrate;
+      delete options.maxBitrateFor;
+      delete options.runtimeSeconds;
+      options.sportsPenalty = (entry) => sportsHistory.preference(entry).penalty;
+    }
     const audio = wantedAudio(title);
     if (audio !== null) options.audioLanguage = audio;
     const { maxResolution, avoidHdr } = preferences.get();
@@ -240,7 +261,7 @@ function create(type: string, videoId: string, sources?: readonly ItemSource[]):
     rankedWith = weighed();
     return playableCandidates(
       entries,
-      preferences.get().streamChoice,
+      stability ? 'fast' : preferences.get().streamChoice,
       knownCapabilities(),
       orderOptions(),
     ).filter((entry) => !failedLinks.has(entryKey(entry)));
@@ -310,6 +331,7 @@ function create(type: string, videoId: string, sources?: readonly ItemSource[]):
     start() {
       if (started) {
         answers.forEach((answer) => answer.query.load());
+        if (stability) refresh();
         return;
       }
       started = true;
@@ -385,6 +407,7 @@ function create(type: string, videoId: string, sources?: readonly ItemSource[]):
                 // addon of the release played last has answered without it.
                 else if (
                   best &&
+                  !stability &&
                   (!prefer || !answering(prefer.addonId)) &&
                   cannotBeOutranked(
                     best,
@@ -434,10 +457,30 @@ function create(type: string, videoId: string, sources?: readonly ItemSource[]):
         .candidates.filter(
           (entry) =>
             !tried.has(entryKey(entry)) &&
+            (!stability ||
+              (entry.stream.source.kind === 'url' &&
+                !tried.has(entry.stream.source.url) &&
+                (current.stream.source.kind !== 'url' ||
+                  entry.stream.source.url !== current.stream.source.url))) &&
             probes[entryKey(entry)] !== 'failed' &&
             isLighter(entry.facts, current.facts, seconds),
         );
       return closestCandidate(lighter, reference ?? { entry: current }, orderOptions());
+    },
+
+    sportsBackup(current, tried, reference) {
+      const feeds = state
+        .get()
+        .candidates.filter(
+          (entry) =>
+            entry.stream.source.kind === 'url' &&
+            !tried.has(entry.stream.source.url) &&
+            (current.stream.source.kind !== 'url' ||
+              entry.stream.source.url !== current.stream.source.url) &&
+            !tried.has(entryKey(entry)) &&
+            probes[entryKey(entry)] !== 'failed',
+        );
+      return closestCandidate(feeds, reference, orderOptions());
     },
 
     orderOptions,
@@ -488,14 +531,18 @@ function eventKey(event: EventPlay, sources: readonly ItemSource[]): string {
  */
 export function streamFinder(type: string, videoId: string, event?: EventPlay): StreamFinder {
   const sources = event ? itemSources(event.sources) : undefined;
-  const key = event && sources ? eventKey(event, sources) : `${type}:${videoId}`;
+  const stability = !!event?.stability && !event.replay;
+  const key =
+    event && sources
+      ? eventKey(event, sources) + (stability ? '\nstability' : '')
+      : `${type}:${videoId}`;
   const now = Date.now();
   const existing = finders.get(key);
   if (existing && now - existing.createdAt < FINDER_LIFETIME_MS) return existing.finder;
   existing?.finder.destroy();
   // The new finder goes to the end, so the map stays oldest first.
   finders.delete(key);
-  const finder = create(type, videoId, sources);
+  const finder = create(type, videoId, sources, stability);
   finders.set(key, { finder, createdAt: now });
   // Only a few videos are ever in play at once; drop the oldest.
   if (finders.size > 8) {

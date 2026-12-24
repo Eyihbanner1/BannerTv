@@ -102,7 +102,7 @@ export function hlsAudioTrack(track: MediaPlaylist, active: boolean): EngineTrac
  * or subtitles that the TV's own player would hide (ADR 0001). Subtitles come
  * out as cues and BannerTV draws them, like addon subtitles.
  */
-export const createHlsEngine: EngineFactory = (video, listener) => {
+export const createHlsEngine: EngineFactory = (video, listener, _sourceMime, sportsStability) => {
   let hls: Hls | null = null;
   // Set by destroy(), so a load still waiting for hls.js never attaches it afterwards.
   let stopped = false;
@@ -126,7 +126,7 @@ export const createHlsEngine: EngineFactory = (video, listener) => {
       startPosition: startAt > 0 ? startAt : -1,
       useMediaCapabilities: !isWebOS(),
       renderTextTracksNatively: false,
-      maxBufferLength: 15,
+      maxBufferLength: sportsStability ? 25 : 15,
       maxMaxBufferLength: 30,
       backBufferLength: 10,
       // React to a slow segment promptly, and leave room for bitrate peaks before
@@ -200,6 +200,26 @@ export const createHlsEngine: EngineFactory = (video, listener) => {
 
     // hls.js gives a live playlist a length that grows, so ask it.
     isLive: () => hls?.latestLevelDetails?.live === true,
+    liveRates() {
+      if (!hls) return undefined;
+      return {
+        current: hls.levels[hls.currentLevel]?.bitrate,
+        estimate: hls.bandwidthEstimate,
+        levels: hls.levels.map((level) => level.bitrate),
+      };
+    },
+    limitRate(bits) {
+      if (!hls) return;
+      let index = -1;
+      if (bits !== undefined) {
+        hls.levels.forEach((level, i) => {
+          if (level.bitrate <= bits) index = i;
+        });
+      }
+      hls.autoLevelCapping = index;
+      // Only steer the next segment down. Leave upward switches to ABR.
+      if (index >= 0 && hls.currentLevel > index) hls.nextAutoLevel = index;
+    },
 
     // Live is where hls.js syncs to, a few segments back from the newest; the
     // oldest segment listed is as far back as it goes, and a segment is the slack.

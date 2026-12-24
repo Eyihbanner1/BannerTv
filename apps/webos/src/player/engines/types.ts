@@ -79,7 +79,16 @@ export interface EngineListener {
  * hls.js or Shaka, or on Android the device's player under the page. The
  * player keeps one video element and swaps engines.
  */
+export interface LiveRates {
+  current: number | undefined;
+  estimate: number;
+  levels: number[];
+}
+
 export interface Engine {
+  /** Effective track rates and a temporary ceiling, in bits per second. */
+  liveRates?(): LiveRates | undefined;
+  limitRate?(bits: number | undefined): void;
   readonly name: 'native' | 'hls.js' | 'shaka' | 'android';
   /** Starts loading at `startAt` seconds (0 for the beginning). Rejects when it cannot start at all. */
   load(url: string, startAt: number): Promise<void>;
@@ -123,4 +132,5 @@ export type EngineFactory = (
   video: HTMLVideoElement,
   listener: EngineListener,
   sourceMime?: string,
+  sportsStability?: boolean,
 ) => Engine;

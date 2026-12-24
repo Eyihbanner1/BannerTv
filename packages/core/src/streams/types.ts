@@ -155,6 +155,8 @@ export interface StreamEntry {
 export type StreamOrder = 'quality' | 'fast' | 'addon';
 
 export interface OrderOptions {
+  /** TV sports only. A recently unreliable channel ranks below its peers. */
+  sportsPenalty?: (entry: StreamEntry) => number;
   /** How often streams from an addon played before, 0 to 1 (0.5 when unknown). Breaks ties. */
   addonScore?: (addonId: string) => number;
   /**
