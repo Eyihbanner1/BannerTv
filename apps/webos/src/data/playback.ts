@@ -13,8 +13,6 @@ import {
 } from '@bannertv/core';
 import { profileKv, storage } from './storage';
 import { storeNow } from './sync-clock';
-import { isKidsProfile } from './profiles';
-import { trials } from './trials';
 
 /** Where each video was left, for Resume and Continue Watching on Home. Per profile. */
 export const progress = createProgressStore({ storage: profileKv, now: storeNow });
@@ -69,7 +67,6 @@ export const scorecard = createPlayScorecard({ storage: storage.kv });
 
 export function startPlaybackData(): void {
   void progress.load();
-  void trials.start(profileKv, progress, isKidsProfile);
   void sourceMemory.load();
   void bandwidth.load();
   void speedMemory.load();

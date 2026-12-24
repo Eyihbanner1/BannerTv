@@ -31,10 +31,12 @@ import {
   type SyncPart,
   SyncSetupError,
   type SyncStatus,
+  toBase64Url,
+  utf8Encode,
   wireName,
 } from '@bannertv/core';
 import { SPORTS_IN_BUILD } from '../app/features';
-import { pageCrypto, webCryptoWorks } from '../platform/web-crypto';
+import { pageCrypto, secureRandom, webCryptoWorks } from '../platform/web-crypto';
 import { addonSwitches, allAddons } from './addons';
 import { homeLayout, library, subtitleDrifts, subtitleOffsets, trackMemory } from './library';
 import { playedVideos, progress } from './playback';
@@ -60,7 +62,9 @@ import {
   setHiddenProfiles,
 } from './profiles';
 import { browserTimers, sportsChoices, sportsFollows } from './sports';
-import { storage } from './storage';
+import { profileKv, storage } from './storage';
+import { trials } from './trials';
+import { trialSpace } from './trial-space';
 import { accountClock, setSyncOn, storeNow, syncOn } from './sync-clock';
 import { markJoined, settleJoined } from './sync-joined';
 import { subdlKey } from './subdl';
@@ -243,11 +247,58 @@ function setState(next: AccountState): void {
   }
 }
 
+let comparisonMode: 'local' | 'linked' | 'paused' = 'paused';
+let comparisonSession = 0;
+
+// A join can apply account progress before the page reloads. Stop local
+// observers as soon as setup begins, even on a resumed or delayed join.
+function bindComparisons(mode: typeof comparisonMode) {
+  if (mode === comparisonMode) return;
+  comparisonMode = mode;
+  const session = ++comparisonSession;
+  trials.stop();
+  if (mode === 'paused') return;
+  const active = () => session === comparisonSession;
+  void profilePrefix
+    .then(() => {
+      if (!active() || isKidsProfile()) return;
+      // Use a token-specific local tag. Never copy the account ID into
+      // comparison storage. A stale pointer alone cannot authorize a new account.
+      const binding = async (token: string) => {
+        const saved = await loadSyncState(storage.kv);
+        const crypto = pageCrypto();
+        if (!active() || !saved || saved.phase !== 'ready' || !crypto)
+          throw Error('Comparison session unavailable');
+        const bytes = utf8Encode(
+          JSON.stringify(['trials/v1', token, saved.accountId, saved.epoch]),
+        );
+        return toBase64Url(await crypto.sha256(bytes));
+      };
+      const scoped = trialSpace(
+        storage.kv,
+        profileKv,
+        mode === 'linked',
+        active,
+        secureRandom,
+        binding,
+      );
+      return trials.start(scoped, progress, isKidsProfile);
+    })
+    .catch(() => undefined);
+}
+
 /** Mirrors the engine's status for the screen, the stores' clock and the next launch. */
 function follow(made: SyncEngine): void {
   const status = made.status();
   // A state the engine could not read is not "no account": the flag stays for the next launch.
   if (status.state === 'off' && started !== made) return;
+  bindComparisons(
+    status.state === 'setup' || status.state === 'gone'
+      ? 'paused'
+      : status.state === 'off'
+        ? 'local'
+        : 'linked',
+  );
   setSyncOn(status.state !== 'off');
   if (status.state !== 'off') showSection(true);
   else setHiddenProfiles(0);
@@ -476,7 +527,7 @@ export function startSync(): void {
 
 function startAccount(): void {
   void profilePrefix.then(deleteHeldProfiles);
-  if (!SYNC_SERVICE) return;
+  if (!SYNC_SERVICE) return bindComparisons('local');
   if (syncOn()) {
     void openEngine();
     return;
@@ -488,7 +539,10 @@ function startAccount(): void {
   void loadSyncState(storage.kv, browserTimers).then(
     (saved) => {
       if (saved) void openEngine();
-      else void carryOnBringingBack();
+      else {
+        if (!engine) bindComparisons('local');
+        void carryOnBringingBack();
+      }
     },
     () => void openEngine(),
   );

@@ -323,6 +323,120 @@ describe('joining', () => {
     return code;
   }
 
+  for (const mode of ['use', 'bring'] as const) {
+    it('keeps a previously enabled comparison separate across a ' + mode + ' join', async () => {
+      const code = await otherScreen();
+      await launch();
+      const first = (await import('./trials')).trials;
+      const { progress } = await import('./playback');
+      const id = 'tt3000001';
+      const localFilm = { type: 'movie', videoId: id, metaId: id };
+      await progress.load();
+      progress.mark([localFilm], true);
+      expect(first.get().enabled).toEqual([]);
+      first.toggle('history');
+      await settle();
+      expect(first.get().events).toBe(1);
+      const before = Array.from(disk.values.entries()).filter(([key]) =>
+        key.includes('trials/history/'),
+      );
+      expect(before.length).toBeGreaterThan(0);
+      const reloadLocal = await launch();
+      const saved = (await import('./trials')).trials;
+      expect(saved.get().enabled).toEqual(['history']);
+      expect(saved.get().events).toBe(1);
+      reloadLocal.openAccount();
+      await reloadLocal.joinAccount(code, mode);
+      expect.soft(saved.get().enabled).toEqual([]);
+      await launch();
+      const next = (await import('./trials')).trials;
+      const live = (await import('./playback')).progress;
+      await live.load();
+      expect(!!live.get(id)).toBe(mode === 'bring');
+      expect(next.get().ready).toBe(true);
+      expect.soft(next.get().enabled).toEqual([]);
+      expect.soft(next.get().events).toBe(0);
+      const secondId = 'tt3000002';
+      live.mark([{ type: 'movie', videoId: secondId, metaId: secondId }], true);
+      await settle();
+      expect.soft(before.every(([key, value]) => disk.values.get(key) === value)).toBe(true);
+      if (!next.on('history')) next.toggle('history');
+      await settle();
+      expect.soft(next.get().events).toBe(mode === 'bring' ? 2 : 1);
+      const reloaded = await launch();
+      const current = (await import('./trials')).trials;
+      expect(current.get().enabled).toEqual(['history']);
+      expect.soft(current.get().events).toBe(mode === 'bring' ? 2 : 1);
+      await reloaded.leaveAccount();
+      expect.soft(current.get().enabled).toEqual([]);
+      await launch();
+      const out = (await import('./trials')).trials;
+      expect.soft(out.get().enabled).toEqual([]);
+      expect.soft(out.get().events).toBe(0);
+      expect.soft(before.every(([key, value]) => disk.values.get(key) === value)).toBe(true);
+    });
+  }
+  it('keeps a previously enabled comparison paused through an interrupted join', async () => {
+    const code = await otherScreen();
+    const sync = await launch();
+    const first = (await import('./trials')).trials;
+    first.toggle('history');
+    await settle();
+    expect(first.get().enabled).toEqual(['history']);
+    sync.openAccount();
+    net.service.failNext({ network: true }, { network: true }, { network: true });
+    expect(problem(await sync.joinAccount(code, 'use').catch((e: unknown) => e))).toBe('offline');
+    expect(first.get().enabled).toEqual([]);
+    net.service.heal();
+    await settle(60_000);
+    expect(launched.whenSafe).toHaveLength(1);
+    expect(first.get().enabled).toEqual([]);
+    launched.whenSafe[0]!();
+    await settle();
+    await launch();
+    const fresh = (await import('./trials')).trials;
+    expect(fresh.get().ready).toBe(true);
+    expect(fresh.get().enabled).toEqual([]);
+  });
+  it('creates no trial data when joining with comparisons off', async () => {
+    const code = await otherScreen();
+    const sync = await launch();
+    sync.openAccount();
+    await sync.joinAccount(code, 'use');
+    await launch();
+    expect((await import('./trials')).trials.get().enabled).toEqual([]);
+    expect(Array.from(disk.values.keys()).filter((k) => k.includes('trials/'))).toEqual([]);
+  });
+  it('keeps a previously enabled comparison isolated even if a linked pointer survived sign-out', async () => {
+    net.service = fakeSyncService({ now: () => now, maxAccounts: 2 });
+    const a = await otherScreen();
+    const b = await otherScreen();
+    const local = await launch();
+    local.openAccount();
+    await local.joinAccount(a, 'use');
+    const joined = await launch();
+    const original = (await import('./trials')).trials;
+    original.toggle('history');
+    await settle();
+    expect(original.on('history')).toBe(true);
+    const key = 'sync/local-trials/v1/linked';
+    const orphan = disk.values.get(key);
+    expect(orphan).toBeTruthy();
+    await joined.leaveAccount();
+    disk.values.set(key, orphan!);
+    const signedOut = await launch();
+    signedOut.openAccount();
+    await signedOut.joinAccount(b, 'use');
+    await launch();
+    const next = (await import('./trials')).trials;
+    expect(next.get().ready).toBe(true);
+    expect(next.get().enabled).toEqual([]);
+    next.toggle('history');
+    await settle();
+    expect(next.on('history')).toBe(true);
+    expect(disk.values.get(key)).not.toBe(orphan);
+  });
+
   it('starts the app again at once for a join the person watches, keeping a copy of what it wrote', async () => {
     const code = await otherScreen();
     const sync = await launch();

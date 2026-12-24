@@ -88,9 +88,25 @@ export function createTrials() {
   let toggle: (name: Trial) => void = () => undefined;
   let refresh: () => void = () => undefined;
   let started = false;
+  let session = 0;
+  let unsubscribe: (() => void) | undefined;
+  function stop() {
+    session++;
+    started = false;
+    unsubscribe?.();
+    unsubscribe = undefined;
+    toggle = () => undefined;
+    refresh = () => undefined;
+    for (const name of trialNames) generations.set(name, (generations.get(name) ?? 0) + 1);
+    catalogue.clear();
+    metadataIndex.clear();
+    for (const key of waiting.keys()) forget(key);
+    state.set(initial());
+  }
   async function start(storage: KeyValueStore, progress: ProgressStore, kids: () => boolean) {
     if (started) return;
     started = true;
+    const launch = session;
     let readable = false;
     let previous: Trial[] = [];
     let disabled: Trial[] = [];
@@ -137,10 +153,10 @@ export function createTrials() {
                 // Both writes failed. The screen must still warn before restart.
               }
             }
-            state.set({ ...state.get(), flagsError: true });
+            if (launch === session) state.set({ ...state.get(), flagsError: true });
             return;
           }
-          state.set({ ...state.get(), flagsError: false });
+          if (launch === session) state.set({ ...state.get(), flagsError: false });
         },
       },
       key: 'trials/enabled/v1',
@@ -151,17 +167,17 @@ export function createTrials() {
         ),
     });
     await flags.load();
-    if (kids()) return;
+    if (launch !== session || kids()) return;
     if (!readable) {
       state.set({ ...state.get(), flagsError: true });
       return;
     }
     if (disabled.length) state.set({ ...state.get(), flagsError: true });
     const journal = createJournal(storage);
-    let unsubscribe: (() => void) | undefined;
     const mirror = () => {
       const version = generations.get('history');
-      const active = () => on('history') && version === generations.get('history') && !kids();
+      const active = () =>
+        launch === session && on('history') && version === generations.get('history') && !kids();
       if (!active()) return;
       try {
         void journal
@@ -179,6 +195,7 @@ export function createTrials() {
     };
     refresh = mirror;
     function apply() {
+      if (launch !== session) return;
       const enabled = flags.get();
       for (const name of trialNames) {
         if (enabled.includes(name) !== on(name))
@@ -196,7 +213,8 @@ export function createTrials() {
           .load()
           .then(mirror)
           .catch(() => {
-            if (on('history')) state.set({ ...state.get(), historyError: true });
+            if (launch === session && on('history'))
+              state.set({ ...state.get(), historyError: true });
           });
       } else if (!on('history') && unsubscribe) {
         unsubscribe();
@@ -333,6 +351,7 @@ export function createTrials() {
       return () => on(name) && version === generations.get(name);
     },
     start,
+    stop,
     toggle: (name: Trial) => toggle(name),
     refresh: () => refresh(),
     catalog,
