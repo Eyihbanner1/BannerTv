@@ -199,8 +199,8 @@ test('Back from the player lands on the tile, and Back moves to the row only fro
     window.addEventListener('bannertv:exit', () => (w.exitRequested = true));
   });
 
-  // From a catalog row, Back returns to Continue watching, the first row now.
-  await press(page, 'ArrowDown', `${FIRST_ROW}-tile-0`);
+  // The episode's credits now supply a recommendations row above the catalog.
+  await downPastRecommendations(page, FIRST_ROW);
   await pressBack(page);
   await expectFocus(page, `${CONTINUE_ROW}-tile-0`);
   // On its tile focus has nowhere to go back to, so Back leaves the app.
@@ -219,12 +219,8 @@ test('coming back to Home from another section lands on Continue watching, and D
   await mockPlayback(page);
   await page.goto(APP_URL);
   await expectFocus(page, `${CONTINUE_ROW}-tile-0`);
-  for (const row of [
-    FIRST_ROW,
-    SERIES_ROW,
-    'home-0-movie-imdbrating',
-    'home-0-series-imdbrating',
-  ]) {
+  await downPastRecommendations(page, FIRST_ROW);
+  for (const row of [SERIES_ROW, 'home-0-movie-imdbrating', 'home-0-series-imdbrating']) {
     await press(page, 'ArrowDown', `${row}-tile-0`);
   }
   await page.keyboard.press('ArrowLeft');
@@ -241,7 +237,7 @@ test('coming back to Home from another section lands on Continue watching, and D
   await pressBack(page);
   await expectFocus(page, `${CONTINUE_ROW}-tile-0`);
   await expect(focused).toBeInViewport({ ratio: 0.9 });
-  await press(page, 'ArrowDown', `${FIRST_ROW}-tile-0`);
+  await downPastRecommendations(page, FIRST_ROW);
 });
 
 test('when the only catalog row comes back empty under focus, focus goes up to the Continue watching tile it came from', async ({
@@ -284,7 +280,7 @@ test('progress saved before cards existed gets its tile once Cinemeta answers', 
 }) => {
   await mockAddons(page);
   await seedStreamAddon(page, {
-    // A finished film needs no tile, so no card either.
+    // A finished film needs no Continue card, but can supply recommendation credits.
     progress: [
       {
         metaId: 'tt1727587',
@@ -311,7 +307,11 @@ test('progress saved before cards existed gets its tile once Cinemeta answers', 
 
   // With nothing to show yet, Home starts on the catalogs.
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
-  await expect.poll(() => metas).toEqual([`/meta/movie/${MOVIE}.json`]);
+  const movieRequests = () => metas.filter((path) => path === `/meta/movie/${MOVIE}.json`);
+  await expect.poll(movieRequests).toHaveLength(1);
+  await expect
+    .poll(() => metas.filter((path) => path === '/meta/movie/tt1727587.json'))
+    .toHaveLength(1);
   await expect(page.locator(`[data-row-key="${CONTINUE_ROW}"]`)).toHaveCount(0);
 
   answer();
@@ -331,7 +331,8 @@ test('progress saved before cards existed gets its tile once Cinemeta answers', 
   await page.reload();
   await expectFocus(page, `${CONTINUE_ROW}-tile-0`);
   await expectFocusLabel(page, 'Big Buck Bunny, 2008');
-  expect(metas).toEqual([`/meta/movie/${MOVIE}.json`]);
+  expect(movieRequests()).toHaveLength(1);
+  expect(metas.filter((path) => path === '/meta/movie/tt1727587.json')).toHaveLength(1);
 });
 
 /**

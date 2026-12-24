@@ -74,10 +74,17 @@ export async function press(page: Page, key: string, focusKey: string): Promise<
   await page.waitForTimeout(KEY_GAP_MS);
 }
 
-/** For a profile with qualifying history, the first catalog follows Recommended for you. */
+/** The first catalog follows Recommended for you and up to three related rows. */
 export async function downPastRecommendations(page: Page, catalog: string): Promise<void> {
   await expect(page.locator('[data-row-key="home-recommendations"]')).toBeAttached();
   await press(page, 'ArrowDown', 'home-recommendations-tile-0');
+  const related = page.locator('[data-row-key^="home-recommendations-"]');
+  const count = await related.count();
+  expect(count).toBeLessThanOrEqual(3);
+  for (let index = 0; index < count; index++) {
+    const key = await related.nth(index).getAttribute('data-row-key');
+    await press(page, 'ArrowDown', `${key}-tile-0`);
+  }
   await press(page, 'ArrowDown', `${catalog}-tile-0`);
 }
 
