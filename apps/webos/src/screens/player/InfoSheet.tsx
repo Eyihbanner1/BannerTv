@@ -167,10 +167,9 @@ export function InfoSheet({
           .join(' · ')
       : undefined;
   const story = episode?.overview || item?.description;
-  const cast =
-    item && 'cast' in item && item.cast.length > 0
-      ? t('details.cast', { names: item.cast.slice(0, CAST).join(', ') })
-      : undefined;
+  const cast = item?.cast?.length
+    ? t('details.cast', { names: item.cast.slice(0, CAST).join(', ') })
+    : undefined;
 
   const spoken = [
     title,

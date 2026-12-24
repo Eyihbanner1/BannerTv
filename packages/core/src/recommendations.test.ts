@@ -1,9 +1,12 @@
 import type { MetaPreview } from '@bannertv/protocol';
 import { describe, expect, it } from 'vitest';
+import { discoveryRows } from './discovery-rows';
 import type { ProgressEntry } from './playback/progress';
 import {
   buildWatchTaste,
   canPersonalizeCatalog,
+  recommendationScore,
+  titleSimilarity,
   rankBrowseTitles,
   rankRecommendations,
   type RecommendationPool,
@@ -187,5 +190,119 @@ describe('ranking a browse page', () => {
     expect(canPersonalizeCatalog({ id: 'top', name: 'Popular', type: 'series' })).toBe(true);
     expect(canPersonalizeCatalog({ id: 'nz', name: 'New Zealand', type: 'movie' })).toBe(true);
     expect(canPersonalizeCatalog({ id: 'picks', name: 'Picks', type: 'channel' })).toBe(false);
+  });
+});
+
+describe('personalised discovery', () => {
+  const day = 86400000;
+  const now = new Date(2026, 7, 10, 19).getTime();
+  const seed = {
+    ...title('watched', ['Drama']),
+    description: 'A gritty spy story told as a slow burn.',
+    cast: ['Alex Lane'],
+    directors: ['Jordan Fox'],
+    keywords: ['Resistance'],
+  };
+  const plain = title('other', ['Drama']);
+  const play = {
+    key: 'movie:watched',
+    videoId: 'watched',
+    seconds: 3430,
+    duration: 3600,
+    at: now - day,
+  };
+
+  it('recognises related plots across genres, tone, pacing, performers, directors and tags', () => {
+    const taste = buildWatchTaste([watch('watched')], () => seed);
+    for (const detail of [
+      { description: 'A covert mission' },
+      { description: 'A bleak future' },
+      { description: 'A meditative portrait' },
+      { cast: ['alex lane'] },
+      { directors: ['Jordan Fox'] },
+      { keywords: ['resistance'] },
+    ]) {
+      const candidate = { ...plain, ...detail };
+      expect(recommendationScore(candidate, taste)).toBeGreaterThan(
+        recommendationScore(plain, taste),
+      );
+      expect(titleSimilarity(seed, candidate)).toBeGreaterThan(0);
+    }
+    expect(
+      recommendationScore({ ...title('unknown', []), description: 'Undercover in Berlin' }, taste),
+    ).toBeGreaterThan(0);
+  });
+  it('honours ratings without progress and learns from repeated skips without hiding the catalogue', () => {
+    const skip = title('skip', ['Drama']);
+    const no = title('no', ['Drama']);
+    const taste = buildWatchTaste([], () => undefined, {
+      preferences: [
+        { key: 'movie:watched', traits: seed, reaction: 'like' },
+        { key: 'movie:no', traits: no, reaction: 'dislike' },
+        { key: 'movie:skip', traits: skip, ignored: 3 },
+      ],
+    });
+    const items = [no, skip, plain];
+    expect(rankRecommendations(taste, [{ type: 'movie', items }], 10)).toEqual([plain, skip]);
+    expect(rankBrowseTitles(items, taste)).toEqual([plain, skip, no]);
+  });
+  it('treats an early exit as weak evidence only after a grace period and respects resumes', () => {
+    const partial = watch('watched', { position: 90, watched: false, updatedAt: now - day * 3 });
+    const views = [{ ...play, seconds: 90, at: partial.updatedAt }];
+    const weight = (entry: ProgressEntry, when = now) =>
+      buildWatchTaste([entry], () => seed, { now: when, views }).weights.get('drama') ?? 0;
+    expect(weight(partial, now - 2 * day)).toBe(0);
+    expect(weight(partial)).toBeLessThan(0);
+    expect(weight({ ...partial, position: 1500, updatedAt: now })).toBeGreaterThan(0);
+    expect(buildWatchTaste([partial], () => seed, { now }).weights.size).toBe(0);
+  });
+  it('recognises rewatches, repeated episodes, and time of day without counting an old session', () => {
+    const weight = (views: (typeof play)[]) =>
+      buildWatchTaste([watch('watched')], () => seed, { now, views }).weights.get('drama')!;
+    expect(weight([play])).toBeGreaterThan(weight([{ ...play, at: now - 12 * 3600000 }]));
+    expect(weight([play, { ...play, at: now - 2 * day }])).toBeGreaterThan(weight([play]));
+    expect(weight([{ ...play, at: now - 100 * day }])).toBe(weight([]));
+    const episode = { ...play, key: 'series:watched', videoId: 'ep1' };
+    const binge = buildWatchTaste([watch('watched', { type: 'series' })], () => seed, {
+      now,
+      views: [episode, { ...episode, at: episode.at + 3600000, videoId: 'ep2' }],
+    });
+    expect(binge.seriesAffinity).toBeGreaterThan(0);
+    expect(recommendationScore({ ...plain, type: 'series' }, binge)).toBeGreaterThan(
+      recommendationScore(plain, binge),
+    );
+  });
+  it('only admits household genres if there is shared taste', () => {
+    const taste = buildWatchTaste([watch('watched')], () => seed, {
+      neighbours: [['Comedy'], ['Drama', 'Sci-Fi']],
+    });
+    expect(taste.genres).toEqual(['Drama', 'Sci-Fi']);
+    expect(taste.weights.get('science fiction')).toBeLessThan(taste.weights.get('drama')!);
+  });
+  it('breaks up a run of equally relevant genres without introducing unrelated picks', () => {
+    const taste = buildWatchTaste([watch('watched')], () => ({ genres: ['Crime', 'Comedy'] }));
+    const items = ['a', 'b', 'c', 'd'].map((id) => title(id, ['Crime']));
+    items.push(title('e', ['Comedy']));
+    expect(
+      rankRecommendations(taste, [{ type: 'movie', items }], 4).map((item) => item.id),
+    ).toEqual(['a', 'b', 'e', 'c']);
+  });
+  it('makes distinct explanatory rows and avoids empty shelves on a small catalogue', () => {
+    const taste = buildWatchTaste([watch('watched')], () => seed, { now });
+    const ranked = Array.from({ length: 44 }, (_, i) => ({
+      ...title('pick' + i, ['Drama']),
+      description: i < 24 ? 'An undercover mission' : 'A dark political thriller',
+      releaseInfo: '2026',
+    }));
+    const shelves = discoveryRows(ranked, taste, now);
+    expect(shelves[0]?.items[0]).toBe(ranked[0]);
+    expect(shelves[1]).toMatchObject({ kind: 'because', name: seed.name });
+    expect(shelves.some((row) => row.kind === 'new')).toBe(true);
+    const ids = shelves.reduce<string[]>(
+      (list, row) => list.concat(row.items.map((m) => m.id)),
+      [],
+    );
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(discoveryRows(ranked.slice(0, 10), taste, now)).toHaveLength(1);
   });
 });

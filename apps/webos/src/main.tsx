@@ -12,6 +12,7 @@ import { checkServiceStatus } from './data/api';
 import { startStreamHelper } from './data/helper';
 import { startLibraryData } from './data/library';
 import { startOpenLinks } from './data/open-link';
+import { loadSignals } from './data/recommendation-signals';
 import { startPlaybackData } from './data/playback';
 import { askAgainOnRelaunch } from './data/profiles';
 import {
@@ -83,6 +84,7 @@ function start() {
   startStreamHelper();
   startAddons();
   startPlaybackData();
+  void loadSignals();
   startLibraryData();
   checkServiceStatus();
   startTrakt();

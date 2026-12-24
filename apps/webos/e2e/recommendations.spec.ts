@@ -1,8 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 import { mockAddons } from './addons';
-import { seedStreamAddon } from './play';
+import { readKv, seedStreamAddon } from './play';
 import { GUEST_ID, KIDS_ID, main, seedProfiles } from './profiles';
-import { APP_URL, expectFocus, press, pressBack } from './tv';
+import { APP_URL, expectFocus, openSection, press, pressBack } from './tv';
 
 const ROW = 'home-recommendations';
 const SOURCE = 'https://cinema.example.com';
@@ -25,12 +25,24 @@ const card = { ...seen, metaId: seen.id, videoId: seen.id, type: 'movie' as cons
 async function mockCinema(
   page: Page,
   options: {
+    rich?: boolean;
     kidsHistory?: boolean;
     requireGenre?: boolean;
     holdMovieGenre?: Promise<void>;
     holdMovieCatalog?: Promise<void>;
   } = {},
 ) {
+  const catalogue = options.rich
+    ? [
+        ...titles,
+        ...Array.from({ length: 28 }, (_, index) => ({
+          ...film,
+          id: 'open:' + (20 + index),
+          name: 'Mystery ' + index,
+          description: 'An undercover adventure',
+        })),
+      ]
+    : titles;
   const manifest = {
     id: 'org.example.cinema',
     name: 'Open Cinema',
@@ -48,9 +60,10 @@ async function mockCinema(
     })),
   };
   await mockAddons(page);
+  const watchedCard = options.rich ? { ...card, description: 'A spy thriller' } : card;
   await seedStreamAddon(page, {
     progress: [history],
-    played: [card],
+    played: [watchedCard],
     kv: {
       addons: [
         {
@@ -77,10 +90,10 @@ async function mockCinema(
       genres.push(genre);
       if (type === 'movie') await (genre ? options.holdMovieGenre : options.holdMovieCatalog);
       body = {
-        metas: titles.filter((t) => t.type === type && (!genre || t.genres.includes(genre))),
+        metas: catalogue.filter((t) => t.type === type && (!genre || t.genres.includes(genre))),
       };
     } else if (resource === 'meta') {
-      body = { meta: titles.find((t) => t.type === type && t.id === id) };
+      body = { meta: catalogue.find((t) => t.type === type && t.id === id) };
     }
     return route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } });
   });
@@ -208,4 +221,107 @@ test('a normal movie row ranks unseen matches first and keeps watched films avai
   await pressBack(page);
   await expectFocus(page, key + '-tile-1');
   await expect(regular.locator('[data-focused="true"]')).toHaveAttribute('aria-label', seen.name);
+});
+
+test('ratings can be changed and cleared with the remote and affect Home immediately', async ({
+  page,
+}) => {
+  await mockCinema(page);
+  await page.goto(APP_URL);
+  const row = page.getByRole('region', { name: 'Recommended for you', exact: true });
+  const pick = row.getByRole('button', { name: film.name, exact: true });
+  await expect(pick).toBeVisible();
+  if (!(await row.locator('[data-focused="true"]').count())) await pressBack(page);
+  await expectFocus(page, ROW + '-tile-0');
+  async function openRating() {
+    await press(page, 'Enter', 'details-watch');
+    for (const key of ['streams', 'my-list', 'watched', 'rate'])
+      await press(page, 'ArrowRight', 'details-' + key);
+    await page.keyboard.press('Enter');
+  }
+  const rate = page.locator('[data-focus-key="details-rate"]:visible');
+  await openRating();
+  await expectFocus(page, 'details-rating-0');
+  await press(page, 'Enter', 'details-rate');
+  await expect(rate).toHaveAttribute('aria-label', 'Liked');
+  await press(page, 'Enter', 'details-rating-0');
+  await press(page, 'ArrowDown', 'details-rating-1');
+  await press(page, 'Enter', 'details-rate');
+  await expect(rate).toHaveAttribute('aria-label', 'Disliked');
+  await expect
+    .poll(() => readKv(page, 'recommendations-v1'))
+    .toMatchObject({ preferences: [{ reaction: 'dislike', key: 'movie:open:2' }] });
+  await pressBack(page);
+  await expect(pick).toHaveCount(0);
+  await expect(row.getByRole('button', { name: show.name, exact: true })).toBeVisible();
+  const movie = 'home-0-movie-picks-tile-';
+  await press(page, 'ArrowDown', movie + '0');
+  for (let index = 1; index <= 2 && !(await pickInCatalog()); index++)
+    await press(page, 'ArrowRight', movie + index);
+  async function pickInCatalog() {
+    return (await page.locator('[data-focused="true"]').getAttribute('aria-label')) === film.name;
+  }
+  await expect(page.locator('[data-focused="true"]')).toHaveAttribute('aria-label', film.name);
+  await openRating();
+  await expectFocus(page, 'details-rating-1');
+  await press(page, 'ArrowDown', 'details-rating-2');
+  await press(page, 'Enter', 'details-rate');
+  await expect(rate).toHaveAttribute('aria-label', 'Rate');
+  await pressBack(page);
+  await expect(pick).toBeVisible();
+});
+
+test('grouped recommendations support Down, opening a title, and Back', async ({ page }) => {
+  await mockCinema(page, { rich: true });
+  await page.goto(APP_URL);
+  const mainRow = page.getByRole('region', { name: 'Recommended for you', exact: true });
+  const related = page.getByRole('region', { name: 'Because you watched The First Case' });
+  await expect(related).toBeAttached();
+  if (!(await mainRow.locator('[data-focused="true"]').count())) await pressBack(page);
+  await expectFocus(page, ROW + '-tile-0');
+  await press(page, 'ArrowDown', ROW + '-because-tile-0');
+  await expect(related).toBeInViewport();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-focus-key="details-rate"]:visible')).toBeVisible();
+  await pressBack(page);
+  await expectFocus(page, ROW + '-because-tile-0');
+  await press(page, 'ArrowUp', ROW + '-tile-0');
+});
+
+test('household sharing defaults to private, publishes only genre labels and can be disabled', async ({
+  page,
+}) => {
+  await mockCinema(page);
+  await page.goto(APP_URL);
+  const row = page.getByRole('region', { name: 'Recommended for you', exact: true });
+  await expect(row).toBeVisible();
+  if (!(await row.locator('[data-focused="true"]').count())) await pressBack(page);
+  await expectFocus(page, ROW + '-tile-0');
+  await openSection(page, 'settings');
+  const key = 'recommendation-genres-v1';
+  expect(await readKv(page, key)).toBeUndefined();
+  const setting = page.locator('[data-focus-key="settings-recommendations"]');
+  await expect(setting).toBeInViewport({ ratio: 1 });
+  await expectFocus(page, 'settings-stream-choice');
+  for (const key of [
+    'probing',
+    'subtitle-style',
+    'still-watching',
+    'next-at-credits',
+    'diagnostics',
+    'lab',
+    'stream-helper',
+    'languages',
+    'recommendations',
+  ])
+    await press(page, 'ArrowDown', 'settings-' + key);
+  await page.keyboard.press('Enter');
+  await expectFocus(page, 'settings-sharing-0');
+  await press(page, 'ArrowDown', 'settings-sharing-1');
+  await press(page, 'Enter', 'settings-recommendations');
+  await expect.poll(() => readKv(page, key)).toEqual(['Mystery']);
+  await press(page, 'Enter', 'settings-sharing-1');
+  await press(page, 'ArrowUp', 'settings-sharing-0');
+  await press(page, 'Enter', 'settings-recommendations');
+  expect(await readKv(page, key)).toBeFalsy();
 });

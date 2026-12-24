@@ -41,10 +41,14 @@ export function useWatchRecommendations(
   enabled: boolean,
   addons: readonly InstalledAddon[],
   leaveOut?: CatalogFilter,
+  limit = 24,
 ): readonly MetaPreview[] {
   const taste = useWatchTaste(enabled);
   const pages = useMemo(
-    () => (board && taste ? recommendationPages(board, taste.genres, addons, leaveOut) : []),
+    () =>
+      board && taste
+        ? recommendationPages(board, taste.genres, addons, leaveOut, !!taste.seeds?.length)
+        : [],
     [board, taste, addons, leaveOut],
   );
   const first = usePage(pages[0]);
@@ -56,6 +60,6 @@ export function useWatchRecommendations(
     const pools = [first, second, third, fourth].filter(
       (pool): pool is RecommendationPool => pool !== undefined,
     );
-    return rankRecommendations(taste, pools, 24);
-  }, [taste, first, second, third, fourth]);
+    return rankRecommendations(taste, pools, limit);
+  }, [taste, first, second, third, fourth, limit]);
 }
