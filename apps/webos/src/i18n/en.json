@@ -766,6 +766,8 @@
     "learnOff": "A language you choose in the player stays with that title."
   },
   "diagnostics": {
+    "dependencies": "Service health",
+    "trials": "Local comparisons",
     "refresh": "Refresh",
     "loading": "Collecting…",
     "plays": "Playback scorecard",

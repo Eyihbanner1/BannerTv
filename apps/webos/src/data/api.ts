@@ -1,5 +1,7 @@
 import { createStore, readTraktAnswer, TraktError, type TraktSend } from '@bannertv/core';
 import { API_SERVICE } from './api-service';
+import { dependencies } from './dependencies';
+import { errorOutcome, responseOutcome } from './health-report';
 
 export { API_SERVICE };
 
@@ -91,10 +93,13 @@ export function checkServiceStatus(): void {
  */
 export const traktSend: TraktSend = async (request) => {
   if (!API_SERVICE) throw new TraktError('unavailable', 'BannerTV has no service for Trakt');
+  // Device authorization polls intentionally return 400 while the viewer signs in.
+  const done = request.path.startsWith('/oauth/') ? undefined : dependencies.begin('trakt');
   let response: Response;
   try {
     response = await post('/trakt', JSON.stringify(request), TRAKT_TIMEOUT_MS);
-  } catch {
+  } catch (error) {
+    done?.(errorOutcome(error));
     throw new TraktError('network', 'BannerTV could not reach its service');
   }
   let body: unknown = null;
@@ -103,5 +108,12 @@ export const traktSend: TraktSend = async (request) => {
   } catch {
     // readTraktAnswer reports a 200 without a body; other statuses need none.
   }
-  return readTraktAnswer(response.status, body);
+  try {
+    const answer = readTraktAnswer(response.status, body);
+    done?.(responseOutcome(answer.status));
+    return answer;
+  } catch (error) {
+    done?.(response.ok ? 'failed' : responseOutcome(response.status));
+    throw error;
+  }
 };

@@ -8,13 +8,16 @@ import {
   type LearnedIntro,
   withLearnedIntro,
 } from '@bannertv/core';
-import { useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { fetchJson } from '../platform/http';
 import { queryCache } from './addons';
 import { API_SERVICE } from './api-service';
+import { measuredQueries } from './dependencies';
 import { profileKv } from './storage';
 import { storeNow } from './sync-clock';
 import { useQuery } from './use-query';
+import { trials } from './trials';
+import { priorIntro } from './alternatives';
 
 /**
  * Intro, recap and end credits timings from IntroDB, for Skip intro, Skip
@@ -27,7 +30,7 @@ import { useQuery } from './use-query';
 export const skipTimings = createIntroDbClient({
   proxyUrl: API_SERVICE ? `${API_SERVICE}/introdb` : undefined,
   fetchJson,
-  queries: queryCache,
+  queries: measuredQueries(queryCache, 'intro'),
 });
 
 /** An episode IntroDB times (Breaking Bad S2:E1), asked by Diagnostics. */
@@ -91,6 +94,24 @@ export function useEpisodeMarks(
   if (learns) void learnedIntros.load();
   const settled = answer.status === 'success' || answer.status === 'error';
   const marks = answer.data ?? NONE;
+  const prior = useMemo(() => {
+    if (!learns || !videoId || !trials.on('intro')) return null;
+    return {
+      active: trials.capture('intro'),
+      guess: priorIntro(learnedIntros, metaId, storeNow()),
+    };
+  }, [learns, metaId, videoId]);
+  useEffect(() => {
+    const reference = answer.data;
+    if (!prior || answer.status !== 'success' || answer.stale || !reference) return;
+    let current = true;
+    void prior.guess.then((guess) => {
+      if (current && prior.active()) trials.intro(reference, guess);
+    });
+    return () => {
+      current = false;
+    };
+  }, [prior, answer]);
   return useMemo(() => {
     // Nor where IntroDB's viewers agree there is no intro.
     if (!settled || !learned || marks.noIntro) return marks;

@@ -14,10 +14,11 @@ import {
 } from '@bannertv/protocol';
 import type { FetchJson } from '../http';
 import type { Limiter } from '../limiter';
+import { beginObservation } from '../observation';
 import type { CachePolicy, Query, QueryCache } from '../query';
 import { neverSports } from '../sports/detect';
 import type { AddonCollection, InstalledAddon } from './collection';
-import { OPENSUBTITLES_V3_ID } from './defaults';
+import { CINEMETA_URL, OPENSUBTITLES_V3_ID, OPENSUBTITLES_V3_URL } from './defaults';
 
 /** Catalog and meta requests give up after this long. */
 export const BROWSE_TIMEOUT_MS = 10000;
@@ -191,7 +192,33 @@ function subtitleExtra(hints: SubtitleHints, addonId: string): ExtraArg[] {
   return extra;
 }
 
+/** Only the built-in non-stream reads. No transport address or file goes to diagnostics. */
+export interface BrowseObserver {
+  catalog(): (result: { items: readonly MetaPreview[] } | { error: unknown }) => void;
+  title(
+    id: string,
+    type: ContentType,
+  ): (result: { item?: MetaDetail; videoIds: () => string[] } | { error: unknown }) => void;
+  subtitles(): (result: { count: number } | { error: unknown }) => void;
+}
+
+// Parsing intentionally deduplicates videos for the app. The optional
+// identity comparison needs to know which IDs were ambiguous on the wire.
+function sourceVideoIds(raw: unknown): string[] {
+  const list = (raw as { meta?: { videos?: unknown } } | null)?.meta?.videos;
+  if (!Array.isArray(list)) return [];
+  return list.map((row: unknown) => {
+    const id = (row as { id?: unknown } | null)?.id;
+    return typeof id === 'string'
+      ? id.trim()
+      : typeof id === 'number' && Number.isFinite(id)
+        ? String(id)
+        : '';
+  });
+}
+
 export function createAddonClient(options: {
+  observer?: BrowseObserver;
   collection: AddonCollection;
   queries: QueryCache;
   limiter: Limiter;
@@ -209,6 +236,7 @@ export function createAddonClient(options: {
   playPriority?: (type: string, videoId: string) => number;
 }): AddonClient {
   const { collection, queries, limiter, fetchJson, kidsOnly = () => false, playPriority } = options;
+  const { observer } = options;
   const usable = () => {
     const { addons } = collection.get();
     return kidsOnly() ? addons.filter((addon) => !addon.manifest.behaviorHints.adult) : addons;
@@ -245,9 +273,21 @@ export function createAddonClient(options: {
             (catalog) => catalog.type === type && catalog.id === catalogId && neverSports(catalog),
           ),
         fetch: async () => {
-          const json = lane ? await lane.run(() => get(url)) : await get(url);
-          const response = parseCatalogResponse(json, type);
-          return { value: response.metas.map(withArtwork), hints: response.cache };
+          const done =
+            addon.transportUrl === CINEMETA_URL
+              ? beginObservation(() => observer?.catalog())
+              : undefined;
+          try {
+            const json = lane ? await lane.run(() => get(url)) : await get(url);
+            const response = parseCatalogResponse(json, type);
+            const value = response.metas.map(withArtwork);
+            // Only artwork supplied on the wire is evidence for the local comparison.
+            done?.({ items: response.metas });
+            return { value, hints: response.cache };
+          } catch (error) {
+            done?.({ error });
+            throw error;
+          }
         },
       });
     },
@@ -264,13 +304,20 @@ export function createAddonClient(options: {
           );
           let failure: unknown;
           for (const addon of addons) {
+            const done =
+              addon.transportUrl === CINEMETA_URL
+                ? beginObservation(() => observer?.title(id, type))
+                : undefined;
             try {
               const url = resourceUrl(addon.transportUrl, 'meta', type, id);
-              const response = parseMetaResponse(await get(url), type);
+              const raw = await get(url);
+              const response = parseMetaResponse(raw, type);
+              done?.({ item: response.meta ?? undefined, videoIds: () => sourceVideoIds(raw) });
               if (response.meta) {
                 return { value: withArtwork(response.meta), hints: response.cache };
               }
             } catch (error) {
+              done?.({ error });
               failure = error;
             }
           }
@@ -333,8 +380,18 @@ export function createAddonClient(options: {
               policy: SUBTITLES_POLICY,
               persist: false,
               fetch: async () => {
-                const response = parseSubtitlesResponse(await getForPlay(url, type, videoId));
-                return { value: response.subtitles, hints: {} };
+                const done =
+                  addon.transportUrl === OPENSUBTITLES_V3_URL
+                    ? beginObservation(() => observer?.subtitles())
+                    : undefined;
+                try {
+                  const response = parseSubtitlesResponse(await getForPlay(url, type, videoId));
+                  done?.({ count: response.subtitles.length });
+                  return { value: response.subtitles, hints: {} };
+                } catch (error) {
+                  done?.({ error });
+                  throw error;
+                }
               },
             }),
           };
