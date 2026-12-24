@@ -135,6 +135,21 @@
   margin-right: 24px;
 }
 
+/* A film with five controls can still fit on one line. Keep Watch at its original width. */
+.wide .actions > :first-child:nth-last-child(5) ~ [role='button'] {
+  min-width: 144px;
+  padding-left: 18px;
+  padding-right: 18px;
+  margin-right: 16px;
+}
+
+/* Keep existing remote targets in place and fit Rate alongside the series controls. */
+.actions > [data-focus-key='details-rate'] {
+  min-width: 144px;
+  padding-left: 24px;
+  padding-right: 24px;
+}
+
 .note {
   margin-top: 24px;
   font: var(--bt-text-label);

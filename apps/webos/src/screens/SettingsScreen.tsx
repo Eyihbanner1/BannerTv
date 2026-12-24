@@ -9,7 +9,8 @@ import { Menu } from '../components/Menu';
 import { serviceStatus } from '../data/api';
 import { homebrewUpdatesShown } from '../data/homebrew';
 import { type Preferences, preferences, setPreference } from '../data/preferences';
-import { activeProfileId, isKidsProfile } from '../data/profiles';
+import { shareGenres, signals } from '../data/recommendation-signals';
+import { activeProfile, activeProfileId, isKidsProfile } from '../data/profiles';
 import { subdlKey } from '../data/subdl';
 import { accountSection, checkAccountSection } from '../data/sync';
 import { SubtitleStylePanel } from './player/SubtitleStylePanel';
@@ -21,7 +22,7 @@ import settings from './SettingsScreen.module.css';
 const STREAM_CHOICES: ReadonlyArray<Preferences['streamChoice']> = ['quality', 'fast'];
 const PROBING: ReadonlyArray<Preferences['probing']> = ['auto', 'on', 'off'];
 
-type Open = 'streamChoice' | 'probing' | 'style' | null;
+type Open = 'streamChoice' | 'probing' | 'style' | 'sharing' | null;
 
 /** A kids profile's Settings: only how subtitles look. */
 function KidsSettings() {
@@ -65,6 +66,8 @@ function FullSettings() {
   const subdlRecord = useSyncExternalStore(subdlKey.subscribe, subdlKey.get);
   const subdlValue = subdlSettingsValue(subdlRecord);
   const [open, setOpen] = useState<Open>(null);
+  const [shareError, setShareError] = useState(false);
+  const { sharing } = useSyncExternalStore(signals.subscribe, signals.get);
   useScreenFocus('settings-stream-choice');
   // The account is Main's to manage: other profiles, kids or not, never see it (ADR 0006).
   const isMain = activeProfileId.get() === MAIN_PROFILE_ID;
@@ -140,6 +143,17 @@ function FullSettings() {
           label={t('languages.title')}
           onPress={() => push({ name: 'languages' })}
         />
+        {!activeProfile()?.pin && (
+          <Button
+            block
+            focusKey="settings-recommendations"
+            label={t('recommendations.sharing')}
+            onPress={() => {
+              setShareError(false);
+              setOpen('sharing');
+            }}
+          />
+        )}
       </div>
       <div className={`${styles.column} ${settings.right}${compact ? ` ${settings.compact}` : ''}`}>
         <h2 className={settings.heading}>{t('settings.people')}</h2>
@@ -203,6 +217,25 @@ function FullSettings() {
         </p>
         {service.tmdb && prefs.tmdb && <p className={styles.muted}>{t('settings.tmdbCredit')}</p>}
       </div>
+      {open === 'sharing' && (
+        <Menu
+          focusKey="settings-sharing"
+          title={t(shareError ? 'recommendations.failed' : 'recommendations.shareTitle')}
+          options={[
+            { value: 'off', label: t('recommendations.off') },
+            { value: 'on', label: t('recommendations.on') },
+          ]}
+          selected={sharing ? 'on' : 'off'}
+          returnFocusKey="settings-recommendations"
+          onSelect={(value) => {
+            void shareGenres(value === 'on').then((saved) => {
+              if (saved) setOpen((old) => (old === 'sharing' ? null : old));
+              else setShareError(true);
+            });
+          }}
+          onClose={() => setOpen(null)}
+        />
+      )}
       {open === 'streamChoice' && (
         <Menu
           focusKey="settings-stream-choice-menu"

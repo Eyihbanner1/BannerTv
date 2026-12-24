@@ -408,8 +408,18 @@ export {
   memoryKeyValueStore,
 } from './storage';
 export * from './search';
+export { discoveryRows, type DiscoveryRow } from './discovery-rows';
 export {
   buildWatchTaste,
+  dayPart,
+  titleKey,
+  recommendationScore,
+  titleSimilarity,
+  traitsForStorage,
+  type TitleTraits,
+  type Preference,
+  type Viewing,
+  type RecommendationSignals,
   canPersonalizeCatalog,
   rankBrowseTitles,
   rankRecommendations,

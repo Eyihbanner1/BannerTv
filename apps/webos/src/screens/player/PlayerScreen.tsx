@@ -1,3 +1,4 @@
+import { rememberTraits, recordViewing } from '../../data/recommendation-signals';
 import {
   addSleepTime,
   askStillWatching,
@@ -572,6 +573,7 @@ export function PlayerScreen(props: PlayerScreenProps) {
     if (recorded.current === key) return;
     recorded.current = key;
     playedVideos.record(card);
+    rememberTraits(type + ':' + metaId, item);
   }, [props.lab, sportsEvent, playing, live, item, meta, videoId, metaId, type]);
 
   // The running time tells a heavy file from a long one, for auto-play's ranking.
@@ -604,6 +606,11 @@ export function PlayerScreen(props: PlayerScreenProps) {
       continueRow: !sportsEvent,
       fileSubtitles: !props.lab,
       scorecard: !props.lab,
+      onViewing:
+        !props.lab && !sportsEvent && (type === 'movie' || type === 'series')
+          ? (seconds, duration, at) =>
+              void recordViewing({ key: type + ':' + metaId, videoId, seconds, duration, at })
+          : undefined,
     });
     setSession(created);
     if (!props.lab) finder.start();

@@ -26,8 +26,9 @@ export function recommendationPages(
   genres: readonly string[],
   addons: readonly InstalledAddon[],
   leaveOut?: CatalogFilter,
+  hasContentSeed = false,
 ): RecommendationPage[] {
-  if (genres.length === 0) return [];
+  if (genres.length === 0 && !hasContentSeed) return [];
   const catalogs: CandidateCatalog[] = board.map((row) => {
     const fixed = row.extra.find(([name]) => name === 'genre')?.[1];
     return {

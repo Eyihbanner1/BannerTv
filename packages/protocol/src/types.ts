@@ -84,6 +84,11 @@ export interface MetaPreview {
    * here, and a time with seconds set tells a fetch time from a kick-off.
    */
   released?: string;
+  /** Optional catalogue metadata used for local recommendations. */
+  cast?: string[];
+  directors?: string[];
+  keywords?: string[];
+  country?: string;
   /** Fields only sports addons send, read by packages/core/src/sports. */
   sport?: SportHints;
 }

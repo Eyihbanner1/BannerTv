@@ -152,6 +152,16 @@ export function parseMetaPreview(
   setIfDefined(preview, 'imdbRating', readString(record.imdbRating) ?? linkNames(links, 'imdb')[0]);
   setIfDefined(preview, 'runtime', readString(record.runtime));
   setIfDefined(preview, 'released', readString(record.released));
+  const cast = addUnique(readStringList(record.cast), linkNames(links, 'Cast'));
+  const directors = addUnique(
+    addUnique(readStringList(record.director), readStringList(record.directors)),
+    linkNames(links, 'Directors'),
+  );
+  const keywords = addUnique(readStringList(record.keywords), readStringList(record.tags));
+  if (cast.length) preview.cast = cast.slice(0, 12);
+  if (directors.length) preview.directors = directors.slice(0, 6);
+  if (keywords.length) preview.keywords = keywords.slice(0, 20);
+  setIfDefined(preview, 'country', readString(record.country));
   setIfDefined(preview, 'sport', readSportHints(record));
   return preview;
 }
@@ -197,7 +207,10 @@ export function parseMetaDetail(
     ...preview,
     videos,
     cast: addUnique(readStringList(record.cast), linkNames(links, 'Cast')),
-    directors: addUnique(readStringList(record.director), linkNames(links, 'Directors')),
+    directors: addUnique(
+      addUnique(readStringList(record.director), readStringList(record.directors)),
+      linkNames(links, 'Directors'),
+    ),
     writers: addUnique(readStringList(record.writer), linkNames(links, 'Writers')),
     links,
     behaviorHints: { hasScheduledVideos: hints.hasScheduledVideos === true },

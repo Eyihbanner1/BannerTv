@@ -1,6 +1,9 @@
 import {
   type BoardRow,
   buildBoard,
+  discoveryRows,
+  type DiscoveryRow,
+  titleKey,
   CONTINUE_LINE,
   LIVE_SPORT_LINE,
   MY_LIST_LINE,
@@ -41,6 +44,7 @@ import {
 import { keepFocusedOrder, useHomeCatalogItems } from '../../data/home-catalog-items';
 import { library } from '../../data/library';
 import { isKidsProfile } from '../../data/profiles';
+import { openedSuggestion, passedOver } from '../../data/recommendation-signals';
 import { noteFirstPage, sportsState } from '../../data/sports';
 import { useQuery } from '../../data/use-query';
 import { useWatchRecommendations } from '../../data/watch-recommendations';
@@ -68,6 +72,11 @@ const BUSY_GAP_MS = 800;
 const HERO_BUSY_MS = Math.max(HERO_DELAY_MS, tuning.heroBusyMs);
 
 const RECOMMENDATIONS_ROW_KEY = 'recommendations';
+const discoveryKey = (kind: string) =>
+  kind === 'main' ? RECOMMENDATIONS_ROW_KEY : `recommendations-${kind}`;
+const isDiscovery = (key: string) =>
+  key === RECOMMENDATIONS_ROW_KEY || key.startsWith('recommendations-');
+const NO_SHELVES: readonly DiscoveryRow[] = [];
 const RECOMMENDATIONS_FOCUS_KEY = `home-${RECOMMENDATIONS_ROW_KEY}`;
 
 export const rowFocusKey = (row: BoardRow) => `home-${row.key}`;
@@ -230,7 +239,9 @@ export function HomeScreen() {
   ]);
   const focusedIndex = Math.max(
     0,
-    ownIndex.get(focusedRow ?? '') ?? rows.findIndex((row) => row.key === focusedRow),
+    focusedRow && isDiscovery(focusedRow)
+      ? recommendationsAt
+      : (ownIndex.get(focusedRow ?? '') ?? rows.findIndex((row) => row.key === focusedRow)),
   );
   // Rows coming into the drawn window mount after the focus move has painted,
   // in a render React can interrupt, so a press rarely waits on a new row. The
@@ -249,29 +260,58 @@ export function HomeScreen() {
     readRecommendations,
     collection.addons,
     sports.homeLeaveOut,
+    60,
+  );
+  const freshShelves = useMemo(
+    () =>
+      freshRecommendations.length
+        ? discoveryRows(freshRecommendations, taste, taste?.asOf ?? 0)
+        : NO_SHELVES,
+    [freshRecommendations, taste],
   );
   // A far or covered row keeps its place without following playback's progress saves.
   // Discard that snapshot if the user changes which catalogs or rows are visible.
-  const [lastRecommendations, setLastRecommendations] = useState({ board, items: NO_ITEMS });
+  const [lastRecommendations, setLastRecommendations] = useState({ board, shelves: NO_SHELVES });
   const [recommendationsFocused, setRecommendationsFocused] = useState(false);
   if (recommendationsFocused && (!homeActive || !canRecommend)) setRecommendationsFocused(false);
-  const sameBoard = canRecommend && lastRecommendations.board === board;
-  const recommendations = useMemo(() => {
-    if (!readRecommendations) return sameBoard ? lastRecommendations.items : NO_ITEMS;
-    if (sameBoard && recommendationsFocused && freshRecommendations.length > 0) {
-      return keepFocusedOrder(lastRecommendations.items, freshRecommendations);
-    }
-    return freshRecommendations;
-  }, [
-    readRecommendations,
-    sameBoard,
-    lastRecommendations,
-    recommendationsFocused,
-    freshRecommendations,
-  ]);
-  if (lastRecommendations.board !== board || lastRecommendations.items !== recommendations) {
-    setLastRecommendations({ board, items: recommendations });
+  const previous =
+    canRecommend && lastRecommendations.board === board ? lastRecommendations.shelves : NO_SHELVES;
+  const shelves = useMemo<readonly DiscoveryRow[]>(() => {
+    if (!readRecommendations) return previous;
+    if (!recommendationsFocused || !previous.length || !freshShelves.length) return freshShelves;
+    // Back can restore focus before the refreshed catalogue has answered. A direct
+    // rejection or a newly watched title takes precedence over keeping that order.
+    if (
+      previous.some((row) =>
+        row.items.some((item) => {
+          const key = titleKey(item);
+          return taste?.seen.has(key) || taste?.feedback?.get(key)?.reaction === 'dislike';
+        }),
+      )
+    )
+      return freshShelves;
+    // Only append tiles while browsing. A refresh must never move an existing remote target.
+    if (previous.length > 1) return previous;
+    const old = previous[0]!.items;
+    const items = keepFocusedOrder(old, freshShelves[0]!.items);
+    if (items === old && freshShelves.length === 1) return previous;
+    const reserved = new Set(items.map(titleKey));
+    const next = [
+      { kind: 'main', items },
+      ...freshShelves
+        .slice(1)
+        .map((row) => ({
+          ...row,
+          items: row.items.filter((item) => !reserved.has(titleKey(item))),
+        }))
+        .filter((row) => row.items.length >= 3),
+    ];
+    return next.length === 1 && items === old ? previous : next;
+  }, [readRecommendations, previous, recommendationsFocused, freshShelves, taste]);
+  if (lastRecommendations.board !== board || lastRecommendations.shelves !== shelves) {
+    setLastRecommendations({ board, shelves });
   }
+  const recommendations = shelves[0]?.items ?? NO_ITEMS;
   const recommendationsFilled = canRecommend && recommendations.length > 0;
   // Moved rows keep their saved order even when several precede the first catalog.
   const firstOwn = Array.from(places.keys()).find(
@@ -335,12 +375,13 @@ export function HomeScreen() {
     const onHome = (rowKey: string) =>
       rowKey === LIVE_SPORT_ROW_KEY ||
       rowKey === MY_LIST_ROW_KEY ||
-      (rowKey === RECOMMENDATIONS_ROW_KEY && recommendationsFilled) ||
+      shelves.some((row) => discoveryKey(row.kind) === rowKey) ||
       (rowKey === CONTINUE_ROW_KEY && continuing) ||
       rows.some((row) => row.key === rowKey);
     // The row now in the place of one that has left, as for an empty row.
     const inPlaceOf = (rowKey: string) => {
-      if (rowKey === RECOMMENDATIONS_ROW_KEY) {
+      if (isDiscovery(rowKey)) {
+        if (recommendationsFilled) return RECOMMENDATIONS_ROW_KEY;
         return (
           rows[Math.min(Math.max(0, oldRecommendationsAt), rows.length - 1)]?.key ??
           (continuing
@@ -370,7 +411,7 @@ export function HomeScreen() {
         slideRow.current = next;
         setFocusedRow(next);
         void setFocus(`home-${next}`);
-      } else if (focused === RECOMMENDATIONS_ROW_KEY) {
+      } else if (isDiscovery(focused)) {
         void setFocus(RAIL_FOCUS_KEY);
       }
     }
@@ -379,7 +420,7 @@ export function HomeScreen() {
       slideRow.current = inPlaceOf(slideRow.current);
     }
     slideTrack(trackRef.current, slideRow.current && `home-${slideRow.current}`);
-  }, [rows, continuing, recommendationsAt, recommendationsFilled, myListAt, myListFilled]);
+  }, [rows, continuing, recommendationsAt, recommendationsFilled, myListAt, myListFilled, shelves]);
 
   useEffect(
     () => () => {
@@ -466,10 +507,27 @@ export function HomeScreen() {
     showInHero(item, activityGap() < BUSY_GAP_MS ? HERO_BUSY_MS : HERO_DELAY_MS);
   }, []);
 
+  const restingPick = useRef<{ item: MetaPreview; at: number } | null>(null);
+  const onRecommendationPress = useCallback((item: MetaPreview) => {
+    restingPick.current = null;
+    openedSuggestion(item);
+    openDetails(item);
+  }, []);
   const onRecommendationFocus = useCallback(
-    (item: MetaPreview | undefined) => {
+    (key: string, item: MetaPreview | undefined) => {
+      const prior = restingPick.current;
+      const now = Date.now();
+      if (
+        prior &&
+        item &&
+        titleKey(item) !== titleKey(prior.item) &&
+        now - prior.at >= 1500 &&
+        now - prior.at < 60000
+      )
+        passedOver(prior.item);
+      restingPick.current = item ? { item, at: now } : null;
       setRecommendationsFocused(true);
-      onItemFocus(RECOMMENDATIONS_ROW_KEY, item);
+      onItemFocus(key, item);
     },
     [onItemFocus],
   );
@@ -480,8 +538,9 @@ export function HomeScreen() {
     const next = event.relatedTarget;
     if (
       !(next instanceof Element) ||
-      !next.closest(`[data-row-key="${RECOMMENDATIONS_FOCUS_KEY}"]`)
+      !next.closest(`[data-row-key^="${RECOMMENDATIONS_FOCUS_KEY}"]`)
     ) {
+      restingPick.current = null;
       setRecommendationsFocused(false);
     }
   };
@@ -567,23 +626,29 @@ export function HomeScreen() {
         ),
       });
     } else if (id === RECOMMENDATIONS_LINE && recommendationsFilled) {
-      const title = t('home.recommendedForYou');
-      ownRows.push({
-        at: recommendationsAt,
-        row: nearRecommendations ? (
-          <Row
-            key={RECOMMENDATIONS_ROW_KEY}
-            focusKey={RECOMMENDATIONS_FOCUS_KEY}
-            title={title}
-            shape="poster"
-            items={recommendations}
-            onItemFocus={onRecommendationFocus}
-            onItemPress={openDetails}
-          />
-        ) : (
-          <RowPlaceholder key={RECOMMENDATIONS_ROW_KEY} title={title} shape="poster" />
-        ),
-      });
+      for (const shelf of shelves) {
+        const key = discoveryKey(shelf.kind);
+        const title =
+          shelf.kind === 'main'
+            ? t('home.recommendedForYou')
+            : t(`recommendations.${shelf.kind}`, { name: shelf.name });
+        ownRows.push({
+          at: recommendationsAt,
+          row: nearRecommendations ? (
+            <Row
+              key={key}
+              focusKey={`home-${key}`}
+              title={title}
+              shape="poster"
+              items={shelf.items}
+              onItemFocus={(item) => onRecommendationFocus(key, item)}
+              onItemPress={onRecommendationPress}
+            />
+          ) : (
+            <RowPlaceholder key={key} title={title} shape="poster" />
+          ),
+        });
+      }
     } else if (id === MY_LIST_LINE && myListAt >= 0) {
       ownRows.push({
         at: myListAt,

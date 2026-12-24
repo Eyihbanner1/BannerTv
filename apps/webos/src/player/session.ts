@@ -183,6 +183,7 @@ export interface SessionOptions {
   fileSubtitles?: boolean;
   /** Whether the play goes on the playback scorecard. False for the Lab's test streams. */
   scorecard?: boolean;
+  onViewing?: (seconds: number, duration: number, at: number) => void;
 }
 
 export interface PlaybackSession {
@@ -697,6 +698,18 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
         : type === 'series'
           ? 'episode'
           : 'other';
+    if (
+      keep &&
+      !everLive &&
+      !clip &&
+      firstPictureAt !== undefined &&
+      status !== 'failed' &&
+      !waits &&
+      !retries &&
+      !failovers
+    ) {
+      options.onViewing?.(Math.round(playedS), durationNow(), openedAt);
+    }
     scorecard.record({
       at: openedAt,
       kind,

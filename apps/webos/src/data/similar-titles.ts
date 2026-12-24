@@ -4,6 +4,8 @@ import {
   type InstalledAddon,
   kidsTitleAllowed,
   recommendationGenreKey,
+  titleSimilarity,
+  recommendationScore,
   type WatchTaste,
 } from '@bannertv/core';
 import type { MetaPreview } from '@bannertv/protocol';
@@ -109,12 +111,12 @@ export function similarTitles(
       // A genuinely filtered page is evidence when its cards omit genre metadata.
       if (!genres.size && pool.genre) genres.add(recommendationGenreKey(pool.genre));
       let overlap = 0;
-      let preference = 0;
-      for (const genre of genres) {
-        if (wanted.has(genre)) overlap++;
-        if (!kids) preference += taste?.weights.get(genre) ?? 0;
-      }
-      if (!overlap) continue;
+      for (const genre of genres) if (wanted.has(genre)) overlap++;
+      const content = kids ? 0 : titleSimilarity(title, item);
+      if (!overlap && content < 1.1) continue;
+      overlap += Math.min(2, content);
+      const preference = !kids && taste ? recommendationScore(item, taste, pool.genre) : 0;
+      if (preference < 0) continue;
       const previous = matches.get(id);
       if (
         !previous ||

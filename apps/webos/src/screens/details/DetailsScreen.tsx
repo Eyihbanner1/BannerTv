@@ -26,6 +26,7 @@ import { CastFaces } from './CastFaces';
 import { EpisodeList } from './EpisodeList';
 import { GenreLinks } from './GenreLinks';
 import { MoreLikeThis } from './MoreLikeThis';
+import { RatingButton } from './RatingButton';
 import { MyListButton } from './MyListButton';
 import {
   groupSeasons,
@@ -514,6 +515,9 @@ export function DetailsScreen({ type, id, preview, video, visit }: DetailsScreen
                 videoId={watchVideoId}
                 onFocus={restOn(null)}
               />
+            )}
+            {!kids && item && !item.sport && (isMovie || type === 'series') && (
+              <RatingButton item={item} onFocus={restOn(null)} />
             )}
           </div>
           {resting !== null && resting === primaryVideoId && kidsAllowed && (
