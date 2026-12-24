@@ -911,6 +911,8 @@
     "liveSportNote": "Matches live now on your sports addons"
   },
   "library": {
+    "next": "What to watch next",
+    "emptyNext": "No unwatched picks here yet. Save a film or series to My List to see it here.",
     "show": "Show",
     "myList": "My List",
     "history": "History",

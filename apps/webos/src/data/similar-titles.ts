@@ -4,6 +4,7 @@ import {
   type InstalledAddon,
   kidsTitleAllowed,
   recommendationGenreKey,
+  enrichedTitle,
   titleSimilarity,
   recommendationScore,
   type WatchTaste,
@@ -107,12 +108,13 @@ export function similarTitles(
         continue;
       const id = `${item.type}:${item.id}`;
       if (!kids && taste?.seen.has(id)) continue;
-      const genres = new Set(item.genres.map(recommendationGenreKey).filter(Boolean));
+      const card = kids ? item : enrichedTitle(item, id, taste?.metadata);
+      const genres = new Set(card.genres.map(recommendationGenreKey).filter(Boolean));
       // A genuinely filtered page is evidence when its cards omit genre metadata.
       if (!genres.size && pool.genre) genres.add(recommendationGenreKey(pool.genre));
       let overlap = 0;
       for (const genre of genres) if (wanted.has(genre)) overlap++;
-      const content = kids ? 0 : titleSimilarity(title, item);
+      const content = kids ? 0 : titleSimilarity(title, card);
       if (!overlap && content < 1.1) continue;
       overlap += Math.min(2, content);
       const preference = !kids && taste ? recommendationScore(item, taste, pool.genre) : 0;

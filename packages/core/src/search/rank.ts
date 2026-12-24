@@ -1,4 +1,5 @@
 import type { MetaPreview } from '@bannertv/protocol';
+import { recommendationScore, type WatchTaste } from '../recommendations';
 import { sortStable } from '../sports/sort';
 import type { Understanding } from './understand';
 import { closeEnough, keyOf, stem, wordsOf } from './words';
@@ -9,6 +10,9 @@ export const MAX_TOP_RESULTS = 20;
 const ARTICLES = new Set(['the', 'a', 'an']);
 
 export interface RankContext {
+  taste?: WatchTaste | null;
+  /** Mixed search groups can include sources excluded from personalisation. */
+  excluded?: ReadonlySet<MetaPreview>;
   /** In the profile's My List. */
   saved?: (id: string) => boolean;
   /** Part watched: in Continue Watching. */
@@ -62,26 +66,52 @@ export function topResults(
   max = MAX_TOP_RESULTS,
 ): MetaPreview[] {
   const seen = new Set<string>();
-  const scored: { item: MetaPreview; score: number }[] = [];
+  const selected: MetaPreview[] = [];
   const types = understanding.types;
   for (const group of groups) {
     for (const item of group) {
       if (seen.has(item.id)) continue;
       seen.add(item.id);
       if (types && types.indexOf(item.type) === -1) continue;
-      let score = nameScore(item.name, understanding.titleWords);
-      // A typed year can be part of the name: "Blade Runner 2049", "Wonder Woman 1984".
-      if (understanding.years.length > 0) {
-        score = Math.max(score, nameScore(item.name, understanding.words) + 15);
-      }
-      const year = yearOf(item);
-      if (year !== undefined && understanding.years.indexOf(year) !== -1) score += 15;
-      if (context.saved?.(item.id)) score += 8;
-      else if (context.watching?.(item.id)) score += 6;
-      scored.push({ item, score });
+      selected.push(item);
     }
   }
-  return sortStable(scored, (a, b) => b.score - a.score)
-    .slice(0, max)
-    .map((entry) => entry.item);
+  return rankSearchPage(understanding, selected, context).slice(0, max);
+}
+
+/** Preserve provider ties and hard title matches. Taste only breaks close relevance scores. */
+export function rankSearchPage(
+  understanding: Understanding,
+  items: readonly MetaPreview[],
+  context: RankContext,
+): MetaPreview[] {
+  const scored = items.map((item) => {
+    const title = nameScore(item.name, understanding.titleWords);
+    const full = nameScore(item.name, understanding.words);
+    const exact = full === 100 ? 2 : title === 100 ? 1 : 0;
+    let score = title;
+    // A typed year can be part of the name: "Blade Runner 2049", "Wonder Woman 1984".
+    if (understanding.years.length > 0) {
+      score = Math.max(score, full + 15);
+    }
+    const year = yearOf(item);
+    if (year !== undefined && understanding.years.indexOf(year) !== -1) score += 15;
+    if (context.saved?.(item.id)) score += 8;
+    else if (context.watching?.(item.id)) score += 6;
+
+    if (
+      context.taste &&
+      !context.excluded?.has(item) &&
+      !item.sport &&
+      (item.type === 'movie' || item.type === 'series')
+    ) {
+      const affinity = recommendationScore(item, context.taste);
+      // This stays below the typed year bonus and never overrides an exact match.
+      score += affinity < 0 ? -5 : (8 * affinity) / (affinity + 6);
+    }
+    return { item, score, exact };
+  });
+  return sortStable(scored, (a, b) => b.exact - a.exact || b.score - a.score).map(
+    (entry) => entry.item,
+  );
 }

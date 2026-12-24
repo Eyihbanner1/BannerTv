@@ -5,7 +5,7 @@ export {
   planSearch,
   type PlanOptions,
 } from './plan';
-export { MAX_TOP_RESULTS, type RankContext, topResults } from './rank';
+export { MAX_TOP_RESULTS, type RankContext, rankSearchPage, topResults } from './rank';
 export { likeOf, type LikeQuery } from './like';
 export {
   type DiscoverFilter,

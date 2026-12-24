@@ -11,6 +11,9 @@ const film = { id: 'open:2', type: 'movie', name: 'The Missing Map', genres: ['M
 const show = { id: 'open:3', type: 'series', name: 'Case Files', genres: ['Mystery'] };
 const family = { id: 'open:4', type: 'movie', name: 'Garden Tales', genres: ['Family'] };
 const titles = [seen, film, show, family];
+const north = { ...film, id: 'open:11', name: 'Case North' };
+const river = { ...film, id: 'open:12', name: 'Case River' };
+const exact = { ...family, id: 'open:13', name: 'Case' };
 const history = {
   metaId: seen.id,
   videoId: seen.id,
@@ -26,6 +29,9 @@ async function mockCinema(
   page: Page,
   options: {
     rich?: boolean;
+    credits?: string[];
+    waitForCredit?: Promise<void>;
+    saved?: boolean;
     kidsHistory?: boolean;
     requireGenre?: boolean;
     holdMovieGenre?: Promise<void>;
@@ -42,7 +48,9 @@ async function mockCinema(
           description: 'An undercover adventure',
         })),
       ]
-    : titles;
+    : options.credits
+      ? [seen, north, river, exact, show]
+      : titles;
   const manifest = {
     id: 'org.example.cinema',
     name: 'Open Cinema',
@@ -55,6 +63,7 @@ async function mockCinema(
       name: 'Studio picks',
       type,
       extra: [
+        ...(options.credits ? [{ name: 'search' }] : []),
         { name: 'genre', options: ['Family', 'Mystery'], isRequired: !!options.requireGenre },
       ],
     })),
@@ -65,6 +74,17 @@ async function mockCinema(
     progress: [history],
     played: [watchedCard],
     kv: {
+      ...(options.saved && {
+        library: {
+          items: [north, river, seen].map((title, i) => ({
+            ...title,
+            addedAt: 3 - i,
+            poster: 'https://images.example.org/poster.jpg',
+          })),
+          outbox: [],
+          synced: [],
+        },
+      }),
       addons: [
         {
           transportUrl: SOURCE + '/manifest.json',
@@ -93,7 +113,14 @@ async function mockCinema(
         metas: catalogue.filter((t) => t.type === type && (!genre || t.genres.includes(genre))),
       };
     } else if (resource === 'meta') {
-      body = { meta: catalogue.find((t) => t.type === type && t.id === id) };
+      const title = catalogue.find((t) => t.type === type && t.id === id);
+      if (options.credits && id) {
+        options.credits.push(id);
+        if (id === seen.id) await options.waitForCredit;
+      }
+      const cast =
+        options.credits && (id === seen.id || id === river.id) ? ['Jamie Lane'] : undefined;
+      body = { meta: title ? { ...title, cast } : undefined };
     }
     return route.fulfill({ json: body, headers: { 'access-control-allow-origin': '*' } });
   });
@@ -324,4 +351,68 @@ test('household sharing defaults to private, publishes only genre labels and can
   await press(page, 'ArrowUp', 'settings-sharing-0');
   await press(page, 'Enter', 'settings-recommendations');
   expect(await readKv(page, key)).toBeFalsy();
+});
+
+test('What to watch next keeps a late credit after leaving Home and preserves My List', async ({
+  page,
+}) => {
+  const credits: string[] = [];
+  let release!: () => void;
+  const waitForCredit = new Promise<void>((done) => {
+    release = done;
+  });
+  await mockCinema(page, { credits, waitForCredit, saved: true });
+  await page.goto(APP_URL);
+  await expect.poll(() => credits.includes(seen.id)).toBe(true);
+  await openSection(page, 'library');
+  await expectFocus(page, 'discover-tile-0');
+  release();
+  const first = page.locator('[data-focus-key="discover-tile-0"]');
+  const second = page.locator('[data-focus-key="discover-tile-1"]');
+  await expect(first).toHaveAttribute('aria-label', north.name);
+  await expect.poll(() => credits.includes(river.id)).toBe(true);
+  await press(page, 'ArrowUp', 'library-show');
+  await press(page, 'ArrowRight', 'library-kind');
+  await press(page, 'ArrowRight', 'library-sort');
+  await press(page, 'ArrowRight', 'library-next');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-focus-key="library-show"]')).toContainText('What to watch next');
+  await expect(first).toHaveAttribute('aria-label', river.name);
+  await expect(second).toHaveAttribute('aria-label', north.name);
+  await expect(page.locator('[data-focus-key="discover-tile-2"]')).toHaveCount(0);
+  await expectFocus(page, 'library-next');
+  await page.keyboard.press('Enter');
+  await expect(first).toHaveAttribute('aria-label', north.name);
+  expect(credits.filter((key) => key === seen.id)).toHaveLength(1);
+});
+
+test('Search suggests a favourite actor and promotes related films below the exact match', async ({
+  page,
+}) => {
+  const credits: string[] = [];
+  await mockCinema(page, { credits });
+  await page.goto(APP_URL);
+  await expect.poll(() => credits.includes(river.id)).toBe(true);
+  await openSection(page, 'search');
+  await expectFocus(page, 'search-field');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('jam');
+  await expect(page.locator('[data-focus-key^="search-suggest-"]').first()).toHaveText(
+    'Jamie Lane',
+  );
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('case');
+  const top = page.locator('[data-row-key="search-res-top"]');
+  const movies = page.locator('[data-row-key="search-res-0-movie-picks"]');
+  for (const row of [top, movies]) {
+    await expect(row.locator('[data-focus-key$="-tile-0"]')).toHaveAttribute(
+      'aria-label',
+      exact.name,
+    );
+    await expect(row.locator('[data-focus-key$="-tile-1"]')).toHaveAttribute(
+      'aria-label',
+      river.name,
+    );
+  }
+  await expect(page.locator('[data-focus-key^="search-suggest-"]').first()).toHaveText(river.name);
 });

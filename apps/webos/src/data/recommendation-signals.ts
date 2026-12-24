@@ -7,6 +7,7 @@ import {
   type Preference,
   type Viewing,
   type TitleTraits,
+  type TitleMetadata,
 } from '@bannertv/core';
 import type { MetaPreview } from '@bannertv/protocol';
 import { activeProfile, isKidsProfile, profilePrefix, profiles } from './profiles';
@@ -19,6 +20,8 @@ const PRIVATE = 'recommendations-v1';
 const SHARED = 'recommendation-genres-v1';
 const EMPTY: State = { preferences: [], views: [], ready: false, sharing: false, neighbours: [] };
 export const signals = createStore<State>(EMPTY);
+// Only descriptive fields, scoped to this app run (switching profiles reloads the TV app).
+export const titleMetadata = createStore<TitleMetadata>(new Map());
 let loading: Promise<void> | undefined;
 let saving = Promise.resolve();
 const textList = (value: unknown): value is string[] =>
