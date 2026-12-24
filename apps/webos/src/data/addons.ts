@@ -20,6 +20,7 @@ import {
 import { type Manifest, normalizeManifestUrl, parseManifest } from '@bannertv/protocol';
 import { fetchJson } from '../platform/http';
 import { tuning } from '../platform/tuning';
+import { browseObserver } from './dependencies';
 import { createPlayerFirst, type PlayerVideo } from './player-first';
 import { isKidsProfile } from './profiles';
 import { storage } from './storage';
@@ -86,6 +87,7 @@ export const queryCache = createQueryCache({ store: storage.cache });
 const playerFirst = tuning.playFirst ? createPlayerFirst() : undefined;
 
 export const addonClient = createAddonClient({
+  observer: browseObserver,
   collection: addonCollection,
   queries: queryCache,
   limiter: requestLimiter,

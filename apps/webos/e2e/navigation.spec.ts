@@ -162,6 +162,65 @@ test('Back closes screens, goes Home, returns to the first row, then exits', asy
     'Playsnone yet on this screen',
   );
   await expect(page.getByRole('button', { name: 'Device report' })).toBeVisible();
+  await press(page, 'ArrowLeft', 'diagnostics-health');
+  await page.keyboard.press('Enter');
+  const health = page.getByRole('region', { name: 'Service health' });
+  await expect(health.getByRole('row')).toHaveCount(9);
+  await expect(health.getByRole('row', { name: /Cinemeta · catalogue/ })).toContainText('Answered');
+  // Opening Diagnostics itself asks about a sample episode. That must never count.
+  await expect(health.getByRole('row', { name: /IntroDB/ })).toContainText('No samples');
+  await expect(health.getByRole('button', { name: 'Export to console' })).toBeInViewport({
+    ratio: 1,
+  });
+  await expect(health.getByRole('table')).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: test.info().outputPath('service-health.png') });
+  await press(page, 'ArrowRight', 'diagnostics-page');
+  await page.keyboard.press('Enter');
+  const comparisons = page.getByRole('region', { name: 'Local comparisons' });
+  await expect(comparisons.locator('p').last()).toBeInViewport({ ratio: 1 });
+  await press(page, 'ArrowDown', 'trial-history');
+  await expect(comparisons.getByRole('button', { name: 'Watch history · Off' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(comparisons.getByRole('button', { name: 'Watch history · On' })).toBeVisible();
+  await press(page, 'ArrowDown', 'trial-identity');
+  await expect(comparisons.getByRole('button', { name: 'Episode IDs · Off' })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('comparisons.png') });
+  await press(page, 'ArrowUp', 'trial-history');
+  await press(page, 'ArrowUp', 'diagnostics-health');
+  await page.keyboard.press('Enter');
+  await expect(health).toBeVisible();
+  await press(page, 'ArrowRight', 'diagnostics-page');
+  await press(page, 'ArrowRight', 'diagnostics-refresh');
+  await page.keyboard.press('Enter');
+  await expect(health.getByRole('row', { name: /IntroDB/ })).toContainText('No samples');
+  await press(page, 'ArrowDown', 'health-export');
+  await press(page, 'ArrowLeft', 'health-30');
+  await page.keyboard.press('Enter');
+  await expect(health.getByRole('row', { name: /Cinemeta · catalogue/ })).toContainText(
+    '0 of 30 days',
+  );
+  await press(page, 'ArrowLeft', 'health-14');
+  await page.keyboard.press('Enter');
+  await expect(health.getByRole('row', { name: /Cinemeta · catalogue/ })).toContainText(
+    '0 of 14 days',
+  );
+  await press(page, 'ArrowRight', 'health-30');
+  await press(page, 'ArrowRight', 'health-export');
+  const output = page.waitForEvent('console', (message) =>
+    message.text().startsWith('[BannerTV service health]'),
+  );
+  await page.keyboard.press('Enter');
+  const json = (await (await output).args()[1]!.jsonValue()) as string;
+  const report = JSON.parse(json) as {
+    todaySamples: number;
+    windows: { length: number; services: { samples: number }[] }[];
+  };
+  expect(report.todaySamples).toBeGreaterThan(0);
+  expect(report.windows.map((w) => w.length)).toEqual([14, 30]);
+  expect(report.windows.every((w) => w.services.every((s) => !s.samples))).toBe(true);
+  expect(json).not.toMatch(/https?:|tt\d+|Tears of Steel|profile|videoId|token/);
+  await expect(health.getByRole('status')).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: test.info().outputPath('baseline-export.png') });
 
   await pressBack(page);
   await expectFocus(page, 'settings-diagnostics');

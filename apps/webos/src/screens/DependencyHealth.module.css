@@ -1,0 +1,82 @@
+.report {
+  margin-top: 40px;
+  font: 500 24px/1.35 var(--bt-font);
+  font-variant-numeric: tabular-nums;
+}
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.top h2 {
+  font: var(--bt-text-label);
+  color: var(--bt-accent);
+}
+.top span,
+.report p,
+.none,
+.table span {
+  color: var(--bt-text-subtle);
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 24px;
+  text-align: right;
+  white-space: nowrap;
+}
+.table th,
+.table td {
+  padding: 13px 12px;
+  border-bottom: 2px solid var(--bt-surface-3);
+  font-weight: 500;
+}
+.table th:first-child,
+.table td:last-child,
+.table th:last-child {
+  text-align: left;
+}
+.table th:last-child,
+.table td:last-child {
+  padding-left: 34px;
+  width: 315px;
+}
+.table thead {
+  background: var(--bt-surface-2);
+  color: var(--bt-text-subtle);
+}
+.table tbody th {
+  font-weight: 650;
+}
+.issue {
+  color: var(--bt-danger);
+}
+.answer {
+  color: var(--bt-accent);
+}
+
+.list {
+  margin: 18px 0;
+}
+
+.windows {
+  display: flex;
+  justify-content: flex-end;
+  margin: 18px 0 8px;
+}
+
+.windows > * + * {
+  margin-left: 24px;
+}
+
+.trial {
+  display: flex;
+  align-items: center;
+  height: 98px;
+}
+
+.trial > :first-child {
+  width: 460px;
+  margin-right: 48px;
+}

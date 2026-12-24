@@ -25,6 +25,8 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { addonCollection } from '../../data/addons';
 import { subtitleDrifts, subtitleOffsets } from '../../data/library';
 import { releaseTimings, subtitlePicks } from '../../data/playback';
+import { trials } from '../../data/trials';
+import { automaticSample } from '../../data/alternatives';
 import {
   chooseSubtitleLanguage,
   heardLanguages,
@@ -1337,6 +1339,47 @@ export function useSubtitles(
     // contextIn and fileKeyOf read only what these name, and refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry, session, list, metaId, runtimeSeconds, videoId, checks, aligner, runner]);
+
+  const sampleChoice = useMemo(() => (entry ? automaticSample() : undefined), [entry]);
+  useEffect(() => {
+    if (
+      !trials.on('subtitles') ||
+      !sampleChoice ||
+      !entry ||
+      !session ||
+      !list ||
+      !metaId ||
+      isSubtitleCheck(entry)
+    )
+      return;
+    const active = trials.capture('subtitles');
+    const timer = window.setTimeout(() => {
+      if (!active()) return;
+      const made = decided.current;
+      const standing = auto.current;
+      if (made?.entry !== entry || !made.choice || standing.entry !== entry) return;
+      const playing = session.get();
+      const offered = list.get();
+      const settled =
+        playing.status === 'playing' &&
+        !standing.holding &&
+        standing.shownAt !== undefined &&
+        Date.now() - standing.shownAt >= EARLY_MS &&
+        !fileTracksComing(playing) &&
+        !offered.pending &&
+        !offered.hashComing &&
+        !offered.subdlAsking;
+      const language = languageOf(made.choice, offered.options, playing.text);
+      if (language && sampleChoice(made, settled)) {
+        trials.subtitles(
+          playing.text,
+          language,
+          made.choice.kind === 'track' ? made.choice.id : undefined,
+        );
+      }
+    }, EARLY_MS + 15000);
+    return () => clearTimeout(timer);
+  }, [entry, session, list, metaId, sampleChoice]);
 
   // The files read stay in memory only while the player is open, and so does what the hash read
   // found at the file's start.

@@ -5,6 +5,7 @@ import { useScreenFocus } from '../app/use-screen-focus';
 import { Button } from '../components/Button';
 import { scorecard, speedMemory } from '../data/playback';
 import { checkSkipTimings } from '../data/skips';
+import { trials } from '../data/trials';
 import {
   collectDiagnostics,
   type DiagnosticRow,
@@ -13,6 +14,7 @@ import {
 import { formatClock } from '../player/media';
 import { playRows, scorecardRows } from '../player/scorecard-rows';
 import { recentSubtitleTraces, subtitleTraceRows } from '../player/subtitle-trace';
+import { DependencyHealth, LocalTrials } from './DependencyHealth';
 import screenStyles from './Screen.module.css';
 import styles from './DiagnosticsScreen.module.css';
 
@@ -95,7 +97,8 @@ export function DiagnosticsScreen() {
   const { t } = useTranslation();
   const [sections, setSections] = useState<DiagnosticSection[] | null>(null);
   // The device report, or how the plays on this screen went (the playback scorecard).
-  const [page, setPage] = useState<'device' | 'plays'>('device');
+  const [page, setPage] = useState<'device' | 'plays' | 'health' | 'trials'>('device');
+  const [revision, setRevision] = useState(0);
   const [played, setPlayed] = useState<DiagnosticSection[] | null>(null);
   // Whether this screen reads IntroDB's skip timings, filled in once both
   // answer (up to a few seconds), so the rest of the report never waits on it.
@@ -122,6 +125,11 @@ export function DiagnosticsScreen() {
 
   useEffect(refresh, [refresh]);
   const refreshAll = () => {
+    if (page === 'health' || page === 'trials') {
+      if (page === 'trials') trials.refresh();
+      setRevision((value) => value + 1);
+      return;
+    }
     setSkipCheck({ direct: CHECKING, service: CHECKING });
     refresh();
   };
@@ -141,9 +149,22 @@ export function DiagnosticsScreen() {
       <h1 className={screenStyles.title}>{t('settings.diagnostics')}</h1>
       <div className={styles.actions}>
         <Button
+          focusKey="diagnostics-health"
+          label={t(page === 'health' ? 'diagnostics.device' : 'diagnostics.dependencies')}
+          onPress={() => setPage(page === 'health' ? 'device' : 'health')}
+        />
+        <Button
           focusKey="diagnostics-page"
-          label={t(page === 'plays' ? 'diagnostics.device' : 'diagnostics.plays')}
-          onPress={() => setPage(page === 'plays' ? 'device' : 'plays')}
+          label={t(
+            page === 'plays' || page === 'trials'
+              ? 'diagnostics.device'
+              : page === 'health'
+                ? 'diagnostics.trials'
+                : 'diagnostics.plays',
+          )}
+          onPress={() =>
+            setPage(page === 'health' ? 'trials' : page === 'device' ? 'plays' : 'device')
+          }
         />
         <Button
           focusKey="diagnostics-refresh"
@@ -151,7 +172,11 @@ export function DiagnosticsScreen() {
           onPress={refreshAll}
         />
       </div>
-      {shown === null ? (
+      {page === 'trials' ? (
+        <LocalTrials />
+      ) : page === 'health' ? (
+        <DependencyHealth revision={revision} />
+      ) : shown === null ? (
         <p className={screenStyles.lead}>{t('diagnostics.loading')}</p>
       ) : (
         <div className={styles.columns}>

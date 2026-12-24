@@ -1,4 +1,5 @@
 import { HttpError } from '../../http';
+import { beginObservation } from '../../observation';
 import type { CachePolicy, Query, QueryCache, QueryState } from '../../query';
 import type { SubdlKeyRecord } from './key';
 import { classifySubdlAnswer, type SubdlFailure, type SubdlFile } from './parse';
@@ -92,6 +93,8 @@ export class SubdlFailureError extends Error {
 }
 
 export interface SubdlClientOptions {
+  /** Only real searches that passed all consent, key, cooldown and quota checks. */
+  observeSearch?: () => (result: number | SubdlFailure) => void;
   http: SubdlHttp;
   queries: QueryCache;
   usage: SubdlUsage;
@@ -180,6 +183,7 @@ export function createSubdlClient(options: SubdlClientOptions): SubdlClient {
       }
       if (!usage.takeSearch()) throw new SubdlSkipError('daily limit');
       const request = subdlSearchRequest(ask, record.key, route);
+      const done = beginObservation(() => options.observeSearch?.());
       let answer: { status: number; body: unknown };
       try {
         answer = await run(type, videoId, () =>
@@ -188,16 +192,19 @@ export function createSubdlClient(options: SubdlClientOptions): SubdlClient {
       } catch (error) {
         const failure: SubdlFailure =
           error instanceof HttpError && error.kind === 'timeout' ? 'timeout' : 'network';
+        done?.(failure);
         usage.failed();
         throw remember(cacheKey, failure);
       }
       const outcome = classifySubdlAnswer(answer.status, answer.body, ask);
       if ('files' in outcome) {
+        done?.(outcome.files.length);
         usage.succeeded();
         failures.delete(cacheKey);
         return { value: outcome.files, hints: {} };
       }
       const failure = outcome.failure;
+      done?.(failure);
       // A refusal is the key's, not the ask's: the key's state stops the
       // searches, and a key saved since is asked with straight away.
       if (failure === 'refused') {

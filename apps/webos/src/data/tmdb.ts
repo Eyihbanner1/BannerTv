@@ -4,20 +4,22 @@ import {
   type SearchService,
   type TmdbDetails,
 } from '@bannertv/core';
-import { useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { isSharpDisplay } from '../components/artwork-size';
 import { fetchJson } from '../platform/http';
 import { queryCache, requestLimiter } from './addons';
 import { API_SERVICE, serviceStatus } from './api';
+import { measuredQueries } from './dependencies';
 import { preferences } from './preferences';
 import { isKidsProfile } from './profiles';
 import { useQuery } from './use-query';
+import { trials } from './trials';
 
 /** TMDB through BannerTV's service, which adds the key. */
 export const tmdbClient = createTmdbClient({
   baseUrl: `${API_SERVICE}/tmdb`,
   fetchJson,
-  queries: queryCache,
+  queries: measuredQueries(queryCache, 'tmdb'),
   limiter: requestLimiter,
 });
 
@@ -33,7 +35,7 @@ export function searchService(): SearchService {
     search = createSearchService({
       baseUrl: `${API_SERVICE}/search`,
       fetchJson,
-      queries: queryCache,
+      queries: measuredQueries(queryCache, 'search'),
       limiter: requestLimiter,
       posterSize: isSharpDisplay() ? 'w500' : 'w342',
     });
@@ -76,6 +78,10 @@ export function useTmdbDetails(type: string, id: string): TmdbAnswer {
     [on, type, id],
   );
   const state = useQuery(query);
+  useEffect(() => {
+    if (state.status === 'success' && state.data && !state.stale)
+      trials.metadata(type, id, state.data);
+  }, [state, type, id]);
   return {
     details: state.data ?? undefined,
     settled: query === null || state.status === 'success' || state.status === 'error',

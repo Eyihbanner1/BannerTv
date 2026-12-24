@@ -13,6 +13,7 @@ import {
 } from '@bannertv/core';
 import { requestJson } from '../platform/http';
 import { queryCache, runForPlay } from './addons';
+import { observeSearch } from './dependencies';
 import { isKidsProfile } from './profiles';
 import { profileKv, storage } from './storage';
 
@@ -45,6 +46,7 @@ void subdlKey.load();
 void subdlUsage.load();
 
 export const subdl: SubdlClient = createSubdlClient({
+  observeSearch,
   http: requestJson,
   queries: queryCache,
   usage: subdlUsage,
