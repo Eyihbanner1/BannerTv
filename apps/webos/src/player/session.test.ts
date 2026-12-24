@@ -65,9 +65,9 @@ const kept = vi.hoisted(() => ({
   releases: vi.fn(() => Promise.resolve()),
   scorecard: vi.fn<(play: PlayRecord) => boolean>(() => true),
   bandwidth: {
-    maxBitrate: () => 40e6,
-    struggled: vi.fn<(bitrate: number, ceiling?: number) => void>(),
-    smooth: vi.fn<(bitrate: number) => void>(),
+    maxBitrate: (service?: string) => (service === 'TB' ? 25e6 : 40e6),
+    struggled: vi.fn<(bitrate: number, ceiling?: number, service?: string) => void>(),
+    smooth: vi.fn<(bitrate: number, service?: string) => void>(),
     subscribe: () => () => undefined,
   },
 }));
@@ -934,6 +934,16 @@ describe('a stream that plays smoothly', () => {
     struggle(video);
     // The limit before the raise, from the memory.
     expect(kept.bandwidth.struggled).toHaveBeenCalledWith(80e6, 40e6);
+  });
+
+  it('restores the service limit after a smooth start followed by buffering', async () => {
+    const { video, session } = setup({ lighter: [bluray] });
+    const torbox = { ...remux, facts: { ...remux.facts, service: 'TB' } };
+    await start(session, video, torbox, 60);
+    playFor(video, SMOOTH_AFTER_S);
+    expect(kept.bandwidth.smooth).toHaveBeenCalledWith(80e6, 'TB');
+    struggle(video);
+    expect(kept.bandwidth.struggled).toHaveBeenCalledWith(80e6, 25e6, 'TB');
   });
 
   it('takes the lower bitrate when the video is longer than the title says', async () => {
