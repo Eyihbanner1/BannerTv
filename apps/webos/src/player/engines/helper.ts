@@ -43,6 +43,8 @@ export function throughStreamHelper(
     },
     isLive: () => engine.isLive(),
     liveWindow: () => engine.liveWindow(),
+    liveRates: () => engine.liveRates?.(),
+    limitRate: (bits) => engine.limitRate?.(bits),
     audioTracks: () => engine.audioTracks(),
     selectAudio: (id) => engine.selectAudio(id),
     textTracks: () => engine.textTracks(),

@@ -1,3 +1,18 @@
+.stability {
+  position: absolute;
+  left: 1140px;
+  top: 550px;
+  width: 500px;
+  padding: 24px 28px;
+  border-radius: 18px;
+  background: rgba(11, 8, 21, 0.88);
+}
+.stability p {
+  margin: 16px 0 0;
+  font: var(--bt-text-body);
+  color: var(--bt-text-muted);
+}
+
 .event {
   position: absolute;
   top: 0;

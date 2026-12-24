@@ -384,6 +384,28 @@ describe('sports events', () => {
     );
   });
 
+  it('isolates sports ranking and does not try the same feed twice under different keys', () => {
+    const [a, b] = [install('a'), install('b', 'org.other.sports')];
+    addons.collection = [a, b];
+    const event = {
+      key: '0-a-stable',
+      sources: [source(a, 'a:stable'), source(b, 'b:stable', 1)],
+      replay: false,
+    };
+    const finder = streamFinder('tv', 'a:stable', { ...event, stability: true });
+    expect(finder).not.toBe(streamFinder('tv', 'a:stable', event));
+    expect(streamFinder('tv', 'a:stable', { ...event, replay: true, stability: true })).toBe(
+      streamFinder('tv', 'a:stable', { ...event, replay: true }),
+    );
+    finder.start();
+    const [one, two] = finder.get().candidates;
+    const tried = new Set([entryKey(one!)]);
+    expect(finder.sportsBackup?.(one!, tried, { entry: one! })).toBe(two);
+    if (two!.stream.source.kind === 'url') tried.add(two!.stream.source.url);
+    expect(finder.sportsBackup?.(one!, tried, { entry: one! })).toBeUndefined();
+    finder.destroy();
+  });
+
   it('asks a source the event gained after its finder was made', () => {
     const [a, b] = [install('a'), install('b', 'org.other.sports')];
     addons.collection = [a, b];

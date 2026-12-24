@@ -1973,6 +1973,13 @@ test('a live broadcast plays with no end shown, and saves nothing to resume or c
   await expect.poll(async () => (await video(page)).playing).toBe(true);
   expect((await video(page)).src).toMatch(/^blob:/);
 
+  // HLS can report the initial live seek while the first frame is still loading.
+  await expect(page.getByRole('status', { name: 'Loading' })).toBeHidden();
+  await expect
+    .poll(() =>
+      page.locator('video:not([aria-hidden])').evaluate((v: HTMLVideoElement) => v.readyState),
+    )
+    .toBeGreaterThanOrEqual(3);
   // Rewind goes back within the broadcast as on a film: it lands a moment
   // later, and the note says how far behind live. The controls stay hidden.
   // hls.js joins a few seconds behind the live edge of the 10 s window, so there is room.

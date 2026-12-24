@@ -9,6 +9,7 @@ import {
   type SportEvent,
 } from '@bannertv/core';
 import type { MetaPreview } from '@bannertv/protocol';
+import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import type { TFunction } from 'i18next';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,6 +19,7 @@ import { Artwork } from '../../components/Artwork';
 import { Button } from '../../components/Button';
 import { addonClient, addonCollection } from '../../data/addons';
 import { itemSources } from '../../data/sports';
+import { sportsStability, toggleSportsStability } from '../../data/sports-stability';
 import { useQuery } from '../../data/use-query';
 import { usePrefetch } from '../../player/prefetch';
 import { dayName } from './fixture';
@@ -121,7 +123,14 @@ export function EventScreen({ event: opened }: { event: SportEvent }) {
   const metaQuery = useMemo(() => (primary ? addonClient.metaFrom(primary) : null), [primary]);
   const meta = useQuery(metaQuery).data;
   const { key, sources: listed, kind } = event;
-  const play = useMemo(() => eventPlay({ key, sources: listed, kind }), [key, listed, kind]);
+  const stability = useSyncExternalStore(sportsStability.subscribe, sportsStability.get);
+  const play = useMemo(
+    () => ({
+      ...eventPlay({ key, sources: listed, kind }),
+      stability: kind !== 'replay' && stability,
+    }),
+    [key, listed, kind, stability],
+  );
   const [resting, setResting] = useState(false);
   usePrefetch(primary?.type ?? '', primary && resting ? primary.id : null, undefined, play);
 
@@ -161,6 +170,12 @@ export function EventScreen({ event: opened }: { event: SportEvent }) {
     push(choose ? { name: 'streams', ...route } : { name: 'player', ...route });
   };
 
+  // The Follow row can sit closer to the last action than the side panel.
+  function toStability(direction: string) {
+    if (play.replay || direction !== 'right') return true;
+    void setFocus('event-stability');
+    return false;
+  }
   return (
     <section className={styles.event} aria-label={name}>
       <div className={styles.art}>
@@ -190,6 +205,7 @@ export function EventScreen({ event: opened }: { event: SportEvent }) {
             />
             <Button
               focusKey="event-streams"
+              onArrowPress={remind.offered ? undefined : toStability}
               label={t('details.allStreams')}
               onFocus={() => setResting(true)}
               onPress={() => watch(true)}
@@ -198,6 +214,7 @@ export function EventScreen({ event: opened }: { event: SportEvent }) {
               <Button
                 focusKey="event-remind"
                 label={t(remind.reminder ? 'sportsRemind.on' : 'sportsRemind.remind')}
+                onArrowPress={toStability}
                 onPress={remind.toggle}
               />
             )}
@@ -214,6 +231,21 @@ export function EventScreen({ event: opened }: { event: SportEvent }) {
           </div>
         ) : (
           <p className={styles.note}>{t('sports.addonGone')}</p>
+        )}
+        {primary && !play.replay && (
+          <div className={styles.stability}>
+            <Button
+              focusKey="event-stability"
+              label={t('sports.stability', { value: t(stability ? 'common.on' : 'common.off') })}
+              onArrowPress={(direction) => {
+                if (direction !== 'left') return true;
+                void setFocus(remind.offered ? 'event-remind' : 'event-streams');
+                return false;
+              }}
+              onPress={toggleSportsStability}
+            />
+            <p>{t(stability ? 'sports.stableHint' : 'sports.liveHint')}</p>
+          </div>
         )}
         <FollowButtons event={event} />
       </div>

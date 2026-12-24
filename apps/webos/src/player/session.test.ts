@@ -195,6 +195,8 @@ const bluray = sized('bluray', 4, 27, '1080p');
 const web = sized('web', 5, 15, '1080p');
 
 interface SetupOptions {
+  sportsStability?: boolean;
+  backup?: StreamEntry;
   /** What finder.lighter() offers, best first. Nothing lighter by default. */
   lighter?: StreamEntry[];
   autoFailover?: boolean;
@@ -219,6 +221,8 @@ function setup(options: SetupOptions = {}) {
     next: (tried: ReadonlySet<string>) =>
       [first, second].find((entry) => !tried.has(entryKey(entry))),
     markFailed,
+    sportsBackup: (_current: StreamEntry, tried: ReadonlySet<string>) =>
+      options.backup && !tried.has(entryKey(options.backup)) ? options.backup : undefined,
     lighter,
     runtimeSeconds: () => options.runtime ?? 7200,
     knownRuntimeSeconds: () => options.runtime,
@@ -230,6 +234,7 @@ function setup(options: SetupOptions = {}) {
     videoId: options.videoId ?? 'tt1',
     finder,
     autoFailover: options.autoFailover ?? true,
+    sportsStability: options.sportsStability,
     remember: options.remember,
     continueRow: options.continueRow,
     fileSubtitles: options.fileSubtitles,
@@ -1247,6 +1252,46 @@ describe('a live stream', () => {
     video.fire('playing');
     video.fire('timeupdate');
   }
+
+  it('keeps the sports delay through a stall and honours Go to live', async () => {
+    const { video, session } = setup({ sportsStability: true });
+    await live(session, video);
+    lastEngine().window = { start: 7000, live: 7200, slack: 6 };
+    vi.advanceTimersByTime(2 * LIVE_TICK_MS);
+    expect(video.currentTime).toBe(7180);
+    expect(session.get().sportsHealth?.condition).toBe('unknown');
+    vi.advanceTimersByTime(11000);
+    rebuffer(video, 1500);
+    expect(video.currentTime).toBe(7180);
+    session.goToLive();
+    vi.advanceTimersByTime(2 * LIVE_TICK_MS);
+    expect(video.currentTime).toBe(7200);
+    session.destroy();
+  });
+
+  it('tries a compatible backup after two stalls without touching film bandwidth', async () => {
+    const { video, session } = setup({ sportsStability: true, backup: second });
+    await live(session, video);
+    rebuffer(video, 1400);
+    expect(session.get().entry).toBe(first);
+    wait(video, 1200);
+    expect(session.get()).toMatchObject({ entry: second, failedOver: true });
+    expect(kept.bandwidth.struggled).not.toHaveBeenCalled();
+    session.destroy();
+  });
+
+  it('keeps an explicitly chosen sports feed through repeated buffering', async () => {
+    const { video, session } = setup({
+      sportsStability: true,
+      autoFailover: false,
+      backup: second,
+    });
+    await live(session, video);
+    rebuffer(video, 1400);
+    rebuffer(video, 1400);
+    expect(session.get()).toMatchObject({ entry: first, struggling: true });
+    session.destroy();
+  });
 
   it('says how far behind live it is, keeps jumps inside what it keeps, and goes back to live', async () => {
     const { video, session } = setup();

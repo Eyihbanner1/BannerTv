@@ -41,6 +41,7 @@ export interface PlayerAction {
 }
 
 interface PlayerControlsProps {
+  health?: import('../../player/sports-buffer').SportsHealth | null;
   visible: boolean;
   title: string;
   subtitle?: string;
@@ -417,6 +418,28 @@ export function PlayerControls(props: PlayerControlsProps) {
                   </span>
                 ))}
               </p>
+            )}
+            {props.health && (
+              <div className={styles.sportHealth} aria-label={t('sports.protected')}>
+                <strong
+                  className={
+                    props.health.condition === 'low' || props.health.condition === 'waiting'
+                      ? styles.risk
+                      : undefined
+                  }
+                >
+                  {t(`sports.${props.health.condition}`)}
+                </strong>
+                {props.health.buffer !== null && (
+                  <span>{t('sports.buffer', { seconds: props.health.buffer })}</span>
+                )}
+                {props.health.bitrate !== null && (
+                  <span>{t('sports.rate', { rate: props.health.bitrate })}</span>
+                )}
+                {props.health.bandwidth !== null && (
+                  <span>{t('sports.estimate', { rate: props.health.bandwidth })}</span>
+                )}
+              </div>
             )}
           </div>
           <div className={styles.clock}>

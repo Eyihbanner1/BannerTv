@@ -103,6 +103,17 @@
     "suggestions": "Suggestions"
   },
   "sports": {
+    "stability": "Sports stability · {{value}}",
+    "stableHint": "Play about 25 seconds behind live when possible. With Watch, the player can switch feeds if buffering persists.",
+    "liveHint": "Stay closer to live. Turn stability on to give the player more time to load the match.",
+    "healthy": "Steady",
+    "low": "Buffer low",
+    "waiting": "Buffering",
+    "unknown": "Live",
+    "buffer": "{{seconds}}s buffered",
+    "rate": "{{rate}} Mbps video",
+    "estimate": "{{rate}} Mbps estimated",
+    "protected": "Sports stability",
     "title": "Sports",
     "liveNow": "Live now",
     "liveNowLabel": "live now",
