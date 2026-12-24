@@ -398,6 +398,39 @@ describe('joining', () => {
     expect(fresh.get().ready).toBe(true);
     expect(fresh.get().enabled).toEqual([]);
   });
+  it('does not reopen an earlier local opt-in if sign-out fails to clear account data', async () => {
+    const code = await otherScreen();
+    const sync = await launch();
+    const first = (await import('./trials')).trials;
+    first.toggle('history');
+    await settle();
+    expect(first.on('history')).toBe(true);
+    sync.openAccount();
+    await sync.joinAccount(code, 'use');
+    const joined = await launch();
+    const { trials } = await import('./trials');
+    expect(trials.on('history')).toBe(false);
+    const id = 'tt3000003';
+    const { progress } = await import('./playback');
+    await progress.load();
+    progress.mark([{ type: 'movie', metaId: id, videoId: id }], true);
+    await settle();
+    const { storage } = await import('./storage');
+    const failure = vi.spyOn(storage.kv, 'deletePrefix').mockRejectedValueOnce(Error('storage'));
+    try {
+      await expect(joined.leaveAccount()).rejects.toThrow('storage');
+      await settle();
+      expect(disk.values.has('sync/state')).toBe(true);
+      expect(trials.get().enabled).toEqual([]);
+      expect(trials.get().events).toBe(0);
+      expect(Array.from(disk.values.keys()).some((key) => key.includes('trials/history/'))).toBe(
+        false,
+      );
+    } finally {
+      failure.mockRestore();
+    }
+  });
+
   it('creates no trial data when joining with comparisons off', async () => {
     const code = await otherScreen();
     const sync = await launch();

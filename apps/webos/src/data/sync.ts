@@ -260,8 +260,12 @@ function bindComparisons(mode: typeof comparisonMode) {
   if (mode === 'paused') return;
   const active = () => session === comparisonSession;
   void profilePrefix
-    .then(() => {
+    .then(async () => {
       if (!active() || isKidsProfile()) return;
+      // The engine can report "off" after a failed sign-out. Until the
+      // stored account is gone, a local opt-in must not see its progress.
+      if (mode === 'local' && (await loadSyncState(storage.kv))) return;
+      if (!active()) return;
       // Use a token-specific local tag. Never copy the account ID into
       // comparison storage. A stale pointer alone cannot authorize a new account.
       const binding = async (token: string) => {
