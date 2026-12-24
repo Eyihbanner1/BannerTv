@@ -34,6 +34,8 @@ The store retains at most 30 closed days plus today. An unsuccessful startup rea
 
 From Service health select **Local comparisons**. The six switches start off, are scoped to an adult profile and can be turned off independently. Comparison counts last for one app session. The optional history journal persists on the device and is separate from the anonymous service report. Turning the switch off pauses recording. None of these trials can promote itself or choose a source for the player.
 
+If a switch change cannot be verified, the screen warns that it is unsaved. Check available storage and select **Refresh** on Local comparisons before leaving. This retries the latest choices. A profile-local list of disabled switches can block an older opt-in if the main write fails. If both writes fail, the change applies only to the current session and earlier settings may return after restart.
+
 | Phase | In this build | Evidence still needed before switching |
 | --- | --- | --- |
 | 0. Baseline | Eight service rows with counts, errors, timeouts, latency and last response. | Collect at least 14 days of representative TV use, including slow networks, failures and cold starts. Record sample sizes per service. |

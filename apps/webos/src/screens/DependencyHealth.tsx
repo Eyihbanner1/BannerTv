@@ -42,13 +42,19 @@ export function LocalTrials() {
     <section className={styles.report} aria-label="Local comparisons">
       <div className={styles.top}>
         <h2>Local comparisons</h2>
-        <span>
+        <span role="status">
           {state.flagsError
-            ? 'Comparison settings unavailable · Check storage'
+            ? state.ready
+              ? 'Changes unsaved · Refresh to retry'
+              : 'Comparison settings unavailable · Check storage'
             : 'Only on this profile · Providers stay in control'}
         </span>
       </div>
-      <p>Turn on a comparison, then use BannerTV as usual. Results cover this session.</p>
+      <p>
+        {state.flagsError && state.ready
+          ? 'Previous settings may return on restart. Check storage and select Refresh before leaving.'
+          : 'Turn on a comparison, then use BannerTV as usual. Results cover this session.'}
+      </p>
       <div className={styles.list}>
         {trialNames.map((name) => {
           const enabled = state.enabled.includes(name);

@@ -27,6 +27,16 @@ export const TRIALS = {
 } as const;
 export type Trial = keyof typeof TRIALS;
 export const trialNames = Object.keys(TRIALS) as Trial[];
+const disabledKey = 'trials/disabled/v1';
+
+// A successful IndexedDB put can still be rolled back when the transaction
+// commits. A new read must see the chosen flags before we clear a warning.
+async function saveChoices(storage: KeyValueStore, key: string, value: unknown) {
+  await storage.set(key, value);
+  const saved = await storage.get(key);
+  if (JSON.stringify(saved) !== JSON.stringify(value)) throw Error('Comparison settings not saved');
+}
+
 type Comparison = 'match' | 'different' | 'unavailable';
 type Count = Record<Comparison, number>;
 const zero = (): Count => ({ match: 0, different: 0, unavailable: 0 });
@@ -82,25 +92,63 @@ export function createTrials() {
     if (started) return;
     started = true;
     let readable = false;
+    let previous: Trial[] = [];
+    let disabled: Trial[] = [];
     const flags = createPersisted<Trial[]>({
       storage: {
         async get(key) {
           const saved = await storage.get(key);
+          if (Array.isArray(saved) && !kids()) {
+            previous = trialNames.filter((name) => saved.includes(name));
+            const blocked = await storage.get(disabledKey);
+            if (blocked !== undefined && !Array.isArray(blocked))
+              throw Error('Unreadable comparison settings');
+            disabled = trialNames.filter((name) => blocked?.includes(name));
+          }
           readable = saved === undefined || Array.isArray(saved);
           return saved;
         },
         async set(key, value) {
+          const selected = trialNames.filter(
+            (name) => Array.isArray(value) && value.includes(name),
+          );
           try {
-            await storage.set(key, value);
-            state.set({ ...state.get(), flagsError: false });
+            await saveChoices(storage, key, value);
+            previous = selected;
+            if (disabled.length) {
+              await saveChoices(storage, disabledKey, []);
+              disabled = [];
+            }
           } catch {
+            // If the main preference write failed, a second profile-local key
+            // can veto a stale opt-in. It can never turn a comparison on.
+            disabled = trialNames.filter(
+              (name) =>
+                disabled.includes(name) || (previous.includes(name) && !selected.includes(name)),
+            );
+            // If readback failed, either snapshot could have committed.
+            previous = trialNames.filter(
+              (name) => previous.includes(name) || selected.includes(name),
+            );
+            if (disabled.length) {
+              try {
+                await saveChoices(storage, disabledKey, disabled);
+              } catch {
+                // Both writes failed. The screen must still warn before restart.
+              }
+            }
             state.set({ ...state.get(), flagsError: true });
+            return;
           }
+          state.set({ ...state.get(), flagsError: false });
         },
       },
       key: 'trials/enabled/v1',
       initial: [],
-      read: (value) => trialNames.filter((name) => Array.isArray(value) && value.includes(name)),
+      read: (value) =>
+        trialNames.filter(
+          (name) => Array.isArray(value) && value.includes(name) && !disabled.includes(name),
+        ),
     });
     await flags.load();
     if (kids()) return;
@@ -108,6 +156,7 @@ export function createTrials() {
       state.set({ ...state.get(), flagsError: true });
       return;
     }
+    if (disabled.length) state.set({ ...state.get(), flagsError: true });
     const journal = createJournal(storage);
     let unsubscribe: (() => void) | undefined;
     const mirror = () => {
@@ -154,6 +203,12 @@ export function createTrials() {
         unsubscribe = undefined;
       }
     }
+    const refreshHistory = refresh;
+    refresh = () => {
+      // Reuse the serialized writer. Never replay an older toggle over a newer choice.
+      if (state.get().flagsError) void flags.updateNow((list) => list.slice());
+      refreshHistory();
+    };
     toggle = (name) =>
       void flags.updateNow((list) =>
         list.includes(name) ? list.filter((item) => item !== name) : list.concat(name),
