@@ -4,6 +4,7 @@ import { readKv, seedStreamAddon } from './play';
 import { APP_URL, expectFocus, expectFocusLabel, press, pressBack, watchErrors } from './tv';
 
 const CONTINUE_ROW = 'home-continue';
+const PICKS_ROW = 'home-recommendations';
 const MY_LIST_ROW = 'home-my-list';
 /** Morevna Project, left part way. */
 const SERIES = 'tt8000001';
@@ -50,9 +51,14 @@ test('My List shows as a row under Continue Watching, and Home rows moves it and
   await expect(rows.nth(1)).toHaveAttribute('data-row-key', MY_LIST_ROW);
   await press(page, 'ArrowDown', `${MY_LIST_ROW}-tile-0`);
   await expectFocusLabel(page, 'Sintel');
+  // The played card has no genres. Details fills the gap while focus stays on My List.
+  await expect(rows.nth(2)).toHaveAttribute('data-row-key', PICKS_ROW);
+  await expectFocus(page, `${MY_LIST_ROW}-tile-0`);
+  await press(page, 'ArrowDown', `${PICKS_ROW}-tile-0`);
   await press(page, 'ArrowDown', `${FIRST_ROW}-tile-0`);
 
   // Hide Continue Watching and move My List past recommendations and the first catalog.
+  await press(page, 'ArrowUp', `${PICKS_ROW}-tile-0`);
   await press(page, 'ArrowUp', `${MY_LIST_ROW}-tile-0`);
   await press(page, 'ArrowLeft', 'rail-home');
   for (const item of ['search', 'discover', 'library', 'addons', 'settings']) {
@@ -83,10 +89,15 @@ test('My List shows as a row under Continue Watching, and Home rows moves it and
   await pressBack(page);
   await expectFocus(page, 'settings-home-rows');
   await pressBack(page);
-  // Home starts on the first catalog row, with My List under it, and no Continue Watching.
-  await expectFocus(page, `${FIRST_ROW}-tile-0`);
+  // The recommendations now lead, then the first catalog, then My List.
+  await expect(rows.nth(0)).toHaveAttribute('data-row-key', PICKS_ROW);
+  await expect(rows.nth(1)).toHaveAttribute('data-row-key', FIRST_ROW);
+  await expect(rows.nth(2)).toHaveAttribute('data-row-key', MY_LIST_ROW);
   await expect(page.locator(`[data-row-key="${CONTINUE_ROW}"]`)).toHaveCount(0);
-  await expect(rows.nth(1)).toHaveAttribute('data-row-key', MY_LIST_ROW);
+  if (await rows.nth(0).locator('[data-focused="true"]').count()) {
+    await press(page, 'ArrowDown', `${FIRST_ROW}-tile-0`);
+  }
+  await expectFocus(page, `${FIRST_ROW}-tile-0`);
   await press(page, 'ArrowDown', `${MY_LIST_ROW}-tile-0`);
   await press(page, 'ArrowDown', `${SERIES_ROW}-tile-0`);
   // Kept to resume: the series still has its place.
