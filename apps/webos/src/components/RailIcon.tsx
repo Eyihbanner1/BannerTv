@@ -5,6 +5,7 @@ const PATHS: Record<Section, string> = {
   home: 'M3 11.5 12 4l9 7.5M5.5 9.5V20h5v-6h3v6h5V9.5',
   search: 'M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13ZM15.5 15.5 21 21',
   discover: 'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM15.5 8.5l-2 5-5 2 2-5 5-2Z',
+  upcoming: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M10 13l5 2.5L10 18Z',
   // A ball: the outline, a centre patch and its seams.
   sports:
     'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18ZM12 8.5l3.3 2.4-1.3 3.9h-4l-1.3-3.9L12 8.5ZM12 8.5V3.5M15.3 10.9l4.6-1.5M14 14.8l2.8 3.9M10 14.8l-2.8 3.9M8.7 10.9 4.1 9.4',

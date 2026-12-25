@@ -16,6 +16,7 @@
  * A Worker module may export only its handler and Durable Object classes (and
  * types), so the rules the tests check live in rules.ts.
  */
+import { catalogue, releaseQuery, streamDates } from './releases';
 import pkg from '../package.json';
 import {
   INTRODB_CACHE_SECONDS,
@@ -50,6 +51,7 @@ export interface Env {
   /** Optional: Trakt issues no secret to apps made since October 2026. */
   TRAKT_CLIENT_SECRET?: string;
   TMDB_API_KEY?: string;
+  WATCHMODE_API_KEY?: string;
 }
 
 export interface Context {
@@ -189,6 +191,65 @@ async function tmdbGet(call: TmdbGet, key: string): Promise<TmdbAnswer> {
   }
 }
 
+async function releases(request: Request, env: Env, ctx: Context): Promise<Response> {
+  const key = secret(env.TMDB_API_KEY);
+  if (!key) return json({ error: 'unconfigured' }, 503);
+  const url = new URL(request.url);
+  const q = releaseQuery(url, Date.now());
+  if (!q) return json({ error: 'filters' }, 400);
+  const cache = edgeCache();
+  const wm = secret(env.WATCHMODE_API_KEY);
+  const cacheKey = new Request(
+    url.origin +
+      '/releases/v1/' +
+      (wm ? 'calendar' : 'base') +
+      '?q=' +
+      encodeURIComponent(JSON.stringify(q)),
+  );
+  const hit = await cached(cache, cacheKey);
+  const ttl = 'public, max-age=14400';
+  if (hit !== undefined) return answer(hit, 200, ttl);
+  async function dates(path: string) {
+    const address = new URL('https://api.watchmode.com/v1/' + path);
+    const local = new Request(url.origin + '/scheduled/v1/' + path);
+    const saved = await cached(cache, local);
+    if (saved !== undefined) return JSON.parse(saved) as unknown;
+    address.searchParams.set('apiKey', wm!);
+    const response = await send({
+      method: 'GET',
+      url: address.href,
+      headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
+    });
+    if (!response || response.status !== 200 || !isJson(response.text)) return;
+    const data: unknown = JSON.parse(response.text);
+    if (cache)
+      ctx.waitUntil(
+        cache
+          .put(
+            local,
+            new Response(response.text, { headers: { 'Cache-Control': 'public, max-age=43200' } }),
+          )
+          .catch(() => undefined),
+      );
+    return data;
+  }
+  const data = await catalogue(
+    q,
+    (c) => tmdbGet(c, key),
+    wm ? (call) => streamDates(call, dates) : undefined,
+  );
+  if (!data) return json({ error: 'upstream' }, 502);
+  const body = JSON.stringify(data);
+  if (data.partial || data.unconfigured) return answer(body, 200);
+  if (cache)
+    ctx.waitUntil(
+      cache
+        .put(cacheKey, new Response(body, { headers: { 'Cache-Control': ttl } }))
+        .catch(() => undefined),
+    );
+  return answer(body, 200, ttl);
+}
+
 async function search(request: Request, env: Env, ctx: Context): Promise<Response> {
   const key = secret(env.TMDB_API_KEY);
   if (!key) return json({ error: 'unconfigured' }, 503);
@@ -292,8 +353,11 @@ export default {
         tmdb: Boolean(secret(env.TMDB_API_KEY)),
         // This Worker answers /search: an app finding it false or missing does not ask.
         search: Boolean(secret(env.TMDB_API_KEY)),
+        releases: Boolean(secret(env.TMDB_API_KEY)),
+        streamingDates: Boolean(secret(env.WATCHMODE_API_KEY)),
       });
     }
+    if (request.method === 'GET' && pathname === '/releases') return releases(request, env, ctx);
     if (request.method === 'POST' && pathname === '/trakt') return trakt(request, env);
     if (request.method === 'GET' && pathname.startsWith('/tmdb/')) return tmdb(request, env, ctx);
     if (request.method === 'GET' && pathname.startsWith('/search/')) {

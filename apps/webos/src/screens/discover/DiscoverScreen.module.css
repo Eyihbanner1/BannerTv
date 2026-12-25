@@ -25,6 +25,20 @@
   white-space: nowrap;
 }
 
+.streamingPickers {
+  flex: 1;
+  min-width: 0;
+  margin-left: 28px;
+  white-space: nowrap;
+}
+.streamingPickers > div {
+  max-width: 31%;
+}
+.streamingPickers > div > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .message {
   max-width: 1100px;
   padding: 16px 0 0 var(--bt-content-inset);

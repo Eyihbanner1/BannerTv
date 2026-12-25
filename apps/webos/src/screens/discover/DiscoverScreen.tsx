@@ -15,6 +15,8 @@ import { push, router } from '../../app/router';
 import { useScreenActive } from '../../app/screen-slot';
 import { useScreenFocus } from '../../app/use-screen-focus';
 import type { MenuOption } from '../../components/Menu';
+import { Button } from '../../components/Button';
+import { useReleasesEnabled } from '../../data/releases';
 import { Picker } from '../../components/Picker';
 import { addonCollection } from '../../data/addons';
 import { describeAddonError, typeLabel } from '../../data/describe';
@@ -67,6 +69,14 @@ function startSectionAtTop(): void {
 export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
   const { t } = useTranslation();
   const active = useScreenActive();
+  const showStreaming = useReleasesEnabled() && !preset;
+  const platforms = showStreaming ? (
+    <Button
+      label="Streaming"
+      focusKey="discover-services"
+      onPress={() => push({ name: 'platforms' })}
+    />
+  ) : null;
   const memoryKey = preset
     ? `see-all:${preset.transportUrl}|${preset.type}|${preset.catalogId}|${preset.genre ?? ''}`
     : 'section';
@@ -168,7 +178,10 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
     state.items.length > restoreTo ||
     state.status === 'done' ||
     state.status === 'error';
-  useScreenFocus(gridTileKey(0), collection.ready && restored);
+  useScreenFocus(
+    !resolved && showStreaming ? 'discover-services' : gridTileKey(0),
+    collection.ready && restored,
+  );
 
   const choose = (selection: DiscoverSelection) => {
     const memory = memoryFor(memoryKey);
@@ -182,6 +195,7 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
       <div className={styles.screen}>
         <div className={styles.header}>
           <h1 className={styles.title}>{t('rail.discover')}</h1>
+          {platforms}
         </div>
         <p className={styles.message}>{t('discover.noCatalogs')}</p>
       </div>
@@ -209,8 +223,9 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
     <div className={styles.screen}>
       <div className={styles.header}>
         <h1 className={styles.title}>{t('rail.discover')}</h1>
+        {platforms}
         {resolved && source && (
-          <div className={styles.pickers}>
+          <div className={showStreaming ? styles.streamingPickers : styles.pickers}>
             <Picker
               focusKey="discover-type"
               label={t('discover.type')}
