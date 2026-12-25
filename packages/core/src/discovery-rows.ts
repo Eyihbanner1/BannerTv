@@ -80,7 +80,9 @@ export function discoveryRows(
     ],
     [
       'different',
-      (item) => !!item.genres.length && !primary.includes(recommendationGenreKey(item.genres[0]!)),
+      (item) =>
+        !!item.genres.length &&
+        !item.genres.some((genre) => primary.includes(recommendationGenreKey(genre))),
     ],
     ['binge', (item) => item.type === 'series'],
   ];
