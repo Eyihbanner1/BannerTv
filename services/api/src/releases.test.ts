@@ -87,6 +87,101 @@ describe('release calendar', () => {
     expect(data?.more).toBe(true);
     expect(get).not.toHaveBeenCalledWith(expect.objectContaining({ path: 'movie/44' }));
   });
+  it.each(['movie', 'series'] as const)(
+    'uses the regional direct plans for %s listings and badges',
+    async (type) => {
+      const q = { ...parse('services=netflix,paramount')!, type, country: 'US' };
+      const kind = type === 'movie' ? 'movie' : 'tv';
+      const plan = type === 'movie' ? 9001 : 9002;
+      const get: Get = async ({ path, query }) => {
+        if (path === 'watch/providers/' + kind) {
+          expect(new URLSearchParams(query).get('watch_region')).toBe('US');
+          return {
+            status: 200,
+            data: {
+              results: [
+                { provider_name: 'Paramount+ Essential', provider_id: plan },
+                { provider_name: 'Paramount Plus Premium', provider_id: 9003 },
+                { provider_name: 'Paramount Plus Amazon Channel', provider_id: 9004 },
+                { provider_name: 'Paramount+ Apple TV Channel', provider_id: 9005 },
+                { provider_name: 'Paramount Network', provider_id: 9006 },
+                { provider_name: 'Paramount+', provider_id: '9007' },
+              ],
+            },
+          };
+        }
+        if (path === 'discover/' + kind) {
+          const p = new URLSearchParams(query);
+          expect(p.get('watch_region')).toBe('US');
+          expect(p.get('with_watch_providers')).toBe('8|1796|531|' + plan + '|9003');
+          return { status: 200, data: { results: [{ id: 42 }, { id: 43 }] } };
+        }
+        return {
+          status: 200,
+          data: {
+            ...movie,
+            external_ids: { imdb_id: path.endsWith('42') ? 'tt101' : 'tt102' },
+            'watch/providers': {
+              results: {
+                GB: { flatrate: [{ provider_id: 8 }] },
+                US: {
+                  ads: [{ provider_id: path.endsWith('42') ? plan : 9004 }],
+                  rent: [{ provider_id: 9003 }],
+                },
+              },
+            },
+          },
+        };
+      };
+      const result = await catalogue(q, get);
+      expect(result?.items.map((x) => x.platforms)).toEqual([['paramount']]);
+    },
+  );
+  it('retains the direct defaults and other services after a directory failure', async () => {
+    const q = parse('services=netflix,paramount&genre=crime&page=2')!;
+    const ids = new URLSearchParams(listing(q).query);
+    expect(ids.get('with_watch_providers')).toBe('8|1796|531');
+    for (const failure of [
+      undefined,
+      { status: 503, data: {} },
+      { status: 200, data: { results: null } },
+      new Error('timeout'),
+    ]) {
+      const result = await catalogue(q, async (call) => {
+        if (call.path === 'watch/providers/movie') {
+          if (failure instanceof Error) throw failure;
+          return failure;
+        }
+        if (call.path === 'discover/movie') {
+          expect(call).toEqual(listing(q));
+          return { status: 200, data: { results: [{ id: 42 }] } };
+        }
+        return { status: 200, data: movie };
+      });
+      expect(result?.items[0]?.platforms).toEqual(['netflix']);
+    }
+  });
+  it('excludes foreign offers and channel-only titles for a single service', async () => {
+    const result = await catalogue(parse('services=paramount')!, async ({ path }) => {
+      if (path === 'watch/providers/movie') return undefined;
+      if (path === 'discover/movie') return { status: 200, data: { results: [{ id: 42 }] } };
+      return {
+        status: 200,
+        data: {
+          ...movie,
+          'watch/providers': {
+            results: {
+              US: { flatrate: [{ provider_id: 531 }] },
+              GB: {
+                flatrate: [{ provider_id: 9999, provider_name: 'Paramount Plus Amazon Channel' }],
+              },
+            },
+          },
+        },
+      };
+    });
+    expect(result?.items).toEqual([]);
+  });
   it('uses the next episode for returning series and does not label the first air date as a return', async () => {
     const q = { ...parse('mode=soon')!, type: 'series' as const, mode: 'returning' };
     const get: Get = async ({ path }) => ({

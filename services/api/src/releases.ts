@@ -11,6 +11,33 @@ export const services = {
   paramount: [531],
 } as const;
 type Platform = keyof typeof services;
+type ProviderIds = Record<Platform, readonly number[]>;
+
+// Direct plans have separate IDs in some catalogues. Exclude integrations
+// sold through a third party such as an Amazon or Apple TV channel.
+const paramountPlan =
+  /^paramount(?:\+| plus)(?: (?:premium|essential|standard|basic|with ads|with showtime))?$/i;
+async function providersFor(q: ReleaseQuery, get: Get): Promise<ProviderIds> {
+  if (!q.selected.includes('paramount') || q.mode === 'network') return services;
+  const directory = await get({
+    path: q.type === 'movie' ? 'watch/providers/movie' : 'watch/providers/tv',
+    query: 'language=en-US&watch_region=' + q.country,
+  }).catch(() => undefined);
+  if (directory?.status !== 200) return services;
+  const ids = new Set<number>(services.paramount);
+  for (const p of rows(object(directory.data).results)) {
+    const id = p.provider_id;
+    if (
+      typeof id === 'number' &&
+      Number.isSafeInteger(id) &&
+      id > 0 &&
+      paramountPlan.test(str(p.provider_name))
+    )
+      ids.add(id);
+    if (ids.size >= 8) break;
+  }
+  return { ...services, paramount: [...ids] };
+}
 const networks: Record<Platform, number> = {
   netflix: 213,
   prime: 1024,
@@ -127,7 +154,7 @@ export function releaseQuery(url: URL, now: number) {
   };
 }
 export type ReleaseQuery = NonNullable<ReturnType<typeof releaseQuery>>;
-export function listing(q: ReleaseQuery) {
+export function listing(q: ReleaseQuery, ids: ProviderIds = services) {
   const movie = q.type === 'movie';
   const kind = movie ? 'movie' : 'tv';
   const params = new URLSearchParams({
@@ -178,7 +205,7 @@ export function listing(q: ReleaseQuery) {
   else if (q.selected.length) {
     params.set('watch_region', q.country);
     params.set('with_watch_monetization_types', 'flatrate|ads');
-    params.set('with_watch_providers', q.selected.flatMap((k) => [...services[k]]).join('|'));
+    params.set('with_watch_providers', q.selected.flatMap((k) => [...ids[k]]).join('|'));
   }
   return { path: 'discover/' + kind, query: params.toString() };
 }
@@ -215,7 +242,12 @@ export type Schedule = (
 ) => Promise<{ events: ScheduleRow[]; more: boolean } | undefined>;
 
 const platformKeys = Object.keys(services) as Platform[];
-function card(data: Record<string, unknown>, q: ReleaseQuery, event?: ScheduleRow) {
+function card(
+  data: Record<string, unknown>,
+  q: ReleaseQuery,
+  ids: ProviderIds,
+  event?: ScheduleRow,
+) {
   const movie = q.type === 'movie';
   const id = str(object(data.external_ids).imdb_id || data.imdb_id);
   const name = str(data.title || data.name);
@@ -236,17 +268,23 @@ function card(data: Record<string, unknown>, q: ReleaseQuery, event?: ScheduleRo
   const region = object(object(object(data['watch/providers']).results)[q.country]);
   const providers = [...rows(region.flatrate), ...rows(region.ads)];
   const platforms = platformKeys.filter((key) =>
-    providers.some((p) => services[key].some((id) => id === p.provider_id)),
+    providers.some(
+      (p) =>
+        ids[key].some((id) => id === p.provider_id) ||
+        (key === 'paramount' && paramountPlan.test(str(p.provider_name))),
+    ),
   );
-  // A filtered discovery page itself confirms availability for a single service.
-  // The original network of a show is never treated as a paid subscription.
+  // Prefer explicit regional evidence. If the provider field was omitted,
+  // a single-service discovery request still identifies its own matches.
   if (
-    q.selected.length === 1 &&
+    q.selected.length &&
     !event &&
     q.mode !== 'network' &&
-    !platforms.includes(q.selected[0]!)
-  )
-    platforms.push(q.selected[0]!);
+    !platforms.some((k) => q.selected.includes(k))
+  ) {
+    if ('watch/providers' in data) return;
+    if (q.selected.length === 1) platforms.push(q.selected[0]!);
+  }
   if (q.selected.length)
     platforms.sort((a, b) => Number(q.selected.includes(b)) - Number(q.selected.includes(a)));
   const rating =
@@ -303,6 +341,7 @@ function withinYear(date: string, year: string) {
 }
 export async function catalogue(q: ReleaseQuery, get: Get, schedule?: Schedule) {
   const timed = q.mode === 'leaving' || q.mode === 'arrivals';
+  const ids = timed ? services : await providersFor(q, get);
   let candidates: { id: number; event?: ScheduleRow }[] = [];
   let more: boolean,
     partial = false;
@@ -313,7 +352,7 @@ export async function catalogue(q: ReleaseQuery, get: Get, schedule?: Schedule) 
     candidates = dates.events.map((event) => ({ id: event.id, event }));
     more = dates.more;
   } else {
-    const response = await get(listing(q));
+    const response = await get(listing(q, ids));
     if (response?.status !== 200 || !Array.isArray(object(response.data).results)) return;
     const data = object(response.data);
     candidates = rows(data.results)
@@ -336,7 +375,7 @@ export async function catalogue(q: ReleaseQuery, get: Get, schedule?: Schedule) 
         if (ans?.status !== 404) partial = true;
         continue;
       }
-      results[i] = card(object(ans.data), q, event);
+      results[i] = card(object(ans.data), q, ids, event);
     }
   }
   await Promise.all(Array.from({ length: Math.min(4, candidates.length) }, work));
