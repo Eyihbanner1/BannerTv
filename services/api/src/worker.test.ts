@@ -113,7 +113,13 @@ describe('status', () => {
   it('says which services have keys, without showing them', async () => {
     const all = await call('GET', '/status');
     expect(all.status).toBe(200);
-    expect(all.json()).toEqual({ trakt: true, tmdb: true, search: true });
+    expect(all.json()).toEqual({
+      trakt: true,
+      tmdb: true,
+      search: true,
+      releases: true,
+      streamingDates: false,
+    });
     expect(all.headers.get('Cache-Control')).toBe('no-store');
     expect(all.headers.get('Content-Type')).toContain('application/json');
 
@@ -121,6 +127,8 @@ describe('status', () => {
       trakt: false,
       tmdb: false,
       search: false,
+      releases: false,
+      streamingDates: false,
     });
     // Trakt issues no secret to newer apps, so the client id alone is enough.
     for (const idOnly of [
@@ -131,6 +139,8 @@ describe('status', () => {
         trakt: true,
         tmdb: false,
         search: false,
+        releases: false,
+        streamingDates: false,
       });
     }
     const secretOnly: Env = { TRAKT_CLIENT_ID: ' ', TRAKT_CLIENT_SECRET: 'trakt-client-secret' };
@@ -138,12 +148,16 @@ describe('status', () => {
       trakt: false,
       tmdb: false,
       search: false,
+      releases: false,
+      streamingDates: false,
     });
     const tmdbOnly: Env = { TMDB_API_KEY: V4_TOKEN };
     expect((await call('GET', '/status', { env: tmdbOnly })).json()).toEqual({
       trakt: false,
       tmdb: true,
       search: true,
+      releases: true,
+      streamingDates: false,
     });
   });
 });

@@ -31,7 +31,7 @@
   position: relative;
   display: block;
   height: 56px;
-  margin: 0 0 64px 4px;
+  margin: 0 0 40px 4px;
 }
 
 .item {
@@ -78,7 +78,7 @@
 
 /* Below the sections, apart from them. */
 .profile {
-  margin-top: 48px;
+  margin-top: 22px;
 }
 
 /* The same width as a section's icon, so the labels line up. */

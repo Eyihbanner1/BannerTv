@@ -9,6 +9,7 @@ export const SECTIONS = [
   'home',
   'search',
   'discover',
+  'upcoming',
   'sports',
   'library',
   'addons',
@@ -51,6 +52,7 @@ export function remembersPlace(route: { lab?: boolean; event?: EventPlay }): boo
 
 export type Route =
   | { name: Section }
+  | { name: 'platforms' }
   /**
    * `preview` is what the tile already knew, drawn while the full meta loads.
    * `video` is an episode to open the episodes on, as a Watch Next card names it.

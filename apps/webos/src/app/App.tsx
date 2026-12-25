@@ -10,6 +10,7 @@ import { useBack } from '../navigation/use-back';
 import { AddonsScreen } from '../screens/addons/AddonsScreen';
 import { DetailsScreen } from '../screens/details/DetailsScreen';
 import { DiagnosticsScreen } from '../screens/DiagnosticsScreen';
+import { ReleaseScreen, ReleaseNotice } from '../screens/discover/ReleaseScreen';
 import { DiscoverScreen } from '../screens/discover/DiscoverScreen';
 import { HomeScreen } from '../screens/home/HomeScreen';
 import { LabScreen } from '../screens/LabScreen';
@@ -70,6 +71,9 @@ function Screen({ route }: { route: Route }) {
       return <HomeScreen />;
     case 'search':
       return <SearchScreen />;
+    case 'platforms':
+    case 'upcoming':
+      return <ReleaseScreen upcoming={route.name === 'upcoming'} visit={routeId(route)} />;
     case 'discover':
       return <DiscoverScreen />;
     case 'catalog':
@@ -283,6 +287,7 @@ export function App() {
       {ready && switching && <ProfilePicker mode="switch" />}
       {/* Match reminders (SP4), only once someone is watching. */}
       {ready && SPORTS_IN_BUILD && <ReminderBanner />}
+      {ready && !switching && top.name === 'home' && <ReleaseNotice />}
     </div>
   );
 }
