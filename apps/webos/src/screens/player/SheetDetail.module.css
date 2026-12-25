@@ -5,9 +5,9 @@
 .box {
   position: absolute;
   padding: 28px 32px;
-  border-radius: 16px;
-  background: var(--bt-sheet-box);
-  box-shadow: inset 0 0 0 1px var(--bt-sheet-line);
+  border-radius: 24px;
+  background: var(--bt-panel);
+  box-shadow: var(--bt-edge);
   overflow: hidden;
 }
 
@@ -30,7 +30,7 @@
   display: inline-block;
   margin-right: 10px;
   padding: 0 12px;
-  border-radius: 8px;
+  border-radius: 16px;
   background: var(--bt-chip);
   font: var(--bt-text-label);
   font-size: 20px;
@@ -57,7 +57,7 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--bt-text-subtle);
+  color: var(--bt-focus);
 }
 
 /* Release names run on without spaces: they break anywhere, five lines at most. */

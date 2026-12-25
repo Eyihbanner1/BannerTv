@@ -99,5 +99,12 @@ export function LockGrownUps({ onDone }: { onDone: () => void }) {
 const styles = StyleSheet.create({
   box: { gap: space.l, padding: space.l },
   lead: { ...type.body, color: colors.textSoft },
-  list: { borderRadius: radius.l, overflow: 'hidden', gap: 1, backgroundColor: colors.raised },
+  list: {
+    borderRadius: radius.l,
+    overflow: 'hidden',
+    gap: 1,
+    backgroundColor: colors.surface2,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
 });

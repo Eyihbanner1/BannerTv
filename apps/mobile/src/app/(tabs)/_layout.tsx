@@ -67,14 +67,14 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: colors.sheet,
-          borderTopColor: colors.raised,
+          backgroundColor: colors.bg,
+          borderTopColor: colors.line,
           borderTopWidth: 1,
           height: BAR_HEIGHT + insets.bottom,
           paddingTop: 6,
         },
         tabBarItemStyle: { minHeight: touch.min },
-        tabBarActiveTintColor: colors.text,
+        tabBarActiveTintColor: colors.prismTop,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarLabel: label,
         sceneStyle: { backgroundColor: colors.bg },

@@ -1,35 +1,35 @@
 import { color, font as fontToken, phone, phoneType, touch } from '@brand/tokens/design';
 
-/**
- * The phone's palette, from the redesign's shared tokens (brand/tokens/design.json, which the
- * TV apps read too). The older names stay so every screen keeps working; new screens use the
- * token names (`sheet`, `raised`, `textSoft` and so on).
- */
+/** Cinematic palette, matched to the TV surfaces in webos/src/styles/base.css. */
 export const colors = {
-  bg: color.bg,
-  surface1: color.sheet,
-  surface2: color.surface,
-  surface3: color.raised,
-  sheet: color.sheet,
-  raised: color.raised,
-  text: color.text,
-  textSoft: color.textSoft,
-  textMuted: color.textMuted,
-  textSubtle: color.textFaint,
-  accent: color.accent,
-  action: color.brand,
-  actionPressed: color.brandBright,
-  prismTop: color.focus,
+  bg: '#0A0812',
+  surface1: '#151121',
+  surface2: '#211B32',
+  surface3: '#34294D',
+  sheet: '#151121',
+  raised: '#34294D',
+  text: '#FAF9FF',
+  textSoft: '#E3DEED',
+  textMuted: '#C2BCD1',
+  textSubtle: '#A19BB4',
+  accent: '#B89AFF',
+  action: '#6334CD',
+  actionPressed: '#7140D5',
+  prismTop: '#C7AAFF',
+  line: 'rgba(241,237,255,0.12)',
+  selected: 'rgba(172,134,255,0.22)',
+  glass: 'rgba(25,21,38,0.92)',
+  control: 'rgba(17,14,27,0.68)',
   /** The light "Play" fill and the text on it. */
-  playFill: color.focusFill,
-  onPlay: color.onFocus,
+  playFill: '#FAF9FF',
+  onPlay: '#1C1232',
   playerBg: color.playerBg,
   playerDim: color.playerDim,
   controlPress: color.controlPress,
   barTrack: color.barTrack,
   barBuffer: color.barBuffer,
   danger: '#FF8A8A',
-  scrim: 'rgba(11, 8, 21, 0.72)',
+  scrim: 'rgba(6, 4, 12, 0.76)',
 } as const;
 
 export const font = fontToken.family;
@@ -39,6 +39,7 @@ export const type = {
     fontFamily: font,
     fontWeight: '800',
     fontSize: phoneType.display,
+    letterSpacing: -0.7,
     lineHeight: 36,
   },
   title: { fontFamily: font, fontWeight: '800', fontSize: phoneType.heroTitle, lineHeight: 32 },

@@ -1,5 +1,5 @@
 .row {
-  padding-bottom: 40px;
+  padding-bottom: var(--bt-row-bottom, 40px);
 }
 
 .title {
@@ -29,6 +29,11 @@
 
 .landscape {
   height: 256px;
+}
+
+/* Space below the landscape artwork for the title and episode. */
+.continueWatching {
+  height: 336px;
 }
 
 .track {

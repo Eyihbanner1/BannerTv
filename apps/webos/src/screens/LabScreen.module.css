@@ -24,8 +24,9 @@
   margin-bottom: 14px;
   padding: 14px 20px;
   border-radius: 14px;
-  background: var(--bt-surface-2);
+  background: var(--bt-panel);
   transition: transform var(--bt-motion) ease-out;
+  box-shadow: var(--bt-edge);
 }
 
 .sourceFocused {
@@ -97,8 +98,8 @@
 }
 
 .chipActive {
-  background: var(--bt-action);
-  color: #fff;
+  background: var(--bt-focus);
+  color: var(--bt-on-focus);
 }
 
 .chipFocused {

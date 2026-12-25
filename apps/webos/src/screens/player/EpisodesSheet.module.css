@@ -20,7 +20,7 @@
 .kicker {
   display: block;
   font: var(--bt-text-label);
-  color: var(--bt-text-subtle);
+  color: var(--bt-focus);
 }
 
 .name {

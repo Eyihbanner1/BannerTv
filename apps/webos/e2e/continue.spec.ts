@@ -316,8 +316,10 @@ test('progress saved before cards existed gets its tile once Cinemeta answers', 
   const tile = page.locator(`[data-focus-key="${CONTINUE_ROW}-tile-0"]`);
   await expect(tile).toHaveAttribute('aria-label', 'Big Buck Bunny, 2008');
   await expect(tile.locator('span[style*="width"]')).toHaveAttribute('style', /width: 25%/);
+  // The finished film can follow 16 visible recommendation lookups, paced
+  // 250 ms apart after a 750 ms pause. Allow for response and polling time.
   await expect
-    .poll(() => metas.filter((path) => path === '/meta/movie/tt1727587.json'))
+    .poll(() => metas.filter((path) => path === '/meta/movie/tt1727587.json'), { timeout: 10000 })
     .toHaveLength(1);
   // The card is kept, so the title is asked for only once.
   await expect

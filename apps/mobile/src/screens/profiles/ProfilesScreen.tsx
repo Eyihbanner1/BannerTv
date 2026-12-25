@@ -186,7 +186,14 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: gutter, paddingBottom: space.xxl * 2, gap: 22 },
   lead: { ...type.body, color: colors.textMuted },
   // The 1-unit gaps show the raised colour behind the rows: the dividers.
-  list: { borderRadius: radius.l, overflow: 'hidden', gap: 1, backgroundColor: colors.raised },
+  list: {
+    borderRadius: radius.l,
+    overflow: 'hidden',
+    gap: 1,
+    backgroundColor: colors.surface2,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
   row: {
     minHeight: touch.row,
     paddingHorizontal: space.l,
@@ -194,7 +201,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.m,
-    backgroundColor: colors.surface2,
+    backgroundColor: colors.sheet,
   },
   rowPressed: { backgroundColor: colors.raised },
   rowText: { flex: 1, gap: 2 },

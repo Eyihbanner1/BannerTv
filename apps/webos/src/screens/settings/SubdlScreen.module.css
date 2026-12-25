@@ -42,6 +42,7 @@
 .phoneTitle {
   margin-bottom: 20px;
   font: var(--bt-text-label);
+  color: var(--bt-focus);
 }
 
 .qrBox {

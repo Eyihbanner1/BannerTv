@@ -17,6 +17,7 @@
 .aside {
   display: inline-block;
   vertical-align: top;
+  color: var(--bt-text-muted);
 }
 
 .aside {

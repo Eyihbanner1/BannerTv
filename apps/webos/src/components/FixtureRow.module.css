@@ -10,10 +10,12 @@
   width: 384px;
   height: 176px;
   padding: 16px 20px 0;
-  border-radius: 16px;
+  border-radius: 22px;
   overflow: hidden;
   background-color: var(--bt-surface-2);
   transition: transform var(--bt-motion) ease-out;
+  background-image: linear-gradient(115deg, var(--bt-sheet-box), transparent);
+  box-shadow: var(--bt-edge);
 }
 
 .loading {
@@ -58,7 +60,7 @@
   margin-bottom: 6px;
   font: var(--bt-text-label);
   font-size: 20px;
-  color: var(--bt-text-subtle);
+  color: var(--bt-focus);
 }
 
 .side {
@@ -90,8 +92,8 @@
 .live {
   flex: none;
   padding: 0 12px;
-  border-radius: 8px;
-  background: #d61f45;
+  border-radius: 30px;
+  background: #bc163e;
   font: var(--bt-text-label);
   font-size: 20px;
   line-height: 32px;

@@ -31,6 +31,28 @@ async function openApp(page: Page): Promise<void> {
   await page.goto('/');
 }
 
+test('Home lets a phone save the featured film, open its row settings and play it on request', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await mockAddons(page);
+  await seedStreamAddon(page);
+  const mock = await mockPlayback(page);
+  await openApp(page);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Add Elephants Dream to My List').click();
+  await button('Remove Elephants Dream from My List').click();
+  await expect(button('Add Elephants Dream to My List')).toBeVisible();
+  await button('Home rows').click();
+  await expect(page.getByRole('heading', { name: 'Home rows' })).toBeVisible();
+  await page.getByLabel('Back').first().click();
+  await expect(button('Play Elephants Dream')).toBeVisible();
+  expect(mock.streams).toEqual([]);
+  await button('Play Elephants Dream').click();
+  await expect.poll(() => mock.streams).toContain('movie/tt0807840');
+  expect(errors).toEqual([]);
+});
+
 test('Browse picks a type, a catalog and a genre, and keeps them for next time', async ({
   page,
 }) => {

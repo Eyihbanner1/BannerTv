@@ -19,7 +19,7 @@
   right: 0;
   height: 76px;
   padding: 0 32px 0 72px;
-  border-radius: 14px;
+  border-radius: 18px;
   font: var(--bt-text-body);
   font-size: 30px;
   line-height: 76px;
@@ -41,6 +41,7 @@
 .selected {
   color: var(--bt-text);
   font-weight: 600;
+  background: var(--bt-selected);
 }
 
 /* A tick before the chosen row's label. */
@@ -79,7 +80,7 @@
   display: inline-block;
   margin-left: 14px;
   padding: 0 12px;
-  border-radius: 8px;
+  border-radius: 16px;
   background: var(--bt-chip);
   font: var(--bt-text-label);
   font-size: 20px;

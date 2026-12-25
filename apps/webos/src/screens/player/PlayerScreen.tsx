@@ -260,7 +260,7 @@ export function PlayerScreen(props: PlayerScreenProps) {
   const undoTimer = useRef<number | undefined>(undefined);
   // The stream a Quality choice opened, and its quality, for the note while it opens.
   const [switching, setSwitching] = useState<{ entry: StreamEntry; label?: string } | null>(null);
-  // OK pressed while the stream was starting: the controls show once it plays.
+  // A request for controls during startup takes effect once there is a picture.
   const wantsControls = useRef(false);
   const [upNextDismissed, setUpNextDismissed] = useState(false);
   // Up Next as the credits start: where it came up, whether it counts to the
@@ -921,7 +921,12 @@ export function PlayerScreen(props: PlayerScreenProps) {
   const surface = useFocusable<object, HTMLDivElement>({
     focusKey: 'player-surface',
     onArrowPress: (direction, _props, details) => {
-      if (waiting) return false;
+      if (waiting) {
+        // The first HLS frame can arrive before the app clears Starting.
+        // Remember only requests to show the controls, never a seek.
+        if (direction === 'up' || direction === 'down') wantsControls.current = true;
+        return false;
+      }
       if (direction === 'left' || direction === 'right') {
         scrubBy(direction === 'left' ? -1 : 1, (details.pressedKeys[direction] ?? 1) - 1);
       } else showOverPicture();
@@ -1175,7 +1180,7 @@ export function PlayerScreen(props: PlayerScreenProps) {
 
   // While another stream opens (Quality, or one after a failure) the controls
   // give way, so no hidden button takes the remote. Once it shows, they come
-  // back if OK asked for them while it started, if it opened paused, or if
+  // back if requested while it started, if it opened paused, or if
   // Play started a stream paused before its first picture.
   const wasWaiting = useRef(waiting);
   const lastStatus = useRef(state.status);

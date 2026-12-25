@@ -1,6 +1,8 @@
 .title {
   margin-bottom: 20px;
   font: var(--bt-text-heading);
+  color: var(--bt-text);
+  font-weight: 800;
 }
 
 .help {

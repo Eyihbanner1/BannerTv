@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBack } from '../nav/routes';
-import { Icon } from './icons';
-import { colors, space, type } from './theme';
+import { OutlineIcon } from './icons';
+import { PageGlow } from './PageGlow';
+import { colors, space, touch, type } from './theme';
 
 /** A pushed screen's top bar: Back and the title. */
 export function ScreenHeader({
@@ -20,13 +21,14 @@ export function ScreenHeader({
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.bar, { paddingTop: insets.top + space.s }]}>
+      <PageGlow />
       <Pressable
         onPress={onBack}
-        hitSlop={12}
+        style={styles.back}
         accessibilityRole="button"
         accessibilityLabel={t('common.back')}
       >
-        <Icon name="back" />
+        <OutlineIcon name="back" size={22} />
       </Pressable>
       <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
         {title}
@@ -38,12 +40,23 @@ export function ScreenHeader({
 
 const styles = StyleSheet.create({
   bar: {
+    overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.l,
     paddingHorizontal: space.l,
     paddingBottom: space.m,
     backgroundColor: colors.bg,
+  },
+  back: {
+    width: touch.min,
+    height: touch.min,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.control,
+    borderColor: colors.line,
+    borderWidth: 1,
+    borderRadius: touch.min / 2,
   },
   title: { ...type.title, color: colors.text, flex: 1 },
 });

@@ -35,7 +35,7 @@
   width: 164px;
   font: var(--bt-text-label);
   line-height: 36px;
-  color: var(--bt-text-subtle);
+  color: var(--bt-focus);
 }
 
 .notes {
@@ -60,7 +60,7 @@
   margin: 0;
   font: var(--bt-text-label);
   line-height: 36px;
-  color: var(--bt-text-subtle);
+  color: var(--bt-focus);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -14,7 +14,7 @@
   width: 240px;
   padding-left: 8px;
   font: var(--bt-text-label);
-  color: var(--bt-text-subtle);
+  color: var(--bt-focus);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   vertical-align: middle;
@@ -36,6 +36,7 @@
 .chosen {
   color: var(--bt-text);
   box-shadow: inset 0 0 0 4px var(--bt-accent);
+  background: var(--bt-selected);
 }
 
 .focused {

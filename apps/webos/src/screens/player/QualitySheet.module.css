@@ -12,7 +12,7 @@
   padding-left: 72px;
   font: var(--bt-text-label);
   line-height: 40px;
-  color: var(--bt-text);
+  color: var(--bt-focus);
 }
 
 .list {

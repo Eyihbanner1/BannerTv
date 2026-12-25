@@ -10,6 +10,7 @@
 .title {
   margin-bottom: 24px;
   font: var(--bt-text-title);
+  letter-spacing: -1px;
 }
 
 .lead {

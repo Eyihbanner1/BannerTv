@@ -1,3 +1,4 @@
+import { PageGlow } from '../../ui/PageGlow';
 import { buildDay, dayStrip, eventState, type SportsDay, type SportsGroup } from '@bannertv/core';
 import { sportsFeed, sportsState } from '@tv/data/sports';
 import { fixtureText, groupTitle, stripLabel } from '@tv/screens/sports/fixture';
@@ -112,6 +113,7 @@ export function SportsScreen() {
 
   const header = (
     <View style={[styles.header, { paddingTop: insets.top + space.l }]}>
+      <PageGlow />
       <Text style={styles.title} accessibilityRole="header">
         {t('rail.sports')}
       </Text>
@@ -178,11 +180,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.l,
     paddingVertical: space.s,
     borderRadius: radius.pill,
-    backgroundColor: colors.surface2,
+    backgroundColor: colors.control,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
-  chipOn: { backgroundColor: colors.action },
+  chipOn: { backgroundColor: colors.prismTop },
   chipText: { ...type.label, color: colors.textMuted },
-  chipTextOn: { color: colors.text },
+  chipTextOn: { color: colors.onPlay },
   problem: { paddingHorizontal: space.l, gap: space.s, alignItems: 'flex-start' },
   problemText: { ...type.body, color: colors.textMuted },
   note: { ...type.small, color: colors.textSubtle, paddingHorizontal: space.l },

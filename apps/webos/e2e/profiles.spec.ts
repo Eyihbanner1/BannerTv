@@ -367,6 +367,10 @@ test('a kids profile sees Family rows only, no Addons, a short Settings, and no 
 
   const kidsRow = 'home-0-movie-top-genre-family';
   await expectFocus(page, `${kidsRow}-tile-0`);
+  await expect(page.locator('[data-focus-key="home-hero-details"]')).toBeVisible();
+  await expect(
+    page.locator('[data-focus-key="home-hero-play"], [data-focus-key="home-hero-rows"]'),
+  ).toHaveCount(0);
   // Elephants Dream says Horror, so it is left out; Sintel says nothing, and its row asked for Family.
   const row = page.locator(`[data-row-key="${kidsRow}"]`);
   await expect(row.getByRole('button', { name: /Big Buck Bunny/ })).toBeVisible();

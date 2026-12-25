@@ -1,3 +1,4 @@
+import { PageGlow } from '../ui/PageGlow';
 import { historyView, kidsTitleAllowed, libraryView, type LibraryKind } from '@bannertv/core';
 import { useCalendar } from '@tv/data/calendar';
 import { library } from '@tv/data/library';
@@ -95,6 +96,7 @@ export function LibraryScreen() {
 
   const header = (
     <View style={[styles.header, { paddingTop: insets.top + space.m }]}>
+      <PageGlow />
       <Text style={styles.title} accessibilityRole="header">
         {t('phone.tabs.library')}
       </Text>

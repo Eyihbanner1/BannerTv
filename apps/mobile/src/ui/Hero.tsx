@@ -1,55 +1,75 @@
-import { phone } from '@brand/tokens/design';
+import type { ContinueItem } from '@bannertv/core';
 import type { MetaPreview } from '@bannertv/protocol';
 import { metaFacts } from '@tv/data/describe';
 import { library } from '@tv/data/library';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useHomePlay } from '@tv/data/use-home-play';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { openPlayer } from '../nav/routes';
 import { Artwork } from './Artwork';
 import { Button } from './Button';
-import { colors, gutter, space, type } from './theme';
+import { Icon, OutlineIcon } from './icons';
+import { colors, gutter, radius, space, touch, type } from './theme';
 import { phoneArt } from './Tile';
 
-/** The panel under the picture: title, facts and the two buttons. */
-const PANEL_HEIGHT = 136;
-
-/**
- * The card at the top of Home: what to continue, or the first row's first title. The picture
- * opens Details; Play plays when there is something to play, and My List keeps the title.
- */
+/** The top bar floats over this artwork. Keep the title and controls in normal
+ * flow so larger text can grow into the artwork without obscuring the rows. */
 export function Hero({
   item,
-  playLabel,
-  onPlay,
+  resume,
   onDetails,
 }: {
   item: MetaPreview | null;
-  playLabel?: string;
-  onPlay?: () => void;
+  resume?: ContinueItem;
   onDetails: (item: MetaPreview) => void;
 }) {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width / fontScale < 345;
+  const { play, starting, cancel } = useHomePlay(item, resume, openPlayer);
+  useFocusEffect(useCallback(() => cancel, [cancel]));
   useSyncExternalStore(library.subscribe, library.version);
   useEffect(() => {
     void library.load().catch(() => undefined);
   }, []);
+  const card = [
+    styles.card,
+    {
+      minHeight: insets.top + Math.min(462, Math.max(372, width * 1.04)),
+      paddingTop: insets.top + 96,
+    },
+  ];
   if (!item) {
     return (
-      <View style={styles.card}>
+      <View style={card}>
         <Text style={styles.loading}>{t('home.heroLoading')}</Text>
       </View>
     );
   }
   const picture = item.background ?? item.poster;
-  const facts = [...metaFacts(t, item), ...item.genres.slice(0, 1)].join(' · ');
+  const facts = [...metaFacts(t, item), ...item.genres.slice(0, 2)].join('  ·  ');
   const saved = library.has(item.id);
+  const title = (
+    <Text style={styles.name} numberOfLines={2}>
+      {item.name}
+    </Text>
+  );
+  const details = () => {
+    cancel();
+    onDetails(item);
+  };
   return (
-    <View style={styles.card}>
+    <View style={card}>
       <Pressable
-        onPress={() => onDetails(item)}
+        onPress={details}
         accessibilityRole="button"
         accessibilityLabel={item.name}
-        style={styles.picture}
+        style={StyleSheet.absoluteFill}
       >
         <Artwork
           key={item.id}
@@ -59,46 +79,83 @@ export function Hero({
           style={StyleSheet.absoluteFill}
           transition={200}
         />
+        <LinearGradient
+          colors={[
+            'rgba(11,8,21,0.86)',
+            'rgba(11,8,21,0.08)',
+            'rgba(11,8,21,0.04)',
+            'rgba(11,8,21,0.76)',
+            colors.bg,
+          ]}
+          locations={[0, 0.28, 0.38, 0.69, 0.97]}
+          style={StyleSheet.absoluteFill}
+        />
       </Pressable>
-      <View style={styles.panel}>
-        <Text style={styles.name} numberOfLines={1}>
-          {item.name}
-        </Text>
+      <View pointerEvents="none" style={styles.caption}>
+        {item.logo ? (
+          <Artwork
+            key={item.logo}
+            src={phoneArt(item.logo)}
+            retrySrc={item.logo}
+            seed={item.id}
+            contentFit="contain"
+            backdrop={false}
+            style={styles.logo}
+            fallback={title}
+          />
+        ) : (
+          title
+        )}
         {facts ? (
-          <Text style={styles.facts} numberOfLines={1}>
+          <Text style={styles.facts} numberOfLines={2}>
             {facts}
           </Text>
         ) : null}
-        <View style={styles.buttons}>
-          {onPlay && playLabel ? (
-            <Button
-              label={playLabel}
-              icon="play"
-              kind="play"
-              accessibilityLabel={`${playLabel} ${item.name}`}
-              onPress={onPlay}
-              style={styles.main}
-            />
-          ) : (
-            <Button
-              label={t('home.details')}
-              kind="play"
-              onPress={() => onDetails(item)}
-              style={styles.main}
-            />
-          )}
+      </View>
+      <View style={styles.buttons}>
+        {play && (
           <Button
-            icon={saved ? 'check' : 'plus'}
-            label={t('phone.tabs.library')}
-            accessibilityLabel={
-              saved
-                ? t('library.removeLabel', { name: item.name })
-                : t('library.addLabel', { name: item.name })
-            }
-            onPress={() => void (saved ? library.remove(item.id) : library.add(item))}
-            style={styles.list}
+            label={t('phone.play')}
+            icon="play"
+            kind="play"
+            accessibilityLabel={`${t('phone.play')} ${item.name}`}
+            onPress={play}
+            busy={starting}
+            style={styles.button}
           />
-        </View>
+        )}
+        {play && compact ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('home.details')}
+            onPress={details}
+            style={({ pressed }) => [styles.list, pressed && styles.pressed]}
+          >
+            <OutlineIcon name="info" size={24} />
+          </Pressable>
+        ) : (
+          <Button
+            label={t('home.details')}
+            kind={play ? 'secondary' : 'play'}
+            onPress={details}
+            style={play ? styles.secondary : styles.button}
+          />
+        )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            saved
+              ? t('library.removeLabel', { name: item.name })
+              : t('library.addLabel', { name: item.name })
+          }
+          onPress={() => {
+            cancel();
+            void (saved ? library.remove(item.id) : library.add(item));
+          }}
+          style={({ pressed }) => [styles.list, pressed && styles.pressed]}
+        >
+          <Icon name={saved ? 'check' : 'plus'} size={24} />
+        </Pressable>
       </View>
     </View>
   );
@@ -106,26 +163,39 @@ export function Hero({
 
 const styles = StyleSheet.create({
   card: {
-    marginHorizontal: gutter,
-    marginTop: space.s,
-    height: phone.heroH,
-    borderRadius: phone.heroRadius,
-    backgroundColor: colors.surface2,
+    paddingHorizontal: gutter,
+    paddingBottom: space.s,
+    backgroundColor: colors.bg,
     overflow: 'hidden',
+    alignItems: 'center',
     justifyContent: 'flex-end',
   },
   loading: { ...type.body, color: colors.textMuted, padding: space.xl },
-  picture: { flex: 1 },
-  panel: {
-    height: PANEL_HEIGHT,
-    padding: 18,
-    gap: space.s,
-    backgroundColor: colors.sheet,
-    justifyContent: 'flex-end',
+  caption: { alignItems: 'center', gap: space.m, marginBottom: space.l, width: '100%' },
+  name: { ...type.display, color: colors.text, textAlign: 'center' },
+  logo: { width: '80%', maxWidth: 296, height: 86, justifyContent: 'center' },
+  facts: { ...type.meta, color: colors.textSoft, textAlign: 'center' },
+  buttons: {
+    flexDirection: 'row',
+    gap: 10,
+    width: '100%',
+    maxWidth: 360,
+    justifyContent: 'center',
   },
-  name: { ...type.title, color: colors.text },
-  facts: { ...type.label, fontWeight: '500', color: colors.textMuted },
-  buttons: { flexDirection: 'row', gap: 10, marginTop: 2 },
-  main: { flex: 1 },
-  list: { minWidth: 120 },
+  button: { flex: 1, maxWidth: 184, borderRadius: radius.pill, paddingHorizontal: space.s },
+  secondary: {
+    flex: 1,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.s,
+    backgroundColor: colors.controlPress,
+  },
+  list: {
+    width: touch.min,
+    height: touch.min,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+    backgroundColor: colors.controlPress,
+  },
+  pressed: { opacity: 0.65 },
 });

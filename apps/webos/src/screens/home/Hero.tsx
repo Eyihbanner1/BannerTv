@@ -1,12 +1,26 @@
+import type { ContinueItem } from '@bannertv/core';
 import type { MetaPreview } from '@bannertv/protocol';
-import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
-import { memo, useEffect, useLayoutEffect, useReducer, useRef, useSyncExternalStore } from 'react';
+import { FocusContext, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
+import {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { push } from '../../app/router';
+import { useScreenActive } from '../../app/screen-slot';
 import { Artwork } from '../../components/Artwork';
 import { artworkUrl } from '../../components/artwork-size';
-import { Button } from '../../components/Button';
+import { Avatar } from '../../components/Avatar';
+import { Pressable } from '../../components/Pressable';
 import { metaFacts } from '../../data/describe';
+import { library } from '../../data/library';
+import { activeProfile, isKidsProfile, profiles, profileSwitcher } from '../../data/profiles';
+import { useHomePlay } from '../../data/use-home-play';
 import { mark } from '../../platform/marks';
 import { tuning } from '../../platform/tuning';
 import { backdrops, firstBackdrops } from './backdrops';
@@ -92,15 +106,52 @@ function Backdrop({ src, retrySrc }: { src: string | undefined; retrySrc: string
   );
 }
 
-/**
- * The big banner at the top of Home, Netflix style: the focused title's
- * backdrop, its logo, the facts line and the synopsis. It follows the hero
- * store alone, so Home drawing again on each focus move leaves it be.
- */
-export const Hero = memo(function Hero() {
+const DETAILS = 'home-hero-details';
+const ROWS = 'home-hero-rows';
+const PROFILE = 'home-hero-profile';
+
+function Clock() {
+  const [time, setTime] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setTimeout(() => setTime(new Date()), 60000 - (Date.now() % 60000));
+    return () => clearTimeout(timer);
+  }, [time]);
+  return <time className={styles.clock}>{time.toTimeString().slice(0, 5)}</time>;
+}
+
+function moveTo(key: string) {
+  void setFocus(key);
+  return false;
+}
+
+/** The title follows the focused tile. Keep Up from a row on Details even when Play is available. */
+export const Hero = memo(function Hero({
+  continueItems,
+}: {
+  continueItems: readonly ContinueItem[] | null;
+}) {
   const { t } = useTranslation();
   const item = useSyncExternalStore(heroItem.subscribe, heroItem.get);
-  const { ref, focusKey } = useFocusable<object, HTMLElement>({ focusKey: 'home-hero' });
+  const { ref, focusKey } = useFocusable<object, HTMLElement>({
+    focusKey: 'home-hero',
+    preferredChildFocusKey: DETAILS,
+    saveLastFocusedChild: false,
+  });
+  const active = useScreenActive();
+  const { profiles: list } = useSyncExternalStore(profiles.subscribe, profiles.get);
+  const profile = activeProfile();
+  const canSwitch = !!profile && list.length > 1;
+  const kids = isKidsProfile();
+  const up = kids ? (canSwitch ? PROFILE : undefined) : ROWS;
+  const actionArrow = (direction: string) => (direction === 'up' && up ? moveTo(up) : true);
+  useSyncExternalStore(library.subscribe, library.version);
+  const saved = item && library.has(item.id);
+  const resume = continueItems?.find(
+    ({ preview }) => preview.id === item?.id && preview.type === item.type,
+  );
+  const { play, cancel, starting } = useHomePlay(item, resume, (video) =>
+    push({ name: 'player', ...video }),
+  );
   const facts = item ? metaFacts(t, item) : [];
   const genres = item ? item.genres.slice(0, 3) : [];
   const logo = artworkUrl(item?.logo, 'titleLogo');
@@ -110,6 +161,48 @@ export const Hero = memo(function Hero() {
       <section ref={ref} className={styles.hero} aria-label={item?.name ?? t('home.heroLoading')}>
         <div className={styles.art}>
           <Backdrop src={artworkUrl(item?.background, 'backdrop')} retrySrc={item?.background} />
+        </div>
+        <div className={styles.tools}>
+          {item && !kids && (
+            <Pressable
+              focusKey={ROWS}
+              label={t('homeRows.title')}
+              className={styles.tool}
+              focusedClassName={styles.focused}
+              onArrowPress={(direction) => (direction === 'down' ? moveTo(DETAILS) : true)}
+              onPress={() => push({ name: 'home-rows' })}
+            >
+              <svg
+                width="28"
+                height="28"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <path d="M3 6h5m4 0h9M3 17h10m4 0h4M8 3v6m9 5v6" />
+              </svg>
+              {t('homeRows.title')}
+            </Pressable>
+          )}
+          {active && <Clock />}
+          {profile &&
+            (canSwitch && item ? (
+              <Pressable
+                focusKey={PROFILE}
+                label={t('profiles.switch', { name: profile.name })}
+                className={styles.profile}
+                focusedClassName={styles.focused}
+                onArrowPress={(direction) => (direction === 'down' ? moveTo(DETAILS) : true)}
+                onPress={() => profileSwitcher.set(true)}
+              >
+                <Avatar profile={profile} size="small" />
+              </Pressable>
+            ) : (
+              <Avatar profile={profile} size="small" />
+            ))}
         </div>
         {item ? (
           <div className={styles.text}>
@@ -127,13 +220,78 @@ export const Hero = memo(function Hero() {
               {genres.length > 0 && <span className={styles.genres}>{genres.join(' · ')}</span>}
             </p>
             <p className={styles.description}>{item.description}</p>
-            <Button
-              focusKey="home-hero-details"
-              label={t('home.details')}
-              variant="primary"
-              onFocus={showWaitingHero}
-              onPress={() => openDetails(heroItem.get() ?? item)}
-            />
+            <div className={styles.actions} onBlur={cancel}>
+              {play && (
+                <Pressable
+                  focusKey="home-hero-play"
+                  label={t(starting ? 'player.starting' : 'player.play')}
+                  className={`${styles.action} ${styles.primary}`}
+                  focusedClassName={styles.focused}
+                  onFocus={showWaitingHero}
+                  onArrowPress={actionArrow}
+                  onPress={play}
+                >
+                  <svg
+                    width="32"
+                    height="32"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 3.5v17l14-8.5z" />
+                  </svg>
+                  {t(starting ? 'player.starting' : 'player.play')}
+                </Pressable>
+              )}
+              <Pressable
+                focusKey={DETAILS}
+                label={t('home.details')}
+                className={play ? styles.action : `${styles.action} ${styles.primary}`}
+                focusedClassName={styles.focused}
+                onFocus={showWaitingHero}
+                onArrowPress={actionArrow}
+                onPress={() => openDetails(heroItem.get() ?? item)}
+              >
+                <svg
+                  width="32"
+                  height="32"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 11v6m0-10v2" />
+                </svg>
+                {t('home.details')}
+              </Pressable>
+              <Pressable
+                focusKey="home-hero-list"
+                label={t(saved ? 'library.removeLabel' : 'library.addLabel', { name: item.name })}
+                className={`${styles.action} ${styles.list}`}
+                focusedClassName={styles.focused}
+                onFocus={showWaitingHero}
+                onArrowPress={actionArrow}
+                onPress={() =>
+                  void (library.has(item.id) ? library.remove(item.id) : library.add(item))
+                }
+              >
+                <svg
+                  width="36"
+                  height="36"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d={saved ? 'M5 12.5l4.5 4.5L19 7' : 'M12 5v14M5 12h14'} />
+                </svg>
+              </Pressable>
+            </div>
           </div>
         ) : (
           <div className={styles.text}>

@@ -23,15 +23,36 @@
 
 .expanded .backdrop {
   width: var(--bt-rail-expanded);
-  background: var(--bt-surface-1);
+  background: var(--bt-panel);
   box-shadow: 24px 0 64px rgba(0, 0, 0, 0.6);
+}
+
+.sections {
+  position: relative;
+  width: 104px;
+  padding: 12px;
+  margin: -12px 0 0 -12px;
+  background: var(--bt-sheet-box);
+  box-shadow: var(--bt-edge);
+  border-radius: 52px;
+}
+
+.sections .item:last-child {
+  margin-bottom: 0;
+}
+
+.expanded .sections {
+  width: 360px;
+  background: transparent;
+  box-shadow: none;
 }
 
 .logo {
   position: relative;
   display: block;
-  height: 56px;
-  margin: 0 0 40px 4px;
+  height: 72px;
+  margin: -8px 0 32px 4px;
+  pointer-events: none;
 }
 
 .item {
@@ -42,7 +63,7 @@
   height: 80px;
   margin-bottom: 12px;
   padding: 0 16px;
-  border-radius: 16px;
+  border-radius: 40px;
   color: var(--bt-text-subtle);
   white-space: nowrap;
   overflow: hidden;
@@ -57,12 +78,13 @@
 }
 
 .active {
-  color: var(--bt-accent);
+  background: var(--bt-focus);
+  color: var(--bt-on-focus);
 }
 
 .focused {
-  color: var(--bt-text);
-  background: var(--bt-surface-3);
+  color: var(--bt-on-focus);
+  background: var(--bt-focus-fill);
   box-shadow: var(--bt-focus-ring);
 }
 

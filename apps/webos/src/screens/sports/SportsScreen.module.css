@@ -16,6 +16,7 @@
 .title {
   margin-bottom: 20px;
   font: var(--bt-text-title);
+  letter-spacing: -1px;
 }
 
 .days {
@@ -29,20 +30,22 @@
   padding: 10px 24px;
   border-radius: 32px;
   border: 3px solid transparent;
-  background: var(--bt-surface-1);
+  background: var(--bt-sheet-box);
   font: var(--bt-text-label);
   line-height: 36px;
   color: var(--bt-text-muted);
+  border-color: var(--bt-sheet-line);
 }
 
 .selected {
-  border-color: var(--bt-accent);
-  color: var(--bt-text);
+  border-color: transparent;
+  color: var(--bt-on-focus);
+  background: var(--bt-focus);
 }
 
 .dayFocused {
   box-shadow: var(--bt-focus-ring);
-  background: var(--bt-surface-3);
+  background: var(--bt-action-focused);
   color: var(--bt-text);
 }
 

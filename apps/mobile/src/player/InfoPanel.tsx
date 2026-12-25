@@ -65,6 +65,6 @@ const styles = StyleSheet.create({
   body: { gap: space.s, paddingHorizontal: space.m, paddingBottom: space.l },
   title: { ...type.heading, color: colors.text },
   episode: { ...type.label, color: colors.textSoft },
-  ends: { ...type.label, color: colors.accent },
+  ends: { ...type.label, color: colors.prismTop },
   story: { ...type.body, color: colors.textMuted, marginTop: space.xs },
 });

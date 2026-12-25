@@ -39,6 +39,7 @@
 
 .selected {
   color: var(--bt-text);
+  background: var(--bt-selected);
 }
 
 /* A tick on the chosen option. */
@@ -58,4 +59,8 @@
   background: var(--bt-surface-3);
   box-shadow: var(--bt-focus-ring);
   color: var(--bt-text);
+}
+
+.focused .detail {
+  color: var(--bt-text-muted);
 }

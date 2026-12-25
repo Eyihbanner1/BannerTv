@@ -1,3 +1,4 @@
+import { PageGlow } from '../ui/PageGlow';
 import { MAIN_PROFILE_ID } from '@bannertv/core';
 import { serviceStatus } from '@tv/data/api';
 import { preferences, setPreference, type Preferences } from '@tv/data/preferences';
@@ -212,6 +213,7 @@ export function SettingsScreen() {
         />
       }
     >
+      <PageGlow />
       <Text style={styles.title} accessibilityRole="header">
         {t('phone.tabs.settings')}
       </Text>
@@ -390,27 +392,31 @@ const styles = StyleSheet.create({
     padding: space.l,
     borderRadius: radius.l,
     backgroundColor: colors.surface2,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   profileText: { flex: 1, gap: 2 },
-  profileName: { ...type.heading, fontSize: 17, color: colors.text },
+  profileName: { ...type.heading, fontSize: 19, color: colors.text },
   profileDetail: { ...type.meta, color: colors.textMuted },
   switch: {
     minHeight: touch.chip,
     justifyContent: 'center',
     paddingHorizontal: 14,
     borderRadius: radius.pill,
-    backgroundColor: colors.raised,
+    backgroundColor: colors.prismTop,
   },
-  switchPressed: { backgroundColor: colors.surface3, opacity: 0.8 },
-  switchText: { ...type.meta, fontWeight: '700', color: colors.text },
+  switchPressed: { backgroundColor: colors.playFill, opacity: 0.8 },
+  switchText: { ...type.meta, fontWeight: '700', color: colors.onPlay },
   section: { gap: space.s },
-  sectionTitle: { ...type.overline, color: colors.accent },
+  sectionTitle: { ...type.overline, color: colors.prismTop },
   // The 1-unit gaps show the raised colour behind the rows: the dividers.
   sectionBody: {
     borderRadius: radius.l,
     overflow: 'hidden',
     gap: 1,
-    backgroundColor: colors.raised,
+    backgroundColor: colors.surface2,
+    borderColor: colors.line,
+    borderWidth: 1,
   },
   credit: { ...type.small, color: colors.textSubtle, padding: space.m },
   about: { ...type.meta, color: colors.textMuted, textAlign: 'center' },

@@ -2,6 +2,36 @@
    Chromium 68 is the floor: no flex gap, aspect-ratio, :focus-visible, inset or logical
    properties. tools/scripts/check-css.mjs enforces the list. */
 :root {
+  /* Cinematic surfaces. Keep a separate high-contrast state for remote focus
+     so it is always distinct from a selected season, filter or track. */
+  --bt-bg: #0a0812;
+  --bt-surface-1: #151121;
+  --bt-surface-2: #211b32;
+  --bt-surface-3: #34294d;
+  --bt-text: #faf9ff;
+  --bt-text-muted: #c2bcd1;
+  --bt-text-subtle: #a19bb4;
+  --bt-accent: #b89aff;
+  --bt-focus: #c7aaff;
+  --bt-focus-fill: #faf9ff;
+  --bt-on-focus: #1c1232;
+  --bt-action: #6334cd;
+  --bt-action-focused: #7140d5;
+  --bt-text-title: 800 48px/1.15 var(--bt-font);
+  --bt-text-display: 800 64px/1.1 var(--bt-font);
+  --bt-text-heading: 700 36px/1.2 var(--bt-font);
+  --bt-text-label: 700 24px/1.3 var(--bt-font);
+  --bt-sheet-scrim: rgba(16, 13, 26, 0.98);
+  --bt-sheet-box: rgba(211, 197, 255, 0.07);
+  --bt-chip: rgba(221, 207, 255, 0.11);
+  --bt-edge: inset 0 0 0 2px var(--bt-sheet-line);
+  --bt-panel: linear-gradient(120deg, #211b32, #161221 74%);
+  --bt-selected: rgba(172, 134, 255, 0.22);
+  --bt-glass: rgba(25, 21, 38, 0.92);
+  --bt-stage: radial-gradient(ellipse at 72% 0%, #211931, var(--bt-bg) 72%);
+  --bt-art-shade:
+    linear-gradient(90deg, var(--bt-bg) 0%, rgba(10, 8, 18, 0.82) 32%, rgba(10, 8, 18, 0.07) 82%),
+    linear-gradient(0deg, var(--bt-bg) 1%, rgba(10, 8, 18, 0) 52%);
   /* 5% safe area on the 1920x1080 canvas */
   --bt-safe-x: 96px;
   --bt-safe-y: 54px;
@@ -11,7 +41,7 @@
   --bt-content-inset: 32px;
   --bt-content-width: 1736px;
   --bt-tile-spacing: 24px;
-  --bt-focus-ring: 0 0 0 4px var(--bt-focus);
+  --bt-focus-ring: 0 0 0 2px var(--bt-bg), 0 0 0 6px var(--bt-focus);
   --bt-focus-scale: 1.08;
   --bt-motion: 180ms;
 }

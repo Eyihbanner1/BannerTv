@@ -15,12 +15,14 @@
 
 .section {
   margin-bottom: 28px;
+  box-shadow: inset 0 1px 0 var(--bt-sheet-line);
 }
 
 .heading {
   margin-bottom: 8px;
   font: var(--bt-text-label);
-  color: var(--bt-accent);
+  color: var(--bt-focus);
+  letter-spacing: 0.7px;
 }
 
 .row {
@@ -65,6 +67,7 @@
   flex: 1;
   min-width: 0;
   overflow-wrap: break-word;
+  font-variant-numeric: tabular-nums;
 }
 
 .actions {
@@ -77,4 +80,8 @@
 /* Margins, not gap: webOS 5's Chromium 68 has no gap in flex layouts. */
 .actions > * + * {
   margin-left: 24px;
+}
+
+.row:nth-child(even) {
+  background: var(--bt-sheet-box);
 }

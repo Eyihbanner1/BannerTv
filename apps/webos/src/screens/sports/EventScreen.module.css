@@ -5,7 +5,8 @@
   width: 500px;
   padding: 24px 28px;
   border-radius: 18px;
-  background: rgba(11, 8, 21, 0.88);
+  background: var(--bt-glass);
+  box-shadow: var(--bt-edge);
 }
 .stability p {
   margin: 16px 0 0;
@@ -38,7 +39,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.6;
+  opacity: 0.94;
 }
 
 .art::after {
@@ -48,9 +49,7 @@
   left: 0;
   width: 100%;
   height: 100%;
-  background:
-    linear-gradient(90deg, var(--bt-bg) 10%, rgba(11, 8, 21, 0.8) 45%, rgba(11, 8, 21, 0.3) 80%),
-    linear-gradient(0deg, var(--bt-bg) 5%, rgba(11, 8, 21, 0) 40%);
+  background: var(--bt-art-shade);
 }
 
 .info {
@@ -86,8 +85,8 @@
 
 .competition {
   margin-bottom: 16px;
-  font: var(--bt-text-heading);
-  color: var(--bt-text-muted);
+  font: var(--bt-text-label);
+  color: var(--bt-focus);
 }
 
 .title {
@@ -97,20 +96,22 @@
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  letter-spacing: -1.6px;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
 }
 
 .when {
   margin-bottom: 16px;
   font: var(--bt-text-heading);
-  color: var(--bt-accent);
+  color: var(--bt-text);
 }
 
 .live {
   display: inline-block;
   margin-bottom: 16px;
   padding: 4px 16px;
-  border-radius: 10px;
-  background: #d61f45;
+  border-radius: 30px;
+  background: #bc163e;
   font: var(--bt-text-heading);
   color: #ffffff;
 }

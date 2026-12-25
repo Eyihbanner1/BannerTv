@@ -155,14 +155,21 @@ const styles = StyleSheet.create({
   genre: { borderRadius: radius.s, paddingHorizontal: space.xs },
   genreLink: {
     ...type.meta,
-    color: colors.textSoft,
+    color: colors.prismTop,
     textDecorationLine: 'underline',
   },
   genreText: { ...type.meta, color: colors.textMuted },
   pressed: { backgroundColor: colors.raised },
   heading: { ...type.label, color: colors.text, marginBottom: space.s },
   person: { width: FACE + space.xl, alignItems: 'center', borderRadius: radius.m },
-  face: { width: FACE, height: FACE, borderRadius: FACE / 2, overflow: 'hidden' },
+  face: {
+    width: FACE,
+    height: FACE,
+    borderRadius: FACE / 2,
+    overflow: 'hidden',
+    borderColor: colors.line,
+    borderWidth: 1,
+  },
   initials: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -171,7 +178,7 @@ const styles = StyleSheet.create({
   initialsText: { ...type.label, color: colors.textSoft },
   personName: {
     ...type.small,
-    color: colors.textMuted,
+    color: colors.textSoft,
     textAlign: 'center',
     marginTop: space.xs,
   },

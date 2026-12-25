@@ -11,7 +11,7 @@ export type TileShape = 'poster' | 'landscape';
 export interface TileExtra {
   /** 0 to 1. */
   progress?: number;
-  /** A short note such as "S1:E3", in the corner. */
+  /** A short note such as "S1:E3", below the title. */
   note?: string;
 }
 
@@ -71,7 +71,14 @@ export const Tile = memo(function Tile({
   const label = item
     ? [item.name, note ?? item.releaseInfo].filter(Boolean).join(', ')
     : loadingLabel;
-  const className = `${styles.tile} ${styles[shape]}${item ? '' : ` ${styles.loading}`}`;
+  const className = [
+    styles.tile,
+    styles[shape],
+    !item && styles.loading,
+    extra && styles.continuing,
+  ]
+    .filter(Boolean)
+    .join(' ');
   const loaded = item !== undefined;
   const style = useMemo<CSSProperties>(
     () => (loaded ? { left, top, backgroundImage: fallbackArt(index) } : { left, top }),
@@ -106,17 +113,25 @@ export const Tile = memo(function Tile({
             retrySrc={item.background}
             className={styles.image}
           />
-          <span className={styles.shade} />
-          <Artwork
-            key={logo}
-            src={logo}
-            retrySrc={item.logo}
-            className={styles.logo}
-            fallback={<span className={styles.landscapeName}>{item.name}</span>}
-          />
+          {extra ? (
+            <span className={styles.continueCaption}>
+              <span>{item.name}</span>
+              {note && <span className={styles.note}>{note}</span>}
+            </span>
+          ) : (
+            <>
+              <span className={styles.shade} />
+              <Artwork
+                key={logo}
+                src={logo}
+                retrySrc={item.logo}
+                className={styles.logo}
+                fallback={<span className={styles.landscapeName}>{item.name}</span>}
+              />
+            </>
+          )}
         </>
       )}
-      {item && note && <span className={styles.note}>{note}</span>}
       {item && progress !== undefined && (
         <span className={styles.progress}>
           <span

@@ -2,17 +2,18 @@
   display: inline-block;
   min-width: 240px;
   padding: 18px 40px;
-  border-radius: 16px;
-  background: var(--bt-surface-3);
+  border-radius: 38px;
+  background: var(--bt-glass);
   color: var(--bt-text);
   font: var(--bt-text-label);
   text-align: center;
   transition: transform var(--bt-motion) ease-out;
+  box-shadow: var(--bt-edge);
 }
 
 .primary {
-  background: var(--bt-action);
-  color: #fff;
+  background: var(--bt-focus-fill);
+  color: var(--bt-on-focus);
 }
 
 .focused {
@@ -26,4 +27,9 @@
   display: block;
   margin-bottom: 20px;
   text-align: left;
+  border-radius: 16px;
+}
+
+.block:not(.focused):not(.primary) {
+  background: var(--bt-sheet-box);
 }

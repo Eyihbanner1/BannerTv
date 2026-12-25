@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     minHeight: touch.chip,
   },
-  time: { ...type.meta, fontWeight: '600', color: colors.textSoft, fontVariant: ['tabular-nums'] },
+  time: { ...type.meta, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
   // The bar is 4 high; the finger gets 44 around it.
   touch: { height: 44, justifyContent: 'center' },
   track: {
@@ -101,13 +101,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.barTrack,
     overflow: 'hidden',
   },
-  fill: { height: 4, backgroundColor: colors.text },
+  fill: { height: 4, backgroundColor: colors.prismTop },
   thumb: {
     position: 'absolute',
     width: THUMB,
     height: THUMB,
     marginLeft: -THUMB / 2,
     borderRadius: THUMB / 2,
-    backgroundColor: colors.text,
+    backgroundColor: colors.playFill,
   },
 });

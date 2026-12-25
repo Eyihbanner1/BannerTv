@@ -20,7 +20,7 @@
   padding-left: 72px;
   font: var(--bt-text-label);
   line-height: 40px;
-  color: var(--bt-text);
+  color: var(--bt-focus);
   white-space: nowrap;
 }
 
@@ -49,6 +49,7 @@
   font-size: 22px;
   line-height: 52px;
   color: var(--bt-text-muted);
+  box-shadow: var(--bt-edge);
 }
 
 /* A filter with every part on says it all to Audio Guidance, and as much as fits here. */

@@ -20,7 +20,7 @@ import { accountState } from '@tv/data/sync';
 import { useQuery } from '@tv/data/use-query';
 import { memo, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { syncedLine } from '../data/account-text';
 import { phoneOwnLines } from '../data/home-lines';
@@ -214,6 +214,7 @@ const MyListRow = memo(function MyListRow() {
 export function HomeScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const narrow = useWindowDimensions().width < 360;
   const collection = useSyncExternalStore(addonCollection.subscribe, addonCollection.get);
   const sports = useSyncExternalStore(sportsState.subscribe, sportsState.get);
   const ready = collection.ready && sports.ready;
@@ -332,17 +333,37 @@ export function HomeScreen() {
   const header = useMemo(
     () => (
       <View>
-        <View style={[styles.topBar, { paddingTop: insets.top + space.m }]}>
+        {!noRows && <Hero item={heroItem} resume={heroContinue} onDetails={openTitle} />}
+        <View
+          pointerEvents="box-none"
+          style={[styles.topBar, !noRows && styles.overArt, { paddingTop: insets.top + space.m }]}
+        >
           <PrismMark size={28} />
-          <Text style={styles.wordmark} accessibilityRole="header">
+          <Text
+            style={[styles.wordmark, narrow && styles.smallWordmark]}
+            accessibilityRole="header"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={narrow ? 1 : 1.2}
+          >
             {t('phone.appName')}
           </Text>
           <View style={styles.spacer} />
+          {!kids && (
+            <Pressable
+              onPress={() => router.push('/home-rows')}
+              accessibilityRole="button"
+              accessibilityLabel={t('homeRows.title')}
+              style={({ pressed }) => [styles.profile, pressed && styles.pressed]}
+            >
+              <OutlineIcon name="rows" size={24} color={colors.text} />
+            </Pressable>
+          )}
           <Pressable
             onPress={openBrowse}
             accessibilityRole="button"
             accessibilityLabel={t('rail.discover')}
-            style={styles.profile}
+            style={({ pressed }) => [styles.profile, pressed && styles.pressed]}
           >
             <OutlineIcon name="browse" size={26} color={colors.text} />
           </Pressable>
@@ -351,22 +372,12 @@ export function HomeScreen() {
               onPress={() => router.push('/profiles')}
               accessibilityRole="button"
               accessibilityLabel={t('phone.switchProfile')}
-              style={styles.profile}
+              style={({ pressed }) => [styles.profile, pressed && styles.pressed]}
             >
               <Avatar profile={profile} size={40} round />
             </Pressable>
           ) : null}
         </View>
-        <Hero
-          item={noRows ? null : heroItem}
-          {...(heroContinue && heroItem === heroContinue.preview
-            ? {
-                playLabel: t('phone.play'),
-                onPlay: () => playContinue(heroContinue),
-              }
-            : {})}
-          onDetails={openTitle}
-        />
         {continueRow.length > 0 ? (
           <Row
             title={t('home.continueWatching')}
@@ -410,6 +421,7 @@ export function HomeScreen() {
     ),
     [
       insets.top,
+      narrow,
       profile,
       t,
       noRows,
@@ -489,15 +501,19 @@ const styles = StyleSheet.create({
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 4,
     paddingHorizontal: gutter,
     paddingBottom: space.s,
   },
-  wordmark: { ...type.title, fontSize: 22, lineHeight: 28, color: colors.text },
-  spacer: { flex: 1 },
+  overArt: { position: 'absolute', top: 0, left: 0, right: 0 },
+  wordmark: { ...type.title, fontSize: 22, lineHeight: 28, color: colors.text, flexShrink: 1 },
+  smallWordmark: { fontSize: 18 },
+  spacer: { flexGrow: 1 },
+  pressed: { backgroundColor: colors.controlPress },
   profile: {
     width: touch.min,
     height: touch.min,
+    borderRadius: touch.min / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },

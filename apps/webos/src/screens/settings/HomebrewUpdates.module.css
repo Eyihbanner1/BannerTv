@@ -17,7 +17,7 @@
 /* The heading starts the first line rather than taking a line of its own, for the same reason. */
 .title {
   display: inline;
-  color: var(--bt-text-subtle);
+  color: var(--bt-focus);
   font: inherit;
 }
 

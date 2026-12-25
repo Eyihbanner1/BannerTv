@@ -63,6 +63,44 @@ async function openMore(page: Page): Promise<void> {
 
 const panel = (page: Page) => page.getByRole('dialog');
 
+test('landscape shortcuts use the same speed, quality and streams as More on a small phone', async ({
+  page,
+}) => {
+  await mockAddons(page);
+  await seedStreamAddon(page, {});
+  await mockPlayback(page, { streams: STREAMS });
+  await openApp(page);
+  await playFirstEpisode(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  const pause = page.getByRole('button', { name: 'Pause', exact: true });
+  if (!(await pause.isVisible())) await page.mouse.click(422, 100);
+  await pause.click();
+  const speed = page.getByRole('button', { name: /^Speed, 1/ });
+  const quality = page.getByRole('button', { name: /^Quality, 1080p/ });
+  const streams = page.getByRole('button', { name: 'Streams', exact: true });
+  for (const button of [speed, quality, streams]) {
+    await expect(button).toBeInViewport({ ratio: 1 });
+    const box = await button.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+  }
+  await speed.click();
+  await panel(page).getByRole('button', { name: /^1\.5/ }).click();
+  await expect.poll(() => videoValue(page, 'playbackRate')).toBe(1.5);
+  await quality.click();
+  await expect(panel(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await streams.click();
+  await expect(panel(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 360, height: 780 });
+  await expect(speed).toHaveCount(0);
+  await openMore(page);
+  await expect(panel(page).getByRole('button', { name: /^Speed, 1\.5/ })).toBeVisible();
+  await expect(panel(page).getByRole('button', { name: /^Quality, 1080p/ })).toBeVisible();
+  await expect(panel(page).getByRole('button', { name: 'Streams', exact: true })).toBeVisible();
+});
+
 test('More has Episodes, Info, Speed and a sleep timer, as the TV’s player', async ({ page }) => {
   const errors = watchErrors(page);
   await mockAddons(page);

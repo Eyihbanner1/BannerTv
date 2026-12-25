@@ -33,13 +33,13 @@
 .chosen {
   box-shadow:
     0 0 0 4px var(--bt-bg),
-    0 0 0 8px var(--bt-text);
+    0 0 0 7px var(--bt-text);
 }
 
 .focused {
   box-shadow:
     0 0 0 4px var(--bt-bg),
-    0 0 0 8px var(--bt-focus);
+    0 0 0 10px var(--bt-focus);
   transform: scale(var(--bt-focus-scale));
 }
 

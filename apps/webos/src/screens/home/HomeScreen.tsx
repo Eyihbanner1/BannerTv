@@ -699,7 +699,7 @@ export function HomeScreen() {
 
   return (
     <div className={styles.home}>
-      <Hero />
+      <Hero continueItems={continuing ? continueItems : null} />
       <div className={styles.rows}>
         <div ref={trackRef} className={styles.track} onBlur={onRowBlur}>
           {continuing && (
