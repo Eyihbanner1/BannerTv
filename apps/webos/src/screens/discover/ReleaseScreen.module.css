@@ -1,6 +1,7 @@
 .screen {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
   width: var(--bt-content-width);
   height: 1080px;
   overflow: hidden;
