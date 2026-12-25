@@ -646,6 +646,68 @@ describe('tmdb', () => {
   });
 });
 
+describe('regional release caching', () => {
+  it.each(['movie', 'series'])(
+    'retries the %s directory after an outage and caches recovered offers',
+    async (type) => {
+      const cache = fakeCache();
+      const path = '/releases?country=US&services=paramount&type=' + type;
+      let reads = 0;
+      const sent = fakeUpstream(({ url }) => {
+        const u = new URL(url);
+        if (u.pathname.includes('/watch/providers/')) {
+          reads++;
+          if (reads === 1) return reply('{}', 503);
+          if (reads === 2) return reply('unreadable');
+          if (reads === 3) return reply('{"results":null}');
+          return reply(
+            JSON.stringify({
+              results: [{ provider_id: 9101, provider_name: 'Paramount+ Premium' }],
+            }),
+          );
+        }
+        if (u.pathname.includes('/discover/')) {
+          const available = u.searchParams.get('with_watch_providers')?.split('|').includes('9101');
+          return reply(JSON.stringify({ results: available ? [{ id: 12 }] : [] }));
+        }
+        return reply(
+          JSON.stringify({
+            id: 12,
+            title: 'Test',
+            name: 'Test',
+            external_ids: { imdb_id: 'tt1122' },
+            'watch/providers': { results: { US: { flatrate: [{ provider_id: 9101 }] } } },
+          }),
+        );
+      });
+      for (let i = 0; i < 3; i++) {
+        const outage = await call('GET', path);
+        expect(outage.headers.get('Cache-Control')).toBe('no-store');
+        expect(outage.json()).toMatchObject({ partial: true, items: [] });
+        expect(cache.size).toBe(0);
+      }
+      const recovered = await call('GET', path);
+      expect(recovered.json()).toMatchObject({
+        partial: false,
+        items: [{ platforms: ['paramount'] }],
+      });
+      expect(cache.size).toBe(1);
+      const calls = sent.length;
+      expect((await call('GET', path)).text).toBe(recovered.text);
+      expect(sent.length).toBe(calls);
+      expect(reads).toBe(4);
+    },
+  );
+
+  it('caches a genuine empty page after the directory succeeds', async () => {
+    const cache = fakeCache();
+    fakeUpstream(() => reply('{"results":[]}'));
+    const res = await call('GET', '/releases?country=GB&type=movie&services=paramount');
+    expect(res.json()).toMatchObject({ partial: false, items: [] });
+    expect(cache.size).toBe(1);
+  });
+});
+
 describe('search', () => {
   /** A fake TMDB for Search: answers by path, and records each call's path and query. */
   function fakeTmdb(answers: Record<string, unknown | ((query: URLSearchParams) => unknown)>) {

@@ -201,7 +201,7 @@ async function releases(request: Request, env: Env, ctx: Context): Promise<Respo
   const wm = secret(env.WATCHMODE_API_KEY);
   const cacheKey = new Request(
     url.origin +
-      '/releases/v1/' +
+      '/releases/v2/' +
       (wm ? 'calendar' : 'base') +
       '?q=' +
       encodeURIComponent(JSON.stringify(q)),
