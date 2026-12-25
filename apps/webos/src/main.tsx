@@ -11,6 +11,7 @@ import { startAddons } from './data/addons';
 import { checkServiceStatus } from './data/api';
 import { startStreamHelper } from './data/helper';
 import { startLibraryData } from './data/library';
+import { startTitleEnrichment } from './data/title-enrichment';
 import { startOpenLinks } from './data/open-link';
 import { loadSignals } from './data/recommendation-signals';
 import { startPlaybackData } from './data/playback';
@@ -86,6 +87,7 @@ function start() {
   startPlaybackData();
   void loadSignals();
   startLibraryData();
+  void startTitleEnrichment();
   checkServiceStatus();
   startTrakt();
   if (tuning.matcherAt === 'idle') {

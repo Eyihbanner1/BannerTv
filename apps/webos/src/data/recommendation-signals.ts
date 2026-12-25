@@ -20,13 +20,13 @@ const PRIVATE = 'recommendations-v1';
 const SHARED = 'recommendation-genres-v1';
 const EMPTY: State = { preferences: [], views: [], ready: false, sharing: false, neighbours: [] };
 export const signals = createStore<State>(EMPTY);
-// Only descriptive fields, scoped to this app run (switching profiles reloads the TV app).
+// In-memory view of this profile's cached title traits and this session's browse results.
 export const titleMetadata = createStore<TitleMetadata>(new Map());
 let loading: Promise<void> | undefined;
 let saving = Promise.resolve();
 const textList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((s) => typeof s === 'string');
-function validTraits(v: TitleTraits) {
+export function validTraits(v: TitleTraits) {
   return (
     !!v &&
     typeof v === 'object' &&

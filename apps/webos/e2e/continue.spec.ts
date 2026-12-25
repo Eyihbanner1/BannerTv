@@ -309,15 +309,16 @@ test('progress saved before cards existed gets its tile once Cinemeta answers', 
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
   const movieRequests = () => metas.filter((path) => path === `/meta/movie/${MOVIE}.json`);
   await expect.poll(movieRequests).toHaveLength(1);
-  await expect
-    .poll(() => metas.filter((path) => path === '/meta/movie/tt1727587.json'))
-    .toHaveLength(1);
   await expect(page.locator(`[data-row-key="${CONTINUE_ROW}"]`)).toHaveCount(0);
 
+  // The worker can be waiting on this same query before taking the finished film.
   answer();
   const tile = page.locator(`[data-focus-key="${CONTINUE_ROW}-tile-0"]`);
   await expect(tile).toHaveAttribute('aria-label', 'Big Buck Bunny, 2008');
   await expect(tile.locator('span[style*="width"]')).toHaveAttribute('style', /width: 25%/);
+  await expect
+    .poll(() => metas.filter((path) => path === '/meta/movie/tt1727587.json'))
+    .toHaveLength(1);
   // The card is kept, so the title is asked for only once.
   await expect
     .poll(() => readKv(page, 'played'))
@@ -390,6 +391,8 @@ test('a film played to the end from the only tile leaves focus on Home, where th
   await expectFocusLabel(page, 'Big Buck Bunny, 2008');
   await watchExit(page);
 
+  // This short film is over a quarter watched. Let its metadata supply the next row.
+  await expect(page.locator('[data-row-key="home-recommendations"]')).toBeAttached();
   await press(page, 'Enter', 'player-surface');
   await expect.poll(async () => (await video(page)).playing).toBe(true);
   // At its end the player goes back by itself, and the finished film leaves the row.
@@ -409,11 +412,15 @@ test('a film played to the end from the only tile leaves focus on Home, where th
 
   // Focus is not lost with the tile it was on: it goes to the first row there is now.
   await expect(page.locator('[data-focused="true"]')).toHaveCount(1);
-  await expectFocus(page, `${FIRST_ROW}-tile-0`);
-  await press(page, 'ArrowDown', `${SERIES_ROW}-tile-0`);
+  await expectFocus(page, 'home-recommendations-tile-0');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('[data-focused="true"]')).toHaveAttribute(
+    'data-focus-key',
+    /^(?!home-recommendations-tile-0$)home-.+-tile-0$/,
+  );
   // Back returns to the first row, as on any visit to Home, and does not leave the app.
   await pressBack(page);
-  await expectFocus(page, `${FIRST_ROW}-tile-0`);
+  await expectFocus(page, 'home-recommendations-tile-0');
   await page.waitForTimeout(500);
   expect(await exitRequested(page)).toBeUndefined();
   expect(errors).toEqual([]);

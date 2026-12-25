@@ -54,7 +54,6 @@ export interface RecommendationPool {
   items: readonly MetaPreview[];
 }
 
-const MAX_WATCHED_TITLES = 40;
 const MAX_CANDIDATES_PER_POOL = 100;
 
 export const titleKey = (item: Pick<MetaPreview, 'type' | 'id'>) => item.type + ':' + item.id;
@@ -142,7 +141,7 @@ export function buildWatchTaste(
     const key = entry.type + ':' + entry.metaId;
     if (!seen.has(key) && entry.continueRow === false) settled.add(key);
     seen.add(key);
-    if (settled.has(key) || votes >= MAX_WATCHED_TITLES || entry.continueRow === false) continue;
+    if (settled.has(key) || entry.continueRow === false) continue;
     const saved = feedback.get(key);
     if (saved?.reaction) continue;
     const card = cardFor(entry.videoId) ?? signals.metadata?.get(key);

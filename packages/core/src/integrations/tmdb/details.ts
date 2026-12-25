@@ -21,6 +21,8 @@ export interface TmdbDetails {
   backdropPath?: string;
   /** At most MAX_CAST, in billing order. */
   cast: TmdbPerson[];
+  /** Credited directors only, ordered by episodes directed for a series. */
+  directors?: string[];
   /** A UK rating (U, PG, 12, 15, 18 or R18): the UK's certificate, else the US one mapped. */
   certificate?: string;
   /**
@@ -149,6 +151,26 @@ function chooseBackdrop(raw: Json, images: Json | undefined): string | undefined
   const chosen = best(textless, byVotes)?.path;
   if (chosen) return chosen;
   return isImagePath(raw.backdrop_path) ? raw.backdrop_path : undefined;
+}
+
+function readDirectors(kind: TmdbKind, credits: unknown): string[] {
+  const names = new Map<string, number>();
+  for (const member of list(asObject(credits)?.crew)) {
+    const person = asObject(member);
+    const name = text(person?.name);
+    if (!name || !person) continue;
+    const jobs = kind === 'tv' ? list(person.jobs) : [person];
+    for (const value of jobs) {
+      const job = asObject(value);
+      if (job?.job !== 'Director') continue;
+      const count = kind === 'tv' && isCount(job.episode_count) ? job.episode_count : 1;
+      names.set(name, Math.max(count, names.get(name) ?? 0));
+    }
+  }
+  return Array.from(names, ([name, count], index) => ({ name, count, index }))
+    .sort((a, b) => b.count - a.count || a.index - b.index)
+    .slice(0, 3)
+    .map((entry) => entry.name);
 }
 
 function readCast(kind: TmdbKind, credits: unknown): TmdbPerson[] {
@@ -288,6 +310,8 @@ export function readDetails(kind: TmdbKind, tmdbId: number, value: unknown): Tmd
     kind,
     cast: readCast(kind, tv ? raw.aggregate_credits : raw.credits),
   };
+  const directors = readDirectors(kind, tv ? raw.aggregate_credits : raw.credits);
+  if (directors.length) details.directors = directors;
   const logoPath = chooseLogo(images);
   if (logoPath) details.logoPath = logoPath;
   const backdropPath = chooseBackdrop(raw, images);

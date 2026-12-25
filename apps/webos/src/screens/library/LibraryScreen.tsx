@@ -12,7 +12,6 @@ import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-naviga
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/Button';
-import { useTitleEnrichment } from '../../data/title-enrichment';
 import { useWatchTaste } from '../../data/watch-taste';
 import { isWatched } from '../../data/marks';
 import { useScreenFocus } from '../../app/use-screen-focus';
@@ -126,11 +125,6 @@ export function LibraryScreen() {
     // `version` changes with any of the stores read here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [choice, version, choosing, taste, live]);
-  useTitleEnrichment(
-    'library',
-    loaded && !kids && (choosing || show === 'list') && items.length > 0,
-    items,
-  );
   const state: PagerState = { items, status: 'done' };
   // The calendar is drawn once every followed title has answered, so its rows
   // do not move under the remote.

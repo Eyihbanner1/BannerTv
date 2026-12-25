@@ -32,6 +32,20 @@ function title(id: string, genres: string[], type = 'movie'): MetaPreview {
 }
 
 describe('buildWatchTaste', () => {
+  it('includes older enriched titles beyond the first forty without giving repeats extra votes', () => {
+    const entries = Array.from({ length: 148 }, (_, i) => watch('film' + i));
+    const metadata = new Map([
+      ['movie:film147', { directors: ['Alex West'], cast: ['Sam North'], genres: ['Mystery'] }],
+    ]);
+    const taste = buildWatchTaste(
+      [...entries, entries[147]!],
+      (id) => (id === 'film147' ? undefined : { genres: ['Drama'] }),
+      { metadata },
+    );
+    expect(taste.people).toEqual(['Alex West', 'Sam North']);
+    expect(taste.seen.size).toBe(148);
+    expect(taste.weights.get('mystery')).toBeCloseTo(2 / (1 + 147 / 12));
+  });
   it('uses distinct titles, favouring a finish over a partial play and a recent finish over an old one', () => {
     const entries = [
       watch('show', { type: 'series', videoId: 's2' }),

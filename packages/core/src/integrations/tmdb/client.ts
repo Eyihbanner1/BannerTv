@@ -27,7 +27,8 @@ export const TMDB_POLICY: CachePolicy = {
 
 // Answers are cached as read, not as TMDB sent them, so the keys carry a
 // version: a build that reads them differently does not get the old shape.
-const KEY = 'tmdb:2';
+const DETAILS_KEY = 'tmdb:3:details';
+const SEASON_KEY = 'tmdb:2:season';
 
 export type TmdbImageSize =
   'w92' | 'w185' | 'w300' | 'w342' | 'w500' | 'w780' | 'w1280' | 'original';
@@ -110,7 +111,7 @@ export function createTmdbClient(options: TmdbClientOptions): TmdbClient {
     details(type, imdbId) {
       const kind = type === 'movie' ? 'movie' : type === 'series' ? 'tv' : undefined;
       if (!kind || !/^tt\d+$/.test(imdbId)) return NO_DETAILS;
-      return queries.query(`${KEY}:details:${type}:${imdbId}`, {
+      return queries.query(`${DETAILS_KEY}:${type}:${imdbId}`, {
         policy: TMDB_POLICY,
         persist: true,
         fetch: async () => ({ value: await lookUp(kind, imdbId), hints: {} }),
@@ -119,7 +120,7 @@ export function createTmdbClient(options: TmdbClientOptions): TmdbClient {
 
     season(tmdbId, season) {
       if (!isTmdbId(tmdbId) || !isCount(season)) return NO_EPISODES;
-      return queries.query(`${KEY}:season:${tmdbId}:${season}`, {
+      return queries.query(`${SEASON_KEY}:${tmdbId}:${season}`, {
         policy: TMDB_POLICY,
         persist: true,
         fetch: async () => {
