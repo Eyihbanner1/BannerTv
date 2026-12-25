@@ -99,6 +99,70 @@ describe('buildWatchTaste', () => {
 describe('rankRecommendations', () => {
   const taste = buildWatchTaste([watch('seen')], () => ({ genres: ['Drama', 'Sci-Fi'] }));
 
+  it('surfaces smaller interests in a heavily skewed history, even across formats and label orders', () => {
+    const other = ['Drama', 'Comedy', 'Mystery', 'History', 'Adventure', 'Sci-Fi'];
+    const history = Array.from({ length: 22 }, (_, i) => watch('seen' + i));
+    const profile = buildWatchTaste(history, (id) => {
+      const i = Number(id.slice(4));
+      return { genres: i < 16 ? ['Crime', 'Drama'] : [other[i - 16]!] };
+    });
+    const pools = (['movie', 'series'] as const).map((type) => ({
+      type,
+      items: Array.from({ length: 70 }, (_, i) =>
+        title(
+          String(i),
+          i >= 28 ? [other[i % other.length]!] : i % 2 ? ['Drama', 'Crime'] : ['CRIME', 'Drama'],
+          type,
+        ),
+      ),
+    }));
+    const result = rankRecommendations(profile, pools, 20);
+    const crimes = (n: number) =>
+      result
+        .slice(0, n)
+        .filter((item) => item.genres.some((genre) => genre.toLowerCase() === 'crime')).length;
+    expect(result).toHaveLength(20);
+    expect(result.slice(0, 2)).toEqual(pools[0]!.items.slice(0, 2));
+    expect(crimes(6)).toBeLessThanOrEqual(4);
+    expect(crimes(20)).toBeLessThanOrEqual(14);
+    expect(new Set(result.slice(0, 6).map((item) => item.type)).size).toBe(2);
+    expect(result.slice(0, 6).some((item) => !item.genres.includes('Drama'))).toBe(true);
+    expect(rankRecommendations(profile, pools, 6)).toEqual(result.slice(0, 6));
+    expect(new Set(result.map((item) => item.type + ':' + item.id)).size).toBe(20);
+  });
+
+  it('keeps sparse and single-genre pools useful without padding with weak or ineligible titles', () => {
+    const profile = buildWatchTaste([watch('seen')], () => ({ genres: ['Drama'] }), {
+      preferences: [{ key: 'movie:no', traits: {}, reaction: 'dislike' }],
+    });
+    const only = Array.from({ length: 8 }, (_, i) => title(String(i), ['Drama']));
+    const extras = [
+      only[0]!,
+      title('seen', ['Drama']),
+      title('no', ['Drama']),
+      title('unrelated', ['Adventure']),
+      { ...title('event', ['Drama']), sport: { live: true } },
+    ];
+    for (const count of [1, 3, 8]) {
+      const items = only.slice(0, count);
+      expect(
+        rankRecommendations(profile, [{ type: 'movie', items: items.concat(extras) }], 20),
+      ).toEqual(items);
+    }
+  });
+
+  it('uses recurring plot themes even when every candidate is a drama', () => {
+    const items = ['a', 'b', 'c', 'd'].map((id) => ({
+      ...title(id, ['Drama']),
+      description: id === 'd' ? 'A family reunion' : 'A detective investigates a murder',
+    }));
+    expect(rankRecommendations(taste, [{ type: 'movie', items }], 3)).toEqual([
+      items[0],
+      items[1],
+      items[3],
+    ]);
+  });
+
   it('compares genre labels across addons and falls back to a filtered catalogue only for missing labels', () => {
     const pools: RecommendationPool[] = [
       {
@@ -155,6 +219,37 @@ describe('rankRecommendations', () => {
 
 describe('ranking a browse page', () => {
   const taste = buildWatchTaste([watch('seen')], () => ({ genres: ['Mystery', 'Sci-Fi'] }));
+
+  it('mixes the original saved cards using enriched tags but leaves explicit genre rankings alone', () => {
+    const profile = buildWatchTaste(
+      [watch('seen')],
+      () => ({ genres: ['Crime', 'Drama', 'Comedy'] }),
+      {
+        metadata: new Map([['movie:b', { genres: ['drama', 'Crime'] }]]),
+      },
+    );
+    const items = [
+      title('a', ['Crime', 'Drama']),
+      title('b', []),
+      title('c', ['Drama', 'Crime']),
+      title('d', ['Drama', 'Comedy']),
+      title('seen', ['Drama']),
+      title('unmatched', ['Western']),
+    ];
+    expect(rankBrowseTitles(items, profile, 'Drama')).toBe(items);
+    const browse = rankBrowseTitles(items, profile);
+    expect(browse.map((item) => item.id)).toEqual(['a', 'b', 'd', 'c', 'seen', 'unmatched']);
+    expect(browse[1]).toBe(items[1]);
+    expect(watchNext(items, profile, () => false).map((item) => item.id)).toEqual([
+      'a',
+      'b',
+      'd',
+      'c',
+      'unmatched',
+    ]);
+    expect(items[1]!.genres).toEqual([]);
+    expect(items[2]!.id).toBe('c');
+  });
 
   it('promotes unseen matches, keeps source order on ties, and retains sparse and seen titles', () => {
     const input = [

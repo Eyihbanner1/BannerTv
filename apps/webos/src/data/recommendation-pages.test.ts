@@ -27,6 +27,42 @@ function addon(id: string, genres: string[], adult = false, required = false): I
 describe('recommendation catalog requests', () => {
   const board = buildBoard([addon('first', ['Sci-Fi', 'Drama']), addon('other', [])]);
 
+  it('keeps two favourites and rotates supporting interests within the four-page budget', () => {
+    const genres = ['Drama', 'Crime', 'Action', 'Thriller', 'Comedy', 'Mystery'];
+    const single = buildBoard([addon('first', genres)]);
+    const forTime = (time: number) =>
+      recommendationPages(single, genres, [], undefined, true, time).map(({ type, genre }) => [
+        type,
+        genre,
+      ]);
+    expect(forTime(0)).toEqual([
+      ['movie', 'Drama'],
+      ['movie', 'Comedy'],
+      ['series', 'Crime'],
+      ['series', 'Action'],
+    ]);
+    expect(forTime(86399999)).toEqual(forTime(0));
+    expect(forTime(86400000)).toEqual([
+      ['movie', 'Drama'],
+      ['movie', 'Mystery'],
+      ['series', 'Crime'],
+      ['series', 'Thriller'],
+    ]);
+  });
+
+  it('draws a different matching genre from the backup provider when possible', () => {
+    const genres = ['Drama', 'Crime', 'Comedy', 'Adventure'];
+    const rows = buildBoard([addon('first', genres), addon('backup', genres)]);
+    const pages = recommendationPages(rows, genres, []);
+    expect(pages.map((p) => p.source.addon.manifest.id)).toEqual([
+      'first',
+      'backup',
+      'first',
+      'backup',
+    ]);
+    expect(new Set(pages.map((p) => p.genre)).size).toBe(4);
+  });
+
   it('uses a matching provider label and can draw from a second installed provider', () => {
     const pages = recommendationPages(board, ['Science Fiction', 'Drama'], []);
     expect(pages.map(({ type, genre, source }) => [type, source.addon.manifest.id, genre])).toEqual(

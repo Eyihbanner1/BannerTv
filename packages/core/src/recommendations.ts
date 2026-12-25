@@ -253,6 +253,7 @@ export function titleSimilarity(a: TitleTraits, b: TitleTraits) {
 }
 
 interface ScoredTitle {
+  genre?: string;
   item: MetaPreview;
   score: number;
   order: number;
@@ -260,6 +261,80 @@ interface ScoredTitle {
 
 function byMatch(a: ScoredTitle, b: ScoredTitle): number {
   return b.score - a.score || a.order - b.order;
+}
+
+/**
+ * Keep the two strongest matches, then make room for other interests. Repeated
+ * genres and plot themes in the last five picks cost more each time they recur.
+ * Only rerank a bounded prefix. The unselected tail stays in score/source order.
+ */
+function mixMatches(ranked: ScoredTitle[], taste: WatchTaste, limit: number, mixFormats: boolean) {
+  const tags = new Map<ScoredTitle, string[]>();
+  function labels(entry: ScoredTitle) {
+    const cached = tags.get(entry);
+    if (cached) return cached;
+    const item = enrichedTitle(entry.item, titleKey(entry.item), taste.metadata);
+    const keys = new Set(item.genres.map(recommendationGenreKey).filter(Boolean));
+    if (!keys.size && entry.genre) keys.add(recommendationGenreKey(entry.genre));
+    features(item).forEach((_, key) => {
+      if (key.startsWith('theme:')) keys.add(key);
+    });
+    const values = Array.from(keys);
+    tags.set(entry, values);
+    return values;
+  }
+
+  for (let i = 2; i < Math.min(limit, ranked.length) && ranked[i]!.score > 0; i++) {
+    const last = ranked[i - 1]!.item.type;
+    const switchFormat =
+      mixFormats &&
+      last === ranked[i - 2]!.item.type &&
+      ranked.some((entry, index) => index >= i && entry.item.type !== last);
+    const recent = new Map<string, number>();
+    for (let j = Math.max(0, i - 5); j < i; j++) {
+      for (const key of labels(ranked[j]!)) recent.set(key, (recent.get(key) ?? 0) + 1);
+    }
+
+    // If almost the whole row repeats a genre, a smaller interest can be
+    // meaningful even when its history is much shorter than the favourite's.
+    const concentrated = Array.from(recent).some(
+      ([key, count]) => !key.startsWith('theme:') && count >= 4,
+    );
+    let best = -1;
+    let bestScore = 0;
+    let floor = 0;
+    for (let j = i; j < ranked.length; j++) {
+      const entry = ranked[j]!;
+      if (entry.score <= bestScore || (entry.score < floor && !concentrated)) break;
+      if (switchFormat && entry.item.type === last) continue;
+      // Don't let weak or unlabelled results jump the queue just for being different.
+      if (best < 0) floor = entry.score * 0.4;
+      const keys = labels(entry);
+      if (
+        best >= 0 &&
+        (!keys.length || (taste.feedback?.get(titleKey(entry.item))?.ignored ?? 0) >= 3)
+      )
+        continue;
+      // A smaller match must represent a fresh, positively weighted genre.
+      if (
+        entry.score < floor &&
+        !keys.some((key) => !recent.has(key) && (taste.weights.get(key) ?? 0) > 0)
+      )
+        continue;
+      let penalty = 0;
+      for (const key of keys) {
+        const repeats = Math.max(0, (recent.get(key) ?? 0) - 1);
+        if (key.startsWith('theme:')) penalty += repeats * 0.5;
+        else penalty += repeats >= 3 ? repeats + 2 : repeats;
+      }
+      const score = entry.score / 2 ** Math.min(6, penalty);
+      if (score > bestScore) {
+        best = j;
+        bestScore = score;
+      }
+    }
+    if (best > i) ranked.splice(i, 0, ranked.splice(best, 1)[0]!);
+  }
 }
 
 /** A catalog such as New Releases promises a particular order to viewers. */
@@ -321,11 +396,14 @@ export function rankBrowseTitles(
   const scored = items.map((item, order) => {
     const eligible =
       (item.type === 'movie' || item.type === 'series') &&
+      !item.sport &&
       !taste.seen.has(`${item.type}:${item.id}`);
     return { item, order, score: eligible ? recommendationScore(item, taste, filteredGenre) : 0 };
   });
-  if (scored.every((entry, i) => i === 0 || scored[i - 1]!.score >= entry.score)) return items;
-  return scored.sort(byMatch).map((entry) => entry.item);
+  scored.sort(byMatch);
+  if (!filteredGenre) mixMatches(scored, taste, 24, false);
+  if (scored.every((entry, i) => entry.order === i)) return items;
+  return scored.map((entry) => entry.item);
 }
 
 /** A separate Library view. Unscored saved titles stay available in the original order. */
@@ -362,6 +440,7 @@ export function rankRecommendations(
       const previous = matches.get(title);
       if (!previous || score > previous.score) {
         matches.set(title, {
+          genre: pool.genre,
           item: enrichedTitle(item, title, taste.metadata),
           score,
           order: previous?.order ?? matches.size,
@@ -370,43 +449,6 @@ export function rankRecommendations(
     }
   }
   const ranked = Array.from(matches.values()).sort(byMatch);
-  // Break runs of similar titles when there is a comparably strong alternative.
-  const films = ranked.filter((match) => match.item.type === 'movie');
-  const series = ranked.filter((match) => match.item.type === 'series');
-  const result: MetaPreview[] = [];
-  let filmIndex = 0;
-  let seriesIndex = 0;
-  while (result.length < Math.floor(limit) && result.length < ranked.length) {
-    const film = films[filmIndex];
-    const show = series[seriesIndex];
-    let best: ScoredTitle;
-    if (!film) best = show!;
-    else if (!show) best = film;
-    else {
-      // Keep both formats in sight when both have relevant titles.
-      const last = result[result.length - 1]?.type;
-      if (last && last === result[result.length - 2]?.type) best = last === 'movie' ? show : film;
-      else best = byMatch(film, show) <= 0 ? film : show;
-    }
-    const movie = best.item.type === 'movie';
-    const group = movie ? films : series;
-    const index = movie ? filmIndex : seriesIndex;
-    const last = result.slice(-2);
-    const repetitive = (m: MetaPreview) =>
-      last.length === 2 && last.every((prev) => prev.genres[0] && prev.genres[0] === m.genres[0]);
-    if (repetitive(best.item)) {
-      const other = group.findIndex(
-        (m, i) => i > index && m.score >= best.score * 0.65 && !repetitive(m.item),
-      );
-      if (other > index) {
-        // Lift the alternative without changing the order of the remaining matches.
-        best = group.splice(other, 1)[0]!;
-        group.splice(index, 0, best);
-      }
-    }
-    result.push(best.item);
-    if (movie) filmIndex++;
-    else seriesIndex++;
-  }
-  return result;
+  mixMatches(ranked, taste, Math.min(60, Math.floor(limit)), true);
+  return ranked.slice(0, limit).map((entry) => entry.item);
 }

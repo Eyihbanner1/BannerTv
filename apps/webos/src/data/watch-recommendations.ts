@@ -47,7 +47,14 @@ export function useWatchRecommendations(
   const pages = useMemo(
     () =>
       board && taste
-        ? recommendationPages(board, taste.genres, addons, leaveOut, !!taste.seeds?.length)
+        ? recommendationPages(
+            board,
+            taste.genres,
+            addons,
+            leaveOut,
+            !!taste.seeds?.length,
+            taste.asOf,
+          )
         : [],
     [board, taste, addons, leaveOut],
   );
