@@ -17,13 +17,13 @@ type ProviderIds = Record<Platform, readonly number[]>;
 // sold through a third party such as an Amazon or Apple TV channel.
 const paramountPlan =
   /^paramount(?:\+| plus)(?: (?:premium|essential|standard|basic|with ads|with showtime))?$/i;
-async function providersFor(q: ReleaseQuery, get: Get): Promise<ProviderIds> {
+async function providersFor(q: ReleaseQuery, get: Get): Promise<ProviderIds | undefined> {
   if (!q.selected.includes('paramount') || q.mode === 'network') return services;
   const directory = await get({
     path: q.type === 'movie' ? 'watch/providers/movie' : 'watch/providers/tv',
     query: 'language=en-US&watch_region=' + q.country,
   }).catch(() => undefined);
-  if (directory?.status !== 200) return services;
+  if (directory?.status !== 200 || !Array.isArray(object(directory.data).results)) return;
   const ids = new Set<number>(services.paramount);
   for (const p of rows(object(directory.data).results)) {
     const id = p.provider_id;
@@ -341,7 +341,8 @@ function withinYear(date: string, year: string) {
 }
 export async function catalogue(q: ReleaseQuery, get: Get, schedule?: Schedule) {
   const timed = q.mode === 'leaving' || q.mode === 'arrivals';
-  const ids = timed ? services : await providersFor(q, get);
+  const regional = timed ? services : await providersFor(q, get);
+  const ids = regional ?? services;
   let candidates: { id: number; event?: ScheduleRow }[] = [];
   let more: boolean,
     partial = false;
@@ -389,7 +390,9 @@ export async function catalogue(q: ReleaseQuery, get: Get, schedule?: Schedule) 
   });
   if (partial && !items.length) return;
   if (q.mode === 'returning' || timed) items.sort((a, b) => a.released.localeCompare(b.released));
-  return { items, more, partial };
+  // The default IDs may still return valid offers during a directory
+  // outage. Even an empty fallback must stay retryable on the TV and edge.
+  return { items, more, partial: partial || !regional };
 }
 
 export type ScheduleGet = (path: string) => Promise<unknown>;

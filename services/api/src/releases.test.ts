@@ -158,6 +158,7 @@ describe('release calendar', () => {
         }
         return { status: 200, data: movie };
       });
+      expect(result?.partial).toBe(true);
       expect(result?.items[0]?.platforms).toEqual(['netflix']);
     }
   });
