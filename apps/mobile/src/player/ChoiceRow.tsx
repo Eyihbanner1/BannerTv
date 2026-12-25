@@ -39,7 +39,12 @@ export function ChoiceRow({
       accessibilityLabel={
         accessibilityLabel ?? [label, chip, line].filter((part) => !!part).join(', ')
       }
-      style={({ pressed }) => [styles.row, pressed && styles.pressed, dim && styles.dim]}
+      style={({ pressed }) => [
+        styles.row,
+        selected && styles.selected,
+        pressed && styles.pressed,
+        dim && styles.dim,
+      ]}
     >
       <View style={styles.tick}>
         {selected ? (
@@ -120,23 +125,24 @@ const styles = StyleSheet.create({
     minHeight: touch.min,
     paddingVertical: space.s,
     paddingRight: space.m,
-    borderRadius: radius.m,
+    borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
   },
+  selected: { backgroundColor: colors.selected },
   pressed: { backgroundColor: colors.surface2 },
   dim: { opacity: 0.5 },
   tick: { width: 32, alignItems: 'center' },
   text: { flex: 1 },
   top: { flexDirection: 'row', alignItems: 'center' },
   label: { ...type.label, fontWeight: '500', color: colors.textSoft, flexShrink: 1 },
-  labelSelected: { fontWeight: '700', color: colors.text },
+  labelSelected: { fontWeight: '700', color: colors.prismTop },
   chip: {
     ...type.small,
     fontWeight: '700',
     color: colors.text,
     backgroundColor: 'rgba(241, 237, 255, 0.1)',
-    borderRadius: radius.s,
+    borderRadius: radius.l,
     paddingHorizontal: space.s,
     paddingVertical: 2,
     marginLeft: space.s,
@@ -150,7 +156,7 @@ const styles = StyleSheet.create({
     paddingLeft: 32,
     marginBottom: space.xs,
   },
-  headingText: { ...type.label, color: colors.text, flexShrink: 1 },
+  headingText: { ...type.label, color: colors.prismTop, flexShrink: 1 },
   aside: { ...type.small, color: colors.textMuted, marginLeft: space.s, flexShrink: 1 },
   backRow: { flexDirection: 'row', alignItems: 'center', marginBottom: space.s },
   back: {

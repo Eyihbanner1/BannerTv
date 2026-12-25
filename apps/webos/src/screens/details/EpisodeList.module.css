@@ -17,6 +17,7 @@
   padding: 8px;
   border-radius: 16px;
   display: flex;
+  background: var(--bt-sheet-box);
 }
 
 .focused {
@@ -54,6 +55,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-size: 26px;
 }
 
 .date,
@@ -106,7 +108,7 @@
   left: 0;
   height: 6px;
   border-radius: 3px;
-  background: var(--bt-accent);
+  background: var(--bt-focus);
 }
 
 /* A tick in a dark disc on episodes already seen. */

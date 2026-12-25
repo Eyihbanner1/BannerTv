@@ -25,6 +25,7 @@
   margin-bottom: 24px;
   text-align: right;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .table th,
 .table td {
@@ -43,8 +44,8 @@
   width: 315px;
 }
 .table thead {
-  background: var(--bt-surface-2);
-  color: var(--bt-text-subtle);
+  background: var(--bt-selected);
+  color: var(--bt-focus);
 }
 .table tbody th {
   font-weight: 650;
@@ -79,4 +80,8 @@
 .trial > :first-child {
   width: 460px;
   margin-right: 48px;
+}
+
+.table tbody tr:nth-child(even) {
+  background: var(--bt-sheet-box);
 }

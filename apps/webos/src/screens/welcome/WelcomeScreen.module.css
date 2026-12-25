@@ -7,7 +7,7 @@
   height: 1080px;
   z-index: 50;
   overflow: hidden;
-  background: var(--bt-bg);
+  background: var(--bt-stage);
 }
 
 /* The logo's violet, as light falling from the top right. */
@@ -19,9 +19,9 @@
   height: 1100px;
   background: radial-gradient(
     closest-side,
-    rgba(123, 77, 255, 0.32),
-    rgba(75, 35, 200, 0.12) 55%,
-    rgba(11, 8, 21, 0)
+    rgba(172, 134, 255, 0.24),
+    rgba(105, 65, 184, 0.1) 55%,
+    transparent
   );
 }
 
@@ -41,6 +41,7 @@
 .title {
   margin-bottom: 24px;
   font: var(--bt-text-display);
+  letter-spacing: -1.6px;
 }
 
 .lead {
@@ -58,9 +59,10 @@
   margin-bottom: 56px;
   padding: 28px 36px;
   border-left: 6px solid var(--bt-accent);
-  border-radius: 16px;
-  background: var(--bt-surface-1);
+  border-radius: 24px;
+  background: var(--bt-glass);
   color: var(--bt-text-muted);
+  box-shadow: var(--bt-edge);
 }
 
 .noticeTitle {
@@ -81,14 +83,15 @@
   width: 400px;
   /* The last button's own margin makes up the bottom. */
   padding: 32px 32px 12px;
-  border-radius: 16px;
-  background: var(--bt-surface-1);
+  border-radius: 28px;
+  background: var(--bt-panel);
+  box-shadow: var(--bt-edge);
 }
 
 .accountTitle {
   margin-bottom: 12px;
   font: var(--bt-text-label);
-  color: var(--bt-text);
+  color: var(--bt-focus);
 }
 
 .accountLead {

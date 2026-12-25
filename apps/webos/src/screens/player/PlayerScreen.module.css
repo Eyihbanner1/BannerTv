@@ -50,7 +50,7 @@
   width: 1920px;
   height: 1080px;
   object-fit: cover;
-  opacity: 0.55;
+  opacity: 0.78;
 }
 
 .waiting::after {
@@ -60,7 +60,7 @@
   left: 0;
   width: 1920px;
   height: 1080px;
-  background: linear-gradient(0deg, rgba(11, 8, 21, 0.9) 0%, rgba(11, 8, 21, 0) 55%);
+  background: var(--bt-art-shade);
 }
 
 .shimmer {
@@ -145,12 +145,13 @@
   margin: 0;
   padding: 20px 32px;
   box-sizing: border-box;
-  border-radius: 16px;
-  background: rgba(11, 8, 21, 0.85);
+  border-radius: 28px;
+  background: var(--bt-glass);
   color: var(--bt-text);
   font: var(--bt-text-body);
   text-align: center;
   z-index: 2;
+  box-shadow: var(--bt-edge);
 }
 
 /*
@@ -166,7 +167,7 @@
   padding: 16px 28px;
   box-sizing: border-box;
   border-radius: 24px;
-  background: rgba(18, 14, 32, 0.86);
+  background: var(--bt-glass);
   border: 2px solid rgba(255, 255, 255, 0.16);
   z-index: 2;
 }
@@ -197,7 +198,7 @@
 .skipPlayed {
   height: 100%;
   border-radius: 3px;
-  background: var(--bt-accent);
+  background: var(--bt-focus);
 }
 
 /* Controls fade rather than unmount, so focus can land on them at once. */
@@ -232,7 +233,7 @@
   left: 0;
   width: 1920px;
   height: 300px;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0) 100%);
+  background: linear-gradient(180deg, rgba(6, 4, 12, 0.94), rgba(6, 4, 12, 0.54) 52%, transparent);
 }
 
 .backButton {
@@ -255,12 +256,14 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  letter-spacing: -0.9px;
+  text-shadow: 0 3px 16px rgba(0, 0, 0, 0.4);
 }
 
 .subtitle {
   margin: 4px 0 0;
   font: var(--bt-text-body);
-  color: var(--bt-text-muted);
+  color: #e1d9f2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -275,9 +278,11 @@
   margin-right: 12px;
   padding: 2px 14px;
   border: 2px solid rgba(255, 255, 255, 0.38);
-  border-radius: 8px;
+  border-radius: 24px;
   font: var(--bt-text-label);
-  color: var(--bt-text-muted);
+  color: var(--bt-text);
+  background: rgba(22, 18, 36, 0.62);
+  border-color: rgba(255, 255, 255, 0.22);
 }
 
 .sportHealth {
@@ -319,7 +324,7 @@
 .endsAt {
   margin: 4px 0 0;
   font: var(--bt-text-label);
-  color: var(--bt-text-muted);
+  color: var(--bt-focus);
 }
 
 /* The bottom: the seek bar, the transport, then the tools. */
@@ -329,12 +334,18 @@
   left: 0;
   width: 1920px;
   height: 520px;
-  background: linear-gradient(0deg, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0) 100%);
+  background: linear-gradient(
+    0deg,
+    rgba(6, 4, 12, 0.98),
+    rgba(6, 4, 12, 0.78) 45%,
+    rgba(6, 4, 12, 0.49) 74%,
+    transparent
+  );
 }
 
 .seek {
   position: absolute;
-  top: 152px;
+  top: 136px;
   left: var(--bt-safe-x);
   width: 1728px;
   display: flex;
@@ -342,11 +353,11 @@
   height: 64px;
   padding: 0 16px;
   box-sizing: border-box;
-  border-radius: 16px;
+  border-radius: 36px;
 }
 
 .seekFocused {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--bt-glass);
   box-shadow: var(--bt-focus-ring);
 }
 
@@ -356,6 +367,8 @@
   color: var(--bt-text);
   text-align: center;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
 }
 
 .timeLeft {
@@ -408,7 +421,7 @@
   left: 0;
   height: 100%;
   border-radius: 4px;
-  background: var(--bt-accent);
+  background: var(--bt-focus);
 }
 
 .scrubbed {
@@ -426,7 +439,9 @@
   margin: -14px 0 0 -14px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  box-shadow:
+    0 0 0 4px var(--bt-selected),
+    0 2px 8px rgba(0, 0, 0, 0.5);
 }
 
 /* The time under the Magic Remote pointer, above the bar. */
@@ -453,7 +468,7 @@
 /* Five places 170 px apart, centred on Play and Pause. */
 .transport {
   position: absolute;
-  top: 228px;
+  top: 216px;
   left: 535px;
   width: 850px;
   height: 160px;
@@ -476,15 +491,19 @@
   height: 80px;
   margin: 14px auto 0;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(17, 14, 27, 0.72);
   color: var(--bt-text);
   transition: transform var(--bt-motion) ease-out;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.33);
 }
 
 .transportLarge .disc {
   width: 108px;
   height: 108px;
   margin-top: 0;
+  background: var(--bt-focus-fill);
+  color: var(--bt-on-focus);
+  box-shadow: 0 6px 28px rgba(0, 0, 0, 0.36);
 }
 
 /* Wider than the button, but only the button takes the pointer: each slot is its own. */
@@ -562,7 +581,7 @@
 /* The tools, centred under the transport, each saying what is on now. */
 .tools {
   position: absolute;
-  top: 402px;
+  top: 404px;
   left: 0;
   width: 1920px;
   height: 60px;
@@ -579,11 +598,12 @@
   box-sizing: border-box;
   border: 2px solid rgba(255, 255, 255, 0.16);
   border-radius: 30px;
-  background: rgba(18, 14, 32, 0.78);
+  background: var(--bt-chip);
   font: var(--bt-text-label);
   line-height: 56px;
   color: var(--bt-text);
   vertical-align: top;
+  border-color: rgba(255, 255, 255, 0.2);
 }
 
 .chip svg {
@@ -600,7 +620,7 @@
 
 .chipValue {
   font-weight: 500;
-  color: var(--bt-text-muted);
+  color: var(--bt-focus);
 }
 
 /* A dimmed tool says why all the time, in place of a value, so the row never changes width. */
@@ -677,9 +697,11 @@
   width: 760px;
   padding: 32px;
   box-sizing: border-box;
-  border-radius: 24px;
-  background: rgba(11, 8, 21, 0.92);
-  box-shadow: 0 24px 96px rgba(0, 0, 0, 0.6);
+  border-radius: 32px;
+  background: var(--bt-glass);
+  box-shadow:
+    var(--bt-edge),
+    0 24px 96px rgba(0, 0, 0, 0.6);
   z-index: 3;
 }
 
@@ -696,7 +718,7 @@
 .upNextLabel {
   margin: 0;
   font: var(--bt-text-label);
-  color: var(--bt-text-subtle);
+  color: var(--bt-focus);
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
@@ -727,7 +749,7 @@
  */
 .skipInControls {
   position: absolute;
-  top: 56px;
+  top: 40px;
   right: var(--bt-safe-x);
 }
 
@@ -736,14 +758,14 @@
   position: absolute;
   right: var(--bt-safe-x);
   bottom: 96px;
-  border-radius: 16px;
+  border-radius: 40px;
   box-shadow: 0 16px 64px rgba(0, 0, 0, 0.5);
   z-index: 3;
 }
 
 .problemTitle {
   margin: 0 0 24px;
-  font: var(--bt-text-heading);
+  font: var(--bt-text-title);
 }
 
 .problemMessage {
@@ -758,4 +780,12 @@
 
 .problemActions > div {
   margin: 0 20px 20px 0;
+}
+
+.transportLarge.transportFocused .disc {
+  background: var(--bt-focus-fill);
+  color: var(--bt-on-focus);
+}
+.transportLarge.transportFocused .disc::after {
+  border-width: 6px;
 }

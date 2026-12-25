@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { FIRST_ROW, mockAddons, SERIES_ROW } from './addons';
-import { readKv, seedStreamAddon } from './play';
+import { mockPlayback, readKv, seedStreamAddon } from './play';
 import { APP_URL, expectFocus, expectFocusLabel, press, pressBack, watchErrors } from './tv';
 
 const CONTINUE_ROW = 'home-continue';
@@ -45,6 +45,8 @@ test('My List shows as a row under Continue Watching, and Home rows moves it and
     ],
     kv: { library: LIBRARY },
   });
+  // A longer traversal can reach the background refresh of the seeded stream manifest.
+  const mock = await mockPlayback(page);
   await page.goto(APP_URL);
   await expectFocus(page, `${CONTINUE_ROW}-tile-0`);
   const rows = page.locator('main [data-row-key]');
@@ -103,6 +105,7 @@ test('My List shows as a row under Continue Watching, and Home rows moves it and
   // Kept to resume: the series still has its place.
   const saved = (await readKv(page, 'progress')) as { videoId: string }[] | undefined;
   expect(saved?.[0]?.videoId).toBe(`${SERIES}:1:2`);
+  expect(mock.streams).toEqual([]);
   expect(errors).toEqual([]);
 });
 

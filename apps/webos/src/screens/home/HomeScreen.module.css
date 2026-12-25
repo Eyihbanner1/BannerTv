@@ -7,7 +7,9 @@
 }
 
 .rows {
-  height: 540px;
+  /* Leave the top of the next row in reach of the Magic Remote pointer. */
+  --bt-row-bottom: 16px;
+  height: 518px;
   overflow: hidden;
 }
 

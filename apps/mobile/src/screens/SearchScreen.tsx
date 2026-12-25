@@ -1,3 +1,4 @@
+import { PageGlow } from '../ui/PageGlow';
 import {
   type CatalogSource,
   type DiscoverSource,
@@ -796,6 +797,7 @@ export function SearchScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + space.m }]}>
+      <PageGlow />
       <Text style={styles.title} accessibilityRole="header">
         {t('phone.tabs.search')}
       </Text>
@@ -892,13 +894,16 @@ const styles = StyleSheet.create({
   title: { ...type.display, color: colors.text, paddingHorizontal: gutter, marginBottom: 14 },
   field: {
     marginHorizontal: gutter,
-    minHeight: touch.min,
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: colors.surface2,
-    borderRadius: 14,
+    backgroundColor: colors.control,
+    borderRadius: 32,
     paddingLeft: 14,
+    borderColor: colors.line,
+    borderWidth: 1,
+    paddingRight: 6,
   },
   input: { flex: 1, ...type.body, fontSize: 16, fontWeight: '600', color: colors.text },
   clearText: {
@@ -913,8 +918,15 @@ const styles = StyleSheet.create({
   section: { paddingHorizontal: gutter, paddingTop: space.m, gap: space.m },
   sectionHeader: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
   sectionTitle: { ...type.heading, color: colors.text, flexShrink: 1 },
-  sectionTag: { ...type.small, color: colors.textSubtle, flexShrink: 1 },
-  result: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: radius.m },
+  sectionTag: { ...type.small, color: colors.prismTop, flexShrink: 1 },
+  result: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    borderRadius: radius.l,
+    backgroundColor: colors.surface1,
+    padding: 8,
+  },
   placeholder: { opacity: 0.6 },
   poster: {
     width: phone.resultPosterW,
@@ -922,7 +934,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.m,
     backgroundColor: colors.surface2,
   },
-  resultText: { flex: 1, gap: space.xs },
+  resultText: { flex: 1, gap: space.xs, paddingRight: 4 },
   resultName: { ...type.body, fontSize: 16, fontWeight: '700', color: colors.text },
   resultFacts: { ...type.meta, color: colors.textMuted },
   more: { alignSelf: 'flex-start', paddingHorizontal: 0 },
@@ -934,6 +946,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.s,
     borderRadius: radius.m,
+    backgroundColor: colors.surface1,
+    paddingHorizontal: 14,
   },
   foldText: { ...type.label, fontSize: 16, color: colors.text, flex: 1 },
   help: { padding: space.xl, gap: space.m, alignItems: 'flex-start' },
@@ -943,8 +957,15 @@ const styles = StyleSheet.create({
   genres: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   small: { ...type.small, color: colors.textSubtle },
   recent: { padding: gutter, gap: space.xs },
-  heading: { ...type.heading, color: colors.text, marginBottom: space.s },
-  recentRow: { flexDirection: 'row', alignItems: 'center', gap: space.m, minHeight: touch.min },
+  heading: { ...type.heading, color: colors.prismTop, marginBottom: space.s },
+  recentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.m,
+    minHeight: touch.min,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
+  },
   pressed: { opacity: 0.6 },
   recentText: { ...type.body, color: colors.text },
   clear: { alignSelf: 'flex-start', paddingHorizontal: 0 },

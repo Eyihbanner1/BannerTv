@@ -5,10 +5,11 @@
   max-width: 560px;
   margin-right: 20px;
   padding: 10px 64px 12px 28px;
-  border-radius: 16px;
-  background: var(--bt-surface-2);
+  border-radius: 20px;
+  background: var(--bt-panel);
   white-space: nowrap;
   transition: transform var(--bt-motion) ease-out;
+  box-shadow: var(--bt-edge);
 }
 
 /* A small down chevron. */
@@ -33,7 +34,8 @@
 .label {
   display: block;
   font: var(--bt-text-label);
-  color: var(--bt-text-subtle);
+  color: var(--bt-focus);
+  font-size: 21px;
 }
 
 .value {
@@ -42,4 +44,5 @@
   color: var(--bt-text);
   overflow: hidden;
   text-overflow: ellipsis;
+  font-weight: 700;
 }

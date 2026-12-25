@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 12,
     overflow: 'hidden',
   },
-  fill: { height: phone.progress, backgroundColor: colors.accent },
+  fill: { height: phone.progress, backgroundColor: colors.prismTop },
   caption: { paddingTop: 6, gap: 1 },
   name: { ...type.label, color: colors.text },
   note: { ...type.meta, color: colors.textMuted },

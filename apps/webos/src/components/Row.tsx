@@ -293,7 +293,7 @@ export const Row = memo(function Row(props: RowProps) {
           {title}
           {tag && <span className={styles.tag}>{tag}</span>}
         </h2>
-        <div className={`${styles.viewport} ${styles[shape]}`}>
+        <div className={`${styles.viewport} ${extras ? styles.continueWatching : styles[shape]}`}>
           {error ? (
             <div className={styles.message}>
               <p>{error}</p>

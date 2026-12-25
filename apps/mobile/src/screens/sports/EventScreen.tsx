@@ -175,7 +175,8 @@ export function EventScreen({ event: opened }: { event: SportEvent }) {
       <View style={{ height: Math.round((width * 9) / 16) }}>
         <Artwork src={background} seed={event.key} style={StyleSheet.absoluteFill} />
         <LinearGradient
-          colors={['rgba(11,8,21,0.35)', 'rgba(11,8,21,0)', colors.bg]}
+          colors={['rgba(10,8,18,0.32)', 'rgba(10,8,18,0)', colors.bg]}
+          pointerEvents="none"
           locations={[0, 0.3, 1]}
           style={StyleSheet.absoluteFill}
         />
@@ -252,20 +253,31 @@ const styles = StyleSheet.create({
   back: {
     position: 'absolute',
     left: space.l,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: colors.scrim,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.control,
     alignItems: 'center',
     justifyContent: 'center',
+    borderColor: colors.line,
+    borderWidth: 1,
   },
   body: { paddingHorizontal: space.l, gap: space.s, marginTop: -space.xl },
   badges: { flexDirection: 'row', gap: space.l, marginBottom: space.s },
   badge: { width: 56, height: 56 },
-  competition: { ...type.label, color: colors.textSubtle },
+  competition: { ...type.label, color: colors.prismTop },
   name: { ...type.display, color: colors.text },
-  when: { ...type.body, color: colors.textMuted },
-  live: { ...type.label, color: '#FF6B86' },
+  when: { ...type.body, color: colors.textSoft, fontWeight: '700' },
+  live: {
+    ...type.label,
+    color: colors.text,
+    backgroundColor: '#BC163E',
+    borderRadius: 14,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    overflow: 'hidden',
+  },
   facts: { ...type.small, color: colors.textSubtle },
   actions: { gap: space.s, marginTop: space.m, marginBottom: space.s },
   wide: { alignSelf: 'stretch' },

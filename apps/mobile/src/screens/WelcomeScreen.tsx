@@ -1,3 +1,4 @@
+import { PageGlow } from '../ui/PageGlow';
 import { MAIN_PROFILE_ID } from '@bannertv/core';
 import { activeProfileId } from '@tv/data/profiles';
 import { accountSection, accountState, checkAccountSection, openAccount } from '@tv/data/sync';
@@ -52,6 +53,7 @@ export function WelcomeScreen() {
       ]}
     >
       <Image source={ICON} style={styles.icon} accessibilityIgnoresInvertColors />
+      <PageGlow />
       <Text style={styles.title} accessibilityRole="header">
         {t('welcome.title')}
       </Text>
@@ -87,16 +89,18 @@ export function WelcomeScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: space.xl, gap: space.l },
-  icon: { width: 72, height: 72, borderRadius: radius.l },
+  icon: { width: 72, height: 72, borderRadius: 24 },
   title: { ...type.display, color: colors.text },
   lead: { ...type.heading, color: colors.prismTop },
   body: { ...type.body, color: colors.textMuted },
   card: {
     backgroundColor: colors.surface1,
-    borderRadius: radius.l,
+    borderRadius: radius.xl,
     padding: space.l,
     gap: space.s,
+    borderColor: colors.line,
+    borderWidth: 1,
   },
-  cardTitle: { ...type.heading, color: colors.text },
+  cardTitle: { ...type.heading, color: colors.prismTop },
   buttons: { gap: space.m },
 });

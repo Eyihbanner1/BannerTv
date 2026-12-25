@@ -115,6 +115,9 @@ test("a kids profile's Settings has no app version or update check", async ({ pa
     askAtLaunch: false,
   });
   await openApp(page);
+  await expect(page.getByRole('button', { name: 'Discover' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Home rows' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Play / })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Settings' }).click();
   await expect(
     page.getByText('Grown-ups can change the settings from their own profile.'),

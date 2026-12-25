@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
   base: {
     minHeight: touch.min,
     paddingHorizontal: space.l,
-    borderRadius: 12,
+    borderRadius: 999,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
   playPressed: { backgroundColor: colors.textSoft },
   primary: { backgroundColor: colors.action },
   primaryPressed: { backgroundColor: colors.actionPressed },
-  secondary: { backgroundColor: colors.surface3 },
+  secondary: { backgroundColor: colors.surface2, borderColor: colors.line, borderWidth: 1 },
   quiet: { backgroundColor: 'transparent' },
   pressed: { opacity: 0.75 },
   disabled: { opacity: 0.45 },
@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.m,
-    backgroundColor: colors.surface2,
+    backgroundColor: colors.sheet,
   },
   rowPressed: { backgroundColor: colors.raised },
   // The title keeps close to half the row, and a long value ("As high as the phone shows")
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
   rowValue: {
     ...type.label,
     fontWeight: '500',
-    color: colors.textMuted,
+    color: colors.prismTop,
     flexShrink: 1,
     maxWidth: '50%',
     textAlign: 'right',

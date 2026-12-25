@@ -145,6 +145,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.l,
     paddingVertical: space.m,
     paddingHorizontal: space.l,
+    borderColor: colors.line,
+    borderWidth: 1,
   },
   text: { flex: 1, gap: 2 },
   name: { ...type.label, color: colors.text },
@@ -153,10 +155,10 @@ const styles = StyleSheet.create({
   iconButton: {
     width: 40,
     height: 40,
-    borderRadius: 20,
+    borderRadius: radius.xl,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surface3,
+    backgroundColor: colors.selected,
   },
   disabled: { opacity: 0.35 },
 });

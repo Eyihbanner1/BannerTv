@@ -123,7 +123,7 @@ export function StreamsScreen({ route }: { route: StreamsRoute }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   header: { paddingHorizontal: space.l, gap: space.m, paddingBottom: space.s },
-  name: { ...type.heading, color: colors.text },
-  sort: { alignSelf: 'flex-start' },
+  name: { ...type.heading, color: colors.text, fontWeight: '800' },
+  sort: { alignSelf: 'flex-start', borderRadius: 24 },
   note: { ...type.body, color: colors.danger },
 });

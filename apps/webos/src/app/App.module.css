@@ -39,6 +39,10 @@
   visibility: hidden;
 }
 
+.slot:not(.fullScreen) {
+  background: var(--bt-stage);
+}
+
 /* The player covers the rail as well: the slot reaches back to the screen's left edge.
    The section screen under it keeps its size, so going back does not lay it out again. */
 .fullScreen {

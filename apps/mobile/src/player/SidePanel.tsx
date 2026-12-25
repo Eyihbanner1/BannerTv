@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { OutlineIcon } from '../ui/icons';
-import { colors, radius, space, touch, type } from '../ui/theme';
+import { colors, space, touch, type } from '../ui/theme';
 import { drawsPanelBody } from './panel-body';
 
 /** How far the panel travels as it slides in from the right edge. */
@@ -215,8 +215,17 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: phone.sideSheetRadius,
     paddingLeft: space.xl,
     gap: 14,
+    borderLeftWidth: 1,
+    borderColor: colors.line,
   },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
+  },
   title: { ...type.heading, fontWeight: '800', color: colors.text, flexShrink: 1 },
   close: {
     width: touch.min,
@@ -231,16 +240,16 @@ const styles = StyleSheet.create({
   option: {
     minHeight: touch.min,
     paddingHorizontal: space.m,
-    borderRadius: radius.m,
+    borderRadius: 14,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.s,
   },
-  optionSelected: { backgroundColor: colors.raised },
+  optionSelected: { backgroundColor: colors.selected },
   optionPressed: { backgroundColor: colors.surface2 },
   optionDisabled: { opacity: 0.45 },
   optionText: { flex: 1, paddingVertical: space.xs },
   optionLabel: { ...type.label, fontWeight: '500', color: colors.textSoft },
-  optionLabelSelected: { fontWeight: '700', color: colors.text },
+  optionLabelSelected: { fontWeight: '700', color: colors.prismTop },
   optionDetail: { ...type.small, color: colors.textMuted },
 });

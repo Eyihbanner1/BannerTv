@@ -99,8 +99,8 @@ export function PinPad({
 const styles = StyleSheet.create({
   box: { alignItems: 'center', gap: space.l, padding: space.l },
   dots: { flexDirection: 'row', gap: space.l },
-  dot: { width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: colors.accent },
-  dotOn: { backgroundColor: colors.accent },
+  dot: { width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: colors.prismTop },
+  dotOn: { backgroundColor: colors.prismTop },
   message: { ...type.body, color: colors.danger, textAlign: 'center' },
   keys: { flexDirection: 'row', flexWrap: 'wrap', width: 264, gap: space.m },
   key: {
@@ -109,7 +109,9 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surface3,
+    backgroundColor: colors.surface1,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   keyPressed: { backgroundColor: colors.action },
   keyText: { ...type.title, color: colors.text },

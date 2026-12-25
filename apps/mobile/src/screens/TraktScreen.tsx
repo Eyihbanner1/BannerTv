@@ -179,9 +179,11 @@ const styles = StyleSheet.create({
   code: {
     gap: space.m,
     padding: space.l,
-    borderRadius: radius.l,
-    backgroundColor: colors.surface2,
+    borderRadius: radius.xl,
+    backgroundColor: colors.surface1,
     alignItems: 'stretch',
+    borderColor: colors.line,
+    borderWidth: 1,
   },
   help: { ...type.body, color: colors.textSoft },
   userCode: {
@@ -189,7 +191,7 @@ const styles = StyleSheet.create({
     fontSize: 36,
     lineHeight: 44,
     letterSpacing: 4,
-    color: colors.text,
+    color: colors.prismTop,
     textAlign: 'center',
     paddingVertical: space.s,
   },

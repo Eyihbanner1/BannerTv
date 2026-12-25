@@ -9,7 +9,7 @@
 
 .when {
   margin-bottom: 28px;
-  color: var(--bt-accent);
+  color: var(--bt-focus);
 }
 
 /* Buttons side by side; margins instead of flex gap for Chromium 68. */

@@ -72,9 +72,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
   type ViewStyle,
 } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBack, openPlayer, type PlayerRoute, remembersPlace } from '../nav/routes';
 import { localStorage } from '../runtime/web-globals';
@@ -183,6 +185,13 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
   const sportsEvent = route.event;
   const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
+  const { width, height, fontScale } = useWindowDimensions();
+  // Keep the title, captions and More reachable with a notch or large text.
+  // In compact layouts these same actions stay in More.
+  const wideControls =
+    width > height &&
+    width - Math.max(space.xl, insets.left) - Math.max(space.xl, insets.right) >=
+      640 * Math.max(1, fontScale);
   // The speed the session sets goes on to Android's player.
   const element = useMemo(() => new PhoneVideoElement(setPlayerRate), []);
   const finder = useMemo(
@@ -1173,6 +1182,17 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
           ]}
           pointerEvents="box-none"
         >
+          <LinearGradient
+            pointerEvents="none"
+            style={StyleSheet.absoluteFill}
+            colors={[
+              'rgba(6,4,12,0.88)',
+              'rgba(6,4,12,0.16)',
+              'rgba(6,4,12,0.13)',
+              'rgba(6,4,12,0.94)',
+            ]}
+            locations={[0, 0.37, 0.56, 1]}
+          />
           <View style={styles.top}>
             <Pressable
               onPress={goBack}
@@ -1193,6 +1213,40 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
               ) : null}
             </View>
             {state.live ? <Text style={styles.live}>{t('phone.live')}</Text> : null}
+            {wideControls && panel === null && !waiting && state.entry ? (
+              <>
+                {!state.live ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t('player.speed.title')}, ${t('player.speed.rate', { rate: state.rate || 1 })}`}
+                    style={({ pressed }) => [styles.shortcut, pressed && styles.pillPressed]}
+                    onPress={() => setPanel('speed')}
+                  >
+                    <Text style={styles.pillText}>
+                      {t('player.speed.rate', { rate: state.rate || 1 })}
+                    </Text>
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t('player.quality')}, ${qualityValue}`}
+                  style={({ pressed }) => [styles.shortcut, pressed && styles.pillPressed]}
+                  onPress={() => setPanel('quality')}
+                >
+                  <Text numberOfLines={1} style={styles.pillText}>
+                    {qualityValue}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('phone.sources')}
+                  style={({ pressed }) => [styles.iconButton, pressed && styles.pillPressed]}
+                  onPress={() => setPanel('streams')}
+                >
+                  <Icon name="layers" size={22} />
+                </Pressable>
+              </>
+            ) : null}
             <Pressable
               onPress={() => {
                 setTracksOpenings((count) => count + 1);
@@ -1239,7 +1293,7 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
                 accessibilityRole="button"
                 accessibilityLabel={t(playing ? 'phone.pauseLabel' : 'phone.playLabel')}
               >
-                <Icon name={playing ? 'pause' : 'play'} size={34} />
+                <Icon name={playing ? 'pause' : 'play'} size={40} color={colors.onPlay} />
               </Pressable>
               <Pressable
                 onPress={() => {
@@ -1702,15 +1756,17 @@ const styles = StyleSheet.create({
   waitLine: { ...type.body, color: colors.textMuted, textAlign: 'center' },
   problem: {
     maxWidth: 520,
-    backgroundColor: colors.surface2,
-    borderRadius: radius.l,
+    backgroundColor: colors.glass,
+    borderRadius: 24,
     padding: space.xl,
     gap: space.s,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   problemTitle: { ...type.title, color: colors.text },
   problemText: { ...type.body, color: colors.textMuted },
   problemButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, marginTop: space.s },
-  controls: { backgroundColor: colors.playerDim, justifyContent: 'space-between' },
+  controls: { justifyContent: 'space-between' },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.s, paddingTop: space.m },
   iconButton: {
     width: touch.min,
@@ -1718,45 +1774,73 @@ const styles = StyleSheet.create({
     borderRadius: touch.min / 2,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: colors.control,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   disabled: { opacity: 0.45 },
   titles: { flex: 1, marginLeft: space.xs },
-  title: { ...type.body, fontSize: 16, fontWeight: '700', color: colors.text },
-  subtitle: { ...type.small, color: colors.textMuted },
+  title: { ...type.body, fontSize: 18, fontWeight: '800', color: colors.text },
+  subtitle: { ...type.small, color: colors.textSoft },
   live: {
     ...type.label,
     color: colors.text,
     backgroundColor: '#D7263D',
     paddingHorizontal: space.s,
-    borderRadius: radius.s,
+    borderRadius: 14,
     overflow: 'hidden',
+    paddingVertical: 3,
   },
   // Calm controls: line glyphs, no fills, and one soft circle behind Play.
-  middle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 88 },
+  middle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 0,
+    width: '100%',
+    maxWidth: 380,
+    alignSelf: 'center',
+  },
   skipButton: {
     width: touch.skip,
     height: touch.skip,
     borderRadius: touch.skip / 2,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: colors.control,
+    borderWidth: 1,
+    borderColor: colors.barBuffer,
   },
   playButton: {
     width: touch.playBig,
     height: touch.playBig,
     borderRadius: touch.playBig / 2,
-    backgroundColor: colors.controlPress,
+    backgroundColor: colors.playFill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  playPressed: { backgroundColor: colors.barBuffer },
+  playPressed: { backgroundColor: colors.prismTop },
   bottom: { gap: space.xs },
+  shortcut: {
+    minWidth: touch.min,
+    minHeight: touch.min,
+    maxWidth: 116,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space.m,
+    backgroundColor: colors.control,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
   pill: {
     minHeight: 36,
     justifyContent: 'center',
     paddingHorizontal: 14,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.barBuffer,
+    borderColor: colors.line,
+    backgroundColor: colors.control,
   },
   pillPressed: { backgroundColor: colors.controlPress },
   // Skip intro: quiet, as the controls are: a dark pill with a fine edge, no fill colour.
@@ -1767,8 +1851,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.l,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.barBuffer,
-    backgroundColor: colors.scrim,
+    borderColor: colors.prismTop,
+    backgroundColor: colors.glass,
   },
   skipPillPressed: { backgroundColor: colors.controlPress },
   skipPillText: { ...type.label, color: colors.text },
@@ -1779,22 +1863,26 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: space.xl,
     width: 320,
-    backgroundColor: colors.surface2,
-    borderRadius: radius.l,
+    backgroundColor: colors.glass,
+    borderRadius: 22,
     padding: space.l,
     gap: space.xs,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
-  upNextTitle: { ...type.small, color: colors.accent },
+  upNextTitle: { ...type.small, color: colors.prismTop, fontWeight: '700' },
   upNextLine: { ...type.label, color: colors.text },
   upNextButtons: { flexDirection: 'row', gap: space.s, marginTop: space.s },
   toast: {
     position: 'absolute',
     top: space.xl,
     alignSelf: 'center',
-    backgroundColor: colors.surface2,
+    backgroundColor: colors.glass,
     borderRadius: radius.pill,
     paddingHorizontal: space.l,
     paddingVertical: space.s,
+    borderWidth: 1,
+    borderColor: colors.line,
   },
   toastText: { ...type.label, color: colors.text, textAlign: 'center' },
   toastHint: { ...type.small, color: colors.textMuted, textAlign: 'center' },

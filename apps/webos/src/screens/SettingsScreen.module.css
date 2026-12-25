@@ -23,8 +23,9 @@
 
 .heading {
   margin-bottom: 24px;
-  color: var(--bt-text-subtle);
+  color: var(--bt-focus);
   font: var(--bt-text-label);
+  letter-spacing: 0.8px;
 }
 
 .later {
@@ -47,4 +48,63 @@
   top: 104px;
   left: calc(var(--bt-content-inset) + 736px);
   width: 640px;
+}
+
+/* Group the rows, leaving exactly the same hit boxes and remote order. */
+.left > [role='button'],
+.right > [role='button'] {
+  padding-left: 24px;
+  padding-right: 24px;
+  border-radius: 14px;
+}
+
+.left > [role='button']:not([data-focused='true']),
+.right > [role='button']:not([data-focused='true']) {
+  box-shadow: none;
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.arrow {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  margin: 0 8px 0 16px;
+  border-top: 3px solid currentColor;
+  border-right: 3px solid currentColor;
+  transform: rotate(45deg);
+  opacity: 0.72;
+}
+
+.toggle {
+  flex: none;
+  width: 48px;
+  height: 26px;
+  margin-left: 12px;
+  padding: 4px;
+  background: rgba(0, 0, 0, 0.48);
+  box-shadow: var(--bt-edge);
+  border-radius: 15px;
+}
+
+.toggle::after {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--bt-text);
+}
+
+.on {
+  background: var(--bt-focus);
+}
+
+.on::after {
+  margin-left: auto;
+  background: var(--bt-on-focus);
 }

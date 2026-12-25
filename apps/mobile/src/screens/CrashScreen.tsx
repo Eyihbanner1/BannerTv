@@ -80,7 +80,7 @@ function CrashCard({ error }: { error: Error }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: gutter, gap: space.l },
-  title: { ...type.display, color: colors.text },
+  title: { ...type.display, color: colors.prismTop },
   lead: { ...type.body, color: colors.textMuted },
   buttons: { gap: space.m, marginTop: space.s },
   note: { ...type.meta, color: colors.textMuted },

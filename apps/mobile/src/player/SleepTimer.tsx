@@ -3,7 +3,7 @@ import { formatClock } from '@tv/player/media';
 import { useTranslation } from 'react-i18next';
 import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button } from '../ui/Button';
-import { colors, radius, space, type } from '../ui/theme';
+import { colors, space, type } from '../ui/theme';
 import { PanelOption } from './SidePanel';
 import { sleepMinutesLeft } from './time-left';
 import { useNow } from './use-now';
@@ -174,12 +174,14 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: space.xl,
     width: 320,
-    backgroundColor: colors.surface2,
-    borderRadius: radius.l,
+    backgroundColor: colors.glass,
+    borderRadius: 22,
     padding: space.l,
     gap: space.xs,
+    borderColor: colors.line,
+    borderWidth: 1,
   },
-  kicker: { ...type.small, color: colors.accent },
+  kicker: { ...type.small, color: colors.prismTop, fontWeight: '700' },
   warningTitle: { ...type.label, color: colors.text },
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, marginTop: space.s },
   asleep: {

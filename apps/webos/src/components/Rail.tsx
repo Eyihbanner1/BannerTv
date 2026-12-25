@@ -1,9 +1,10 @@
 import { FocusContext, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { currentSection, openSection, router } from '../app/router';
+import { currentSection, openSection, router, topRoute } from '../app/router';
 import { useVisibleSections } from '../app/sections';
 import markUrl from '../../../../brand/logo/bannertv-mark.svg';
+import wordmarkUrl from '../../../../brand/logo/bannertv-lockup-horizontal.svg';
 import { activeProfile, profiles, profileSwitcher } from '../data/profiles';
 import { RAIL_PROFILE_FOCUS_KEY } from '../screens/profiles/ProfilePicker';
 import { Avatar } from './Avatar';
@@ -20,6 +21,7 @@ export const RAIL_FOCUS_KEY = 'rail';
 export function Rail() {
   const { t } = useTranslation();
   const section = useSyncExternalStore(router.subscribe, () => currentSection());
+  const onHome = useSyncExternalStore(router.subscribe, () => topRoute().name === 'home');
   const sections = useVisibleSections();
   const { profiles: list } = useSyncExternalStore(profiles.subscribe, profiles.get);
   // With one profile there is nobody to switch to, so no avatar.
@@ -39,23 +41,29 @@ export function Rail() {
         className={hasFocusedChild ? `${styles.rail} ${styles.expanded}` : styles.rail}
       >
         <div className={styles.backdrop} />
-        <img className={styles.logo} src={markUrl} alt="BannerTV" />
-        {sections.map((item) => (
-          <Pressable
-            key={item}
-            focusKey={`rail-${item}`}
-            label={t(`rail.${item}`)}
-            className={item === section ? `${styles.item} ${styles.active}` : styles.item}
-            focusedClassName={styles.focused}
-            onPress={() => {
-              if (item === section) void setFocus('content');
-              else openSection(item);
-            }}
-          >
-            <RailIcon section={item} />
-            <span className={styles.label}>{t(`rail.${item}`)}</span>
-          </Pressable>
-        ))}
+        <img
+          className={styles.logo}
+          src={onHome || hasFocusedChild ? wordmarkUrl : markUrl}
+          alt="BannerTV"
+        />
+        <div className={styles.sections}>
+          {sections.map((item) => (
+            <Pressable
+              key={item}
+              focusKey={`rail-${item}`}
+              label={t(`rail.${item}`)}
+              className={item === section ? `${styles.item} ${styles.active}` : styles.item}
+              focusedClassName={styles.focused}
+              onPress={() => {
+                if (item === section) void setFocus('content');
+                else openSection(item);
+              }}
+            >
+              <RailIcon section={item} />
+              <span className={styles.label}>{t(`rail.${item}`)}</span>
+            </Pressable>
+          ))}
+        </div>
         {profile && (
           <Pressable
             focusKey={RAIL_PROFILE_FOCUS_KEY}

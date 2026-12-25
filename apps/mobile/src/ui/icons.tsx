@@ -47,6 +47,8 @@ const PATHS = {
 
 /** Line glyphs for the tab bar and the player's calm controls, drawn on the same grid. */
 const STROKES = {
+  info: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 11v5m0-9v.2',
+  rows: 'M3 6h5m4 0h9M3 17h10m4 0h4M8 3v6m9 5v6',
   home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-4-4',
   sports: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 3v18M3 12h18',

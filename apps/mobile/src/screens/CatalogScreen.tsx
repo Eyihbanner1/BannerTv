@@ -224,7 +224,7 @@ export function CatalogScreen({ route }: { route?: CatalogRoute }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  pickers: { gap: space.s, paddingBottom: space.m },
+  pickers: { gap: space.s, paddingBottom: 12 },
   spinner: { padding: space.xl },
   error: { padding: space.l, gap: space.s, alignItems: 'flex-start' },
   muted: { ...type.body, color: colors.textMuted },

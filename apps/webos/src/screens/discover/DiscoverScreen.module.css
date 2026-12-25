@@ -11,12 +11,14 @@
   align-items: center;
   height: 200px;
   padding: 40px var(--bt-safe-x) 0 var(--bt-content-inset);
+  box-shadow: inset 0 -1px 0 var(--bt-sheet-line);
 }
 
 .title {
   flex: none;
   margin-right: 56px;
   font: var(--bt-text-title);
+  letter-spacing: -1px;
 }
 
 .pickers {

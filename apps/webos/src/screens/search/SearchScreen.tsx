@@ -60,6 +60,7 @@ import { openDetails } from '../home/Hero';
 import { SportsResults } from './SportsResults';
 import { TmdbLogo } from './TmdbLogo';
 import styles from './SearchScreen.module.css';
+import { RailIcon } from '../../components/RailIcon';
 
 /** Searching starts once typing pauses this long. */
 const TYPING_PAUSE_MS = 500;
@@ -829,6 +830,9 @@ export function SearchScreen() {
       <div className={styles.header}>
         <h1 className={styles.title}>{t('rail.search')}</h1>
         <div className={styles.field}>
+          <span className={styles.searchIcon}>
+            <RailIcon section="search" />
+          </span>
           <TextField
             focusKey={SEARCH_FIELD}
             label={t('search.label')}

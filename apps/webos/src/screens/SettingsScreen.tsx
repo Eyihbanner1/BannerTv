@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { MAIN_PROFILE_ID } from '@bannertv/core';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +20,26 @@ import { subdlSettingsValue } from './settings/subdl-status';
 import styles from './Screen.module.css';
 import settings from './SettingsScreen.module.css';
 
+// Keep the full translated label (including the current value) for the remote
+// and screen readers. The indicator is just a second, visual cue.
+function Setting({ checked, ...button }: ComponentProps<typeof Button> & { checked?: boolean }) {
+  return (
+    <Button block {...button}>
+      <span className={settings.setting}>
+        <span>{button.label}</span>
+        {checked === undefined ? (
+          <span aria-hidden="true" className={settings.arrow} />
+        ) : (
+          <span
+            aria-hidden="true"
+            className={checked ? `${settings.toggle} ${settings.on}` : settings.toggle}
+          />
+        )}
+      </span>
+    </Button>
+  );
+}
+
 const STREAM_CHOICES: ReadonlyArray<Preferences['streamChoice']> = ['quality', 'fast'];
 const PROBING: ReadonlyArray<Preferences['probing']> = ['auto', 'on', 'off'];
 
@@ -34,8 +55,7 @@ function KidsSettings() {
       <h1 className={styles.title}>{t('rail.settings')}</h1>
       <p className={styles.lead}>{t('settings.kidsLead')}</p>
       <div className={styles.column}>
-        <Button
-          block
+        <Setting
           focusKey="settings-subtitle-style"
           label={t('player.style')}
           onPress={() => setOpen(true)}
@@ -83,69 +103,61 @@ function FullSettings() {
       <p className={`${styles.lead} ${settings.lead}`}>{t('settings.lead')}</p>
       <div className={`${styles.column} ${settings.left}`}>
         <h2 className={settings.heading}>{t('settings.playback')}</h2>
-        <Button
-          block
+        <Setting
           focusKey="settings-stream-choice"
           label={t('settings.streamChoice', {
             value: t(`settings.streamChoiceValue.${prefs.streamChoice}`),
           })}
           onPress={() => setOpen('streamChoice')}
         />
-        <Button
-          block
+        <Setting
           focusKey="settings-probing"
           label={t('settings.probing', { value: t(`settings.probingValue.${prefs.probing}`) })}
           onPress={() => setOpen('probing')}
         />
-        <Button
-          block
+        <Setting
           focusKey="settings-subtitle-style"
           label={t('player.style')}
           onPress={() => setOpen('style')}
         />
-        <Button
-          block
+        <Setting
           focusKey="settings-still-watching"
+          checked={prefs.stillWatching}
           label={t('settings.stillWatching', {
             value: t(prefs.stillWatching ? 'common.on' : 'common.off'),
           })}
           onPress={() => setPreference('stillWatching', !prefs.stillWatching)}
         />
-        <Button
-          block
+        <Setting
           focusKey="settings-next-at-credits"
+          checked={prefs.nextAtCredits}
           label={t('settings.nextAtCredits', {
             value: t(prefs.nextAtCredits ? 'common.on' : 'common.off'),
           })}
           onPress={() => setPreference('nextAtCredits', !prefs.nextAtCredits)}
         />
-        <Button
-          block
+        <Setting
           focusKey="settings-diagnostics"
           label={t('settings.diagnostics')}
           onPress={() => push({ name: 'diagnostics' })}
         />
-        <Button
-          block
+        <Setting
           focusKey="settings-lab"
           label={t('settings.lab')}
           onPress={() => push({ name: 'lab' })}
         />
-        <Button
-          block
+        <Setting
           focusKey="settings-stream-helper"
           label={t('settings.streamHelper')}
           onPress={() => push({ name: 'stream-helper' })}
         />
-        <Button
-          block
+        <Setting
           focusKey="settings-languages"
           label={t('languages.title')}
           onPress={() => push({ name: 'languages' })}
         />
         {!activeProfile()?.pin && (
-          <Button
-            block
+          <Setting
             focusKey="settings-recommendations"
             label={t('recommendations.sharing')}
             onPress={() => {
@@ -157,29 +169,25 @@ function FullSettings() {
       </div>
       <div className={`${styles.column} ${settings.right}${compact ? ` ${settings.compact}` : ''}`}>
         <h2 className={settings.heading}>{t('settings.people')}</h2>
-        <Button
-          block
+        <Setting
           focusKey="settings-profiles"
           label={t('profiles.title')}
           onPress={() => push({ name: 'profiles' })}
         />
-        <Button
-          block
+        <Setting
           focusKey="settings-home-rows"
           label={t('homeRows.title')}
           onPress={() => push({ name: 'home-rows' })}
         />
         {isMain && section.shown && (
-          <Button
-            block
+          <Setting
             focusKey="settings-account"
             label={t('settings.account')}
             onPress={() => push({ name: 'account' })}
           />
         )}
         <h2 className={`${settings.heading} ${settings.later}`}>{t('settings.services')}</h2>
-        <Button
-          block
+        <Setting
           focusKey="settings-subdl"
           label={t('settings.subdl', {
             value: t(subdlValue === 'refused' ? 'settings.subdlRefused' : `common.${subdlValue}`),
@@ -187,25 +195,23 @@ function FullSettings() {
           onPress={() => push({ name: 'subdl' })}
         />
         {service.trakt && (
-          <Button
-            block
+          <Setting
             focusKey="settings-trakt"
             label={t('settings.trakt')}
             onPress={() => push({ name: 'trakt' })}
           />
         )}
         {service.tmdb && (
-          <Button
-            block
+          <Setting
             focusKey="settings-tmdb"
+            checked={prefs.tmdb}
             label={t('settings.tmdb', { value: t(prefs.tmdb ? 'common.on' : 'common.off') })}
             onPress={() => setPreference('tmdb', !prefs.tmdb)}
           />
         )}
         {/* The app's own updates have their line in this part too, on the same TVs. */}
         {showUpdates && <HomebrewUpdates />}
-        <Button
-          block
+        <Setting
           focusKey="settings-phone-watch"
           label={t('phoneWatch.receive')}
           onPress={() => push({ name: 'phone-watch' })}

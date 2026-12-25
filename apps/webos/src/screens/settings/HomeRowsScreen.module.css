@@ -18,9 +18,10 @@
   height: 96px;
   padding: 0 24px;
   border-radius: 20px;
-  background: var(--bt-surface-1);
+  background: var(--bt-panel);
   display: flex;
   align-items: center;
+  box-shadow: var(--bt-edge);
 }
 
 .line > * {
@@ -41,7 +42,7 @@
 }
 
 .addon {
-  color: var(--bt-text-subtle);
+  color: var(--bt-focus);
   font: var(--bt-text-label);
 }
 

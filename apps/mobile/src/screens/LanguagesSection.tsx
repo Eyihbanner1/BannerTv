@@ -135,13 +135,15 @@ export function LanguagesSection() {
 
 const styles = StyleSheet.create({
   section: { gap: space.s },
-  sectionTitle: { ...type.overline, color: colors.accent },
+  sectionTitle: { ...type.overline, color: colors.prismTop },
   // The 1-unit gaps show the raised colour behind the rows: the dividers.
   sectionBody: {
     borderRadius: radius.l,
     overflow: 'hidden',
     gap: 1,
-    backgroundColor: colors.raised,
+    backgroundColor: colors.surface2,
+    borderColor: colors.line,
+    borderWidth: 1,
   },
   note: { ...type.small, color: colors.textSubtle, paddingHorizontal: space.m },
 });

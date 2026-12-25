@@ -165,10 +165,13 @@ const styles = StyleSheet.create({
   input: {
     ...type.heading,
     color: colors.text,
-    backgroundColor: colors.surface3,
-    borderRadius: radius.m,
+    backgroundColor: colors.control,
+    borderRadius: radius.l,
     paddingHorizontal: space.l,
     paddingVertical: space.m,
     letterSpacing: 2,
+    borderColor: colors.line,
+    borderWidth: 1,
+    minHeight: 50,
   },
 });

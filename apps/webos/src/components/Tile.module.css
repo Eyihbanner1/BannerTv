@@ -20,7 +20,8 @@
 }
 
 .loading {
-  background: var(--bt-surface-2);
+  background: var(--bt-panel);
+  box-shadow: var(--bt-edge);
 }
 
 .focused {
@@ -133,16 +134,34 @@
   transform: rotate(45deg);
 }
 
-/* Continue Watching: which episode, in the corner. */
-.note {
+/* Keep the focus outline and progress on the picture. The caption follows it. */
+.continuing {
+  overflow: visible;
+}
+
+.continuing .image {
+  border-radius: inherit;
+}
+
+.continueCaption {
   position: absolute;
-  top: 14px;
-  left: 14px;
-  padding: 4px 12px;
-  border-radius: 8px;
-  background: rgba(11, 8, 21, 0.75);
-  font: var(--bt-text-label);
-  color: var(--bt-text);
+  top: 232px;
+  left: 0;
+  right: 0;
+  font: 700 26px/1.2 var(--bt-font);
+}
+
+.continueCaption span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.note {
+  color: var(--bt-text-muted);
+  font: 500 22px/1.3 var(--bt-font);
+  margin-top: 3px;
 }
 
 /* Continue Watching: how far through, under the title. */
@@ -153,7 +172,8 @@
   bottom: 8px;
   height: 6px;
   border-radius: 3px;
-  background: rgba(255, 255, 255, 0.3);
+  background: rgba(11, 8, 21, 0.68);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28);
 }
 
 .progressDone {

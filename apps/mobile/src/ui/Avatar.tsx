@@ -1,7 +1,7 @@
 import type { Profile } from '@bannertv/core';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, Text } from 'react-native';
-import { PROFILE_ART, type } from './theme';
+import { colors, PROFILE_ART, type } from './theme';
 
 export function Avatar({
   profile,
@@ -32,6 +32,11 @@ export function Avatar({
 }
 
 const styles = StyleSheet.create({
-  circle: { alignItems: 'center', justifyContent: 'center' },
-  letter: { ...type.display, color: '#0B0815' },
+  circle: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  letter: { ...type.display, color: colors.onPlay },
 });

@@ -75,10 +75,12 @@ const styles = StyleSheet.create({
   input: {
     ...type.body,
     color: colors.text,
-    borderColor: colors.textSubtle,
+    borderColor: colors.line,
     borderWidth: 1,
-    borderRadius: radius.m,
+    borderRadius: radius.l,
     padding: space.m,
     marginBottom: space.m,
+    backgroundColor: colors.control,
+    minHeight: 50,
   },
 });

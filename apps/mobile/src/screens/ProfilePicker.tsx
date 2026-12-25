@@ -1,3 +1,4 @@
+import { PageGlow } from '../ui/PageGlow';
 import type { Profile } from '@bannertv/core';
 import {
   activeProfileId,
@@ -74,6 +75,7 @@ export function ProfilePicker({ mode }: { mode: 'launch' | 'switch' }) {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top + space.xl }]}>
+      <PageGlow />
       <Text style={styles.title} accessibilityRole="header">
         {t('phone.whoIsWatching')}
       </Text>
@@ -107,7 +109,11 @@ export function ProfilePicker({ mode }: { mode: 'launch' | 'switch' }) {
               accessibilityRole="button"
               accessibilityLabel={label}
               accessibilityState={{ selected: profile.id === current }}
-              style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.tile,
+                profile.id === current && styles.selected,
+                pressed && styles.pressed,
+              ]}
             >
               <Avatar profile={profile} size={96} />
               <View style={styles.nameRow}>
@@ -153,6 +159,7 @@ export function ProfilePicker({ mode }: { mode: 'launch' | 'switch' }) {
 }
 
 const styles = StyleSheet.create({
+  selected: { backgroundColor: colors.selected, borderColor: colors.prismTop },
   screen: { flex: 1, backgroundColor: colors.bg },
   title: { ...type.display, color: colors.text, textAlign: 'center', marginBottom: space.xl },
   grid: {
@@ -162,11 +169,20 @@ const styles = StyleSheet.create({
     gap: space.xl,
     paddingHorizontal: space.l,
   },
-  tile: { width: 120, alignItems: 'center', gap: space.s },
+  tile: {
+    width: 120,
+    alignItems: 'center',
+    gap: space.s,
+    backgroundColor: colors.surface1,
+    borderColor: colors.line,
+    borderWidth: 1,
+    borderRadius: 24,
+    paddingVertical: 12,
+  },
   pressed: { opacity: 0.7 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   name: { ...type.label, color: colors.text, maxWidth: 100 },
-  kids: { ...type.small, color: colors.accent },
+  kids: { ...type.small, color: colors.prismTop, fontWeight: '700' },
   note: { ...type.small, color: colors.textMuted, textAlign: 'center', padding: space.l },
   cancel: { alignSelf: 'center', marginBottom: space.xxl },
 });

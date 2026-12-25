@@ -52,7 +52,7 @@
 .status {
   margin: 12px 0 0;
   font: var(--bt-text-label);
-  color: var(--bt-text-subtle);
+  color: var(--bt-focus);
 }
 
 .note {
@@ -84,9 +84,10 @@
   height: 152px;
   padding: 16px 24px;
   box-sizing: border-box;
-  border-radius: 16px;
+  border-radius: 22px;
   display: flex;
-  background: var(--bt-surface-1);
+  background: var(--bt-panel);
+  box-shadow: var(--bt-edge);
 }
 
 .unplayable {
@@ -104,7 +105,7 @@
   width: 260px;
   margin-right: 24px;
   font: var(--bt-text-label);
-  color: var(--bt-text);
+  color: var(--bt-focus);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -122,6 +123,8 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  letter-spacing: -1px;
+  font-weight: 700;
 }
 
 .badges {
@@ -135,7 +138,7 @@
   display: inline-block;
   margin-right: 10px;
   padding: 2px 12px;
-  border-radius: 8px;
+  border-radius: 20px;
   background: rgba(255, 255, 255, 0.1);
   font: var(--bt-text-label);
   color: var(--bt-text-muted);

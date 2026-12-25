@@ -420,8 +420,9 @@ export function TitleScreen({
           style={StyleSheet.absoluteFill}
         />
         <LinearGradient
-          colors={['rgba(11,8,21,0)', colors.bg]}
-          locations={[0.6, 1]}
+          colors={['rgba(10,8,18,0.32)', 'rgba(10,8,18,0)', colors.bg]}
+          locations={[0, 0.44, 1]}
+          pointerEvents="none"
           style={StyleSheet.absoluteFill}
         />
         <Pressable
@@ -660,14 +661,16 @@ const styles = StyleSheet.create({
     width: touch.min,
     height: touch.min,
     borderRadius: touch.min / 2,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.control,
     alignItems: 'center',
     justifyContent: 'center',
+    borderColor: colors.line,
+    borderWidth: 1,
   },
-  body: { paddingHorizontal: gutter, paddingTop: 18, gap: space.m },
+  body: { paddingHorizontal: gutter, paddingTop: 0, gap: space.m, marginTop: -36 },
   name: { ...type.display, color: colors.text },
   factsRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.m },
-  factsLine: { ...type.label, fontWeight: '500', color: colors.textMuted, flexShrink: 1 },
+  factsLine: { ...type.label, fontWeight: '700', color: colors.prismTop, flexShrink: 1 },
   certificate: {
     ...type.small,
     fontWeight: '700',
@@ -681,7 +684,7 @@ const styles = StyleSheet.create({
   facts: { ...type.meta, color: colors.textMuted },
   notice: { ...type.body, color: colors.text },
   actions: { gap: space.s },
-  main: { alignSelf: 'stretch', minHeight: touch.play, borderRadius: 14 },
+  main: { alignSelf: 'stretch', minHeight: touch.play, borderRadius: 32 },
   actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   ready: { flexDirection: 'row', alignItems: 'center', gap: space.s, paddingVertical: 2 },
   readyDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.textSubtle },
@@ -693,12 +696,14 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     minHeight: 64,
     paddingVertical: space.s,
-    borderRadius: 12,
-    backgroundColor: colors.surface2,
+    borderRadius: radius.l,
+    backgroundColor: colors.surface1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.xs,
     paddingHorizontal: space.xs,
+    borderColor: colors.line,
+    borderWidth: 1,
   },
   tilePressed: { backgroundColor: colors.raised },
   tileLabel: { ...type.meta, fontWeight: '700', color: colors.text, textAlign: 'center' },
@@ -709,15 +714,19 @@ const styles = StyleSheet.create({
   episode: {
     flexDirection: 'row',
     gap: space.m,
-    paddingHorizontal: gutter,
+    paddingHorizontal: 8,
     paddingVertical: space.s,
+    marginHorizontal: gutter,
+    marginVertical: 4,
+    borderRadius: radius.l,
+    backgroundColor: colors.surface1,
   },
-  pressed: { backgroundColor: colors.surface1 },
+  pressed: { backgroundColor: colors.raised },
   dim: { opacity: 0.55 },
   still: {
     width: 128,
     height: 72,
-    borderRadius: radius.s,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -742,7 +751,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.3)',
     overflow: 'hidden',
   },
-  fill: { height: 3, backgroundColor: colors.accent },
+  fill: { height: 3, backgroundColor: colors.prismTop },
   episodeText: { flex: 1, gap: 2 },
   episodeTitle: { ...type.label, color: colors.text },
   episodeDate: { ...type.small, color: colors.textSubtle },
