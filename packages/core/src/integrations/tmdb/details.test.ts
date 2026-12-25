@@ -79,6 +79,7 @@ describe('readDetails', () => {
   it('reads a film with its images, credits and release dates', () => {
     expect(readDetails('movie', 155, movie)).toEqual({
       tmdbId: 155,
+      directors: ['Christopher Nolan'],
       kind: 'movie',
       // The better rated SVG and the logo with no language lose to this PNG.
       logoPath: '/fPDlaSJtuubPOvfOHGu6JkPdUdC.png',
@@ -325,6 +326,32 @@ describe('readDetails', () => {
       expect(home([{ iso_3166_1: 'GB', release_dates: [on(4, 'soon')] }])).toBeUndefined();
       expect(seriesWith({ release_dates: { results: [gb] } }).homeRelease).toBeUndefined();
     });
+  });
+
+  it('keeps credited movie directors without duplicating or substituting other crew', () => {
+    const crew = [
+      { name: 'Jan', job: 'Director of Photography' },
+      { name: ' Sam ', job: 'Director' },
+      { name: 'Sam', job: 'Director' },
+      null,
+      { name: 'Lee', job: 'Director' },
+    ];
+    expect(filmWith({ credits: { crew } }).directors).toEqual(['Sam', 'Lee']);
+  });
+
+  it('ranks series directors by episodes directed, ignoring other jobs', () => {
+    const crew = [
+      {
+        name: 'Chris',
+        jobs: [
+          { job: 'Director', episode_count: 2 },
+          { job: 'Writer', episode_count: 60 },
+        ],
+      },
+      { name: 'Max', jobs: [{ job: 'Writer', episode_count: 40 }] },
+      { name: 'Pat', jobs: [{ job: 'Director', episode_count: 15 }] },
+    ];
+    expect(seriesWith({ aggregate_credits: { crew } }).directors).toEqual(['Pat', 'Chris']);
   });
 
   describe('cast', () => {
