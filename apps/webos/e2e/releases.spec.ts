@@ -19,7 +19,9 @@ async function prepare(page: Page) {
     calls.push(path);
     const p = path.searchParams;
     const mode = p.get('mode');
-    const items = Array.from({ length: 9 }, (_, i) => ({
+    // The same title straddles the provider's first and second pages.
+    const values = p.get('page') === '2' ? [8, 10, 9] : [1, 0, 2, 3, 4, 5, 8, 6, 7];
+    const items = values.map((i) => ({
       type: p.get('type'),
       id: 'tt99990' + i,
       name: 'North Shore ' + i,
@@ -29,13 +31,13 @@ async function prepare(page: Page) {
       genres: ['Crime', 'Drama'],
       platforms: ['netflix', 'prime'],
       trailers: [],
-      released: mode === 'soon' ? '2030-05-16' : '2025-04-12',
+      released: mode === 'soon' ? '2030-05-' + (16 + i) : '2025-04-12',
       season: mode === 'returning' ? 2 : undefined,
       episode: mode === 'returning' ? 1 : undefined,
       eventPlatform: mode === 'leaving' ? 'max' : undefined,
     }));
     await r.fulfill({
-      json: { items, more: false },
+      json: { items, more: p.get('page') === '1' },
       headers: { 'access-control-allow-origin': '*' },
     });
   });
@@ -63,6 +65,8 @@ test('New & Upcoming works with the remote, remembers a dated title, and pages',
   await expectFocus(page, 'release-mode-soon');
   await expect(key(page, 'release-card-0')).toBeVisible();
   expect(calls[0]?.searchParams.get('mode')).toBe('soon');
+  expect(calls[0]?.searchParams.get('sort')).toBe('popular');
+  await expect(key(page, 'release-card-0')).toContainText('North Shore 0');
   await press(page, 'ArrowDown', 'release-all');
   await press(page, 'ArrowRight', 'release-service-netflix');
   await press(page, 'Enter', 'release-service-netflix');
@@ -76,6 +80,16 @@ test('New & Upcoming works with the remote, remembers a dated title, and pages',
   await expect(key(page, 'release-card-0')).toContainText('Reminder');
   await pointer(page, 'release-next');
   await expect(key(page, 'release-card-0')).toContainText('North Shore 6');
+  await expect(key(page, 'release-card-2')).toContainText('North Shore 8');
+  await pointer(page, 'release-next');
+  await expect(key(page, 'release-card-0')).toContainText('North Shore 9');
+  await expect(key(page, 'release-card-1')).toContainText('North Shore 10');
+  await expect(key(page, 'release-card-2')).toHaveCount(0);
+  await pointer(page, 'release-previous');
+  await expect(key(page, 'release-card-0')).toContainText('North Shore 6');
+  await pointer(page, 'release-sort');
+  await pointer(page, 'release-menu-1');
+  await expect.poll(() => calls.at(-1)?.searchParams.get('sort')).toBe('soonest');
   await page.reload();
   await expectFocus(page, FIRST_ROW + '-tile-0');
   await openSection(page, 'upcoming');
