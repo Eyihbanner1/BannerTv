@@ -73,7 +73,7 @@ export function initial(mode: Mode): Selection {
     mode,
     type: 'movie',
     services: [],
-    sort: 'popular',
+    sort: mode === 'soon' || mode === 'new' ? 'highlights' : 'popular',
     genre: '',
     year: '',
     min: '0',
@@ -96,7 +96,7 @@ export function requestPath(s: Selection, country: string, page: number, date: s
     type: s.type,
     period: s.period,
     genre: s.genre,
-    sort: s.sort === 'personal' ? 'popular' : s.sort,
+    sort: s.sort === 'personal' || s.sort === 'highlights' ? 'popular' : s.sort,
     services: s.services.slice().sort().join(','),
     year: s.year,
     min: s.min,
@@ -133,9 +133,14 @@ export function order(
   });
   if (personal) out.sort((a, b) => (scores.get(b) ?? 0) - (scores.get(a) ?? 0));
   else if (s.sort === 'rating') out.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
-  else if (s.sort === 'newest' || s.sort === 'soonest')
+  // For Highlights, take a popular page within the selected date window,
+  // then present its known titles in calendar order. Explicit date sorts
+  // still page through the entire provider ranking by date.
+  else if (s.sort === 'newest' || s.sort === 'soonest' || s.sort === 'highlights')
     out.sort(
-      (a, b) => (s.sort === 'newest' ? -1 : 1) * (a.released ?? '').localeCompare(b.released ?? ''),
+      (a, b) =>
+        (s.sort === 'newest' || (s.sort === 'highlights' && s.mode === 'new') ? -1 : 1) *
+        (a.released ?? '').localeCompare(b.released ?? ''),
     );
   return out;
 }

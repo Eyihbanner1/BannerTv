@@ -152,6 +152,7 @@ interface Props {
 }
 interface Browse {
   selection: Selection;
+  prior?: string[][];
   page: number;
   offset: number;
   index: number;
@@ -227,20 +228,7 @@ function Browser({ upcoming, visit }: Props) {
   const path =
     mine || useAddon || !loaded || !enabled || (!configured && timed)
       ? ''
-      : requestPath(
-          {
-            ...s,
-            sort:
-              s.mode === 'soon'
-                ? 'soonest'
-                : s.mode === 'new' && s.sort === 'popular'
-                  ? 'newest'
-                  : s.sort,
-          },
-          country,
-          page,
-          today,
-        );
+      : requestPath(s, country, page, today);
   const answer = useReleasePage(path, active, retry);
   const saving = (x: Release) => reminders.some((r) => releaseKey(x) === releaseKey(r));
   const personal = useMemo(() => {
@@ -274,7 +262,16 @@ function Browser({ upcoming, visit }: Props) {
           note: source?.catalog.name,
         }))
       : (answer.data?.items ?? []);
-  const items = mine ? records : order(records, s, taste, (id) => watchedSet.has(id));
+  const earlier = new Set<string>();
+  for (const keys of browse.prior ?? []) for (const key of keys) earlier.add(key);
+  const items = mine
+    ? records
+    : order(
+        records.filter((item) => !earlier.has(releaseKey(item))),
+        s,
+        taste,
+        (id) => watchedSet.has(id),
+      );
   const busy = mine
     ? calendar.loading
     : useAddon
@@ -312,7 +309,7 @@ function Browser({ upcoming, visit }: Props) {
     change({
       mode,
       type: selectedMode ? 'series' : s.type,
-      sort: mode === 'new' ? 'newest' : mode === 'soon' ? 'soonest' : 'popular',
+      sort: initial(mode).sort,
       services: mode === 'mine' ? [] : s.services,
       genre: '',
       min: '0',
@@ -335,8 +332,22 @@ function Browser({ upcoming, visit }: Props) {
       if (useAddon) {
         addon.pager?.loadMore();
         set({ ...browse, offset: start + batch, index: 0 });
-      } else set({ ...browse, page: page + 1, offset: 0, index: 0 });
-    } else if (dir === -1 && start === 0) set({ ...browse, page: page - 1, index: 0, offset: 0 });
+      } else
+        set({
+          ...browse,
+          prior: [...(browse.prior ?? []), items.map(releaseKey)],
+          page: page + 1,
+          offset: 0,
+          index: 0,
+        });
+    } else if (dir === -1 && start === 0)
+      set({
+        ...browse,
+        prior: browse.prior?.slice(0, -1),
+        page: page - 1,
+        index: 0,
+        offset: Number.MAX_SAFE_INTEGER,
+      });
     else set({ ...browse, index: 0, offset: start + dir * batch });
   }
   useEffect(() => {
@@ -479,7 +490,9 @@ function Browser({ upcoming, visit }: Props) {
           ? 'Loading titles…'
           : error
             ? 'This catalogue could not load.'
-            : 'No matches here. Try another page or change filters.';
+            : s.mode === 'soon' && s.services.length
+              ? 'No confirmed premieres here. Choose All services to see general dates.'
+              : 'No matches here. Try another page or change filters.';
 
   return (
     <section className={styles.screen} aria-label={upcoming ? 'New & Upcoming' : 'Streaming'}>
@@ -543,10 +556,24 @@ function Browser({ upcoming, visit }: Props) {
                     s.min,
                     (min) => change({ min }),
                   )}
+                {s.mode === 'soon' &&
+                  menu(
+                    'sort',
+                    'Sort',
+                    { highlights: 'Highlights', soonest: 'Earliest first', personal: 'For you' },
+                    s.sort,
+                    (sort) => change({ sort }),
+                  )}
                 {!calendarMode &&
                   s.mode !== 'picks' &&
                   !timed &&
-                  menu('sort', 'Sort', sorts, s.sort, (sort) => change({ sort }))}
+                  menu(
+                    'sort',
+                    'Sort',
+                    s.mode === 'new' ? { highlights: 'Highlights', ...sorts } : sorts,
+                    s.sort,
+                    (sort) => change({ sort }),
+                  )}
               </>
             )}
             {s.mode !== 'picks' &&
