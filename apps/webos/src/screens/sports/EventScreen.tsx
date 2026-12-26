@@ -170,7 +170,11 @@ export function EventScreen({ event: opened }: { event: SportEvent }) {
     push(choose ? { name: 'streams', ...route } : { name: 'player', ...route });
   };
 
-  // The Follow row can sit closer to the last action than the side panel.
+  // Preserve the remote's horizontal action shortcuts and the jump to the first team.
+  function move(key: string) {
+    void setFocus(key);
+    return false;
+  }
   function toStability(direction: string) {
     if (play.replay || direction !== 'right') return true;
     void setFocus('event-stability');
@@ -182,72 +186,95 @@ export function EventScreen({ event: opened }: { event: SportEvent }) {
         {background && <Artwork key={background} src={background} className={styles.backdrop} />}
       </div>
       <div className={badged ? `${styles.info} ${styles.badged}` : styles.info}>
-        <TeamBadges event={event} />
-        <p className={styles.competition}>{competition}</p>
-        <h1 className={styles.title}>{name}</h1>
-        <p className={state === 'live' || state === 'live-unknown' ? styles.live : styles.when}>
-          {whenText(t, event, state, view.now)}
-        </p>
-        {addonNames.length > 0 && (
-          <p className={styles.sources}>
-            {t('sports.listedBy', { names: addonNames.join(t('common.listSeparator')) })}
+        <div className={styles.caption}>
+          <TeamBadges event={event} />
+          <p className={styles.competition}>{competition}</p>
+          <h1 className={styles.title}>{name}</h1>
+          <p className={state === 'live' || state === 'live-unknown' ? styles.live : styles.when}>
+            {whenText(t, event, state, view.now)}
           </p>
-        )}
-        {meta?.description && <p className={styles.description}>{meta.description}</p>}
-        {primary ? (
-          <div className={styles.actions}>
-            <Button
-              focusKey="event-watch"
-              label={t('details.watch')}
-              variant="primary"
-              onFocus={() => setResting(true)}
-              onPress={() => watch(false)}
-            />
-            <Button
-              focusKey="event-streams"
-              onArrowPress={remind.offered ? undefined : toStability}
-              label={t('details.allStreams')}
-              onFocus={() => setResting(true)}
-              onPress={() => watch(true)}
-            />
-            {remind.offered && (
+          {addonNames.length > 0 && (
+            <p className={styles.sources}>
+              {t('sports.listedBy', { names: addonNames.join(t('common.listSeparator')) })}
+            </p>
+          )}
+          {meta?.description && <p className={styles.description}>{meta.description}</p>}
+        </div>
+        <div className={styles.options}>
+          {primary ? (
+            <div className={styles.actions}>
               <Button
-                focusKey="event-remind"
-                label={t(remind.reminder ? 'sportsRemind.on' : 'sportsRemind.remind')}
-                onArrowPress={toStability}
-                onPress={remind.toggle}
+                focusKey="event-watch"
+                onArrowPress={(dir) =>
+                  dir === 'right'
+                    ? move('event-streams')
+                    : dir === 'down' && followTargets(event).length
+                      ? move(FIRST_FOLLOW_KEY)
+                      : true
+                }
+                label={t('details.watch')}
+                variant="primary"
+                onFocus={() => setResting(true)}
+                onPress={() => watch(false)}
               />
-            )}
-            {remind.reminder && (
-              <p className={styles.remindNote} role="status">
-                {t('sportsRemind.tvNote', { time: localClock(remindAt(remind.reminder)) })}
-              </p>
-            )}
-            {remind.full && (
-              <p className={styles.remindNote} role="status">
-                {t('sportsRemind.full', { count: MAX_REMINDERS })}
-              </p>
-            )}
-          </div>
-        ) : (
-          <p className={styles.note}>{t('sports.addonGone')}</p>
-        )}
-        {primary && !play.replay && (
-          <div className={styles.stability}>
-            <Button
-              focusKey="event-stability"
-              label={t('sports.stability', { value: t(stability ? 'common.on' : 'common.off') })}
-              onArrowPress={(direction) => {
-                if (direction !== 'left') return true;
-                void setFocus(remind.offered ? 'event-remind' : 'event-streams');
-                return false;
-              }}
-              onPress={toggleSportsStability}
-            />
-            <p>{t(stability ? 'sports.stableHint' : 'sports.liveHint')}</p>
-          </div>
-        )}
-        <FollowButtons event={event} />
+              <Button
+                focusKey="event-streams"
+                onArrowPress={(dir) =>
+                  dir === 'left'
+                    ? move('event-watch')
+                    : dir === 'right' && remind.offered
+                      ? move('event-remind')
+                      : toStability(dir)
+                }
+                label={t('details.allStreams')}
+                onFocus={() => setResting(true)}
+                onPress={() => watch(true)}
+              />
+              {remind.offered && (
+                <Button
+                  focusKey="event-remind"
+                  label={t(remind.reminder ? 'sportsRemind.on' : 'sportsRemind.remind')}
+                  onArrowPress={(dir) =>
+                    dir === 'left' ? move('event-streams') : toStability(dir)
+                  }
+                  onPress={remind.toggle}
+                />
+              )}
+              {remind.reminder && (
+                <p className={styles.remindNote} role="status">
+                  {t('sportsRemind.tvNote', { time: localClock(remindAt(remind.reminder)) })}
+                </p>
+              )}
+              {remind.full && (
+                <p className={styles.remindNote} role="status">
+                  {t('sportsRemind.full', { count: MAX_REMINDERS })}
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className={styles.note}>{t('sports.addonGone')}</p>
+          )}
+          {primary && !play.replay && (
+            <div className={styles.stability}>
+              <Button
+                focusKey="event-stability"
+                label={t('sports.stability', { value: t(stability ? 'common.on' : 'common.off') })}
+                onArrowPress={(direction) => {
+                  if (direction !== 'left') return true;
+                  void setFocus(remind.offered ? 'event-remind' : 'event-streams');
+                  return false;
+                }}
+                onPress={toggleSportsStability}
+              />
+            </div>
+          )}
+          <FollowButtons event={event} />
+          {primary && !play.replay && (
+            <div className={styles.stability}>
+              <p>{t(stability ? 'sports.stableHint' : 'sports.liveHint')}</p>
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );

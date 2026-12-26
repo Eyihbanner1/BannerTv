@@ -1,4 +1,6 @@
-import { Masthead } from '../../ui/Masthead';
+import { Artwork } from '../../ui/Artwork';
+import { LinearGradient } from 'expo-linear-gradient';
+import { CoverMasthead, Masthead } from '../../ui/Masthead';
 import { PageGlow } from '../../ui/PageGlow';
 import { buildDay, dayStrip, eventState, type SportsDay, type SportsGroup } from '@bannertv/core';
 import { sportsFeed, sportsState } from '@tv/data/sports';
@@ -112,16 +114,44 @@ export function SportsScreen() {
     }
   }
 
+  const featured = groups[0]?.events[0];
+  const info = featured && fixtureText(t, featured, eventState(featured, view), { now: view.now });
+  const fixtures = day !== 'live' && day !== today;
   const header = (
-    <View style={[styles.header, { paddingTop: insets.top + space.l }]}>
+    <View style={[styles.header, { paddingTop: fixtures ? 0 : insets.top + space.l }]}>
       <PageGlow />
-      <Masthead />
-      <Text style={styles.title} accessibilityRole="header">
-        {t('rail.sports')}
-      </Text>
-      {/* In line with the title, and opening on the day picked last time. */}
-      <ChipRow inset={space.l} selected={days.indexOf(day)} accessibilityRole="tablist">
-        {days.map((item) => {
+      {fixtures ? (
+        <CoverMasthead category="Library & sports" title="Fixtures & reminders" top={insets.top} />
+      ) : (
+        <>
+          <Masthead />
+          <Text style={styles.title} accessibilityRole="header">
+            {t('rail.sports')}
+          </Text>
+        </>
+      )}
+      {fixtures && (
+        <View style={styles.dates} accessibilityRole="tablist">
+          {days.slice(0, 3).map((item) => (
+            <Pressable
+              key={item}
+              accessibilityRole="tab"
+              testID="fixture-day"
+              accessibilityState={{ selected: item === day }}
+              onPress={() => setPicked(item)}
+              style={[styles.date, item === day && styles.dateActive]}
+            >
+              <Text style={styles.chipText}>{stripLabel(t, item, view.now)}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      <ChipRow
+        inset={space.l}
+        selected={Math.max(0, days.indexOf(day) - (fixtures ? 3 : 0))}
+        accessibilityRole="tablist"
+      >
+        {days.slice(fixtures ? 3 : 0).map((item) => {
           const selected = item === day;
           return (
             <Pressable
@@ -138,6 +168,34 @@ export function SportsScreen() {
           );
         })}
       </ChipRow>
+      {featured && info && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={info.label}
+          onPress={() => openEvent(featured)}
+          style={styles.spotlight}
+        >
+          <Artwork
+            style={StyleSheet.absoluteFill}
+            seed={featured.key}
+            src={
+              featured.sources.find((x) => x.background)?.background ?? featured.sources[0]?.poster
+            }
+          />
+          <LinearGradient
+            colors={['rgba(10,8,18,.08)', 'rgba(10,8,18,.98)']}
+            style={StyleSheet.absoluteFill}
+          />
+          <Text style={styles.tournament}>
+            {info.live ? t('sports.liveNowLabel') + ' · ' : ''}
+            {info.competition}
+          </Text>
+          <Text style={styles.teams} numberOfLines={2}>
+            {info.lines.join(' – ')}
+          </Text>
+          <Text style={styles.tournament}>{info.when}</Text>
+        </Pressable>
+      )}
       {feed.failed.length > 0 ? (
         <View style={styles.problem}>
           <Text style={styles.problemText}>
@@ -174,6 +232,26 @@ export function SportsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
+  spotlight: {
+    minHeight: 194,
+    marginHorizontal: space.l,
+    padding: space.l,
+    borderRadius: 14,
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
+    gap: space.xs,
+  },
+  tournament: { ...type.label, color: colors.textSoft },
+  teams: { ...type.title, color: colors.text },
+  dates: { gap: 7, marginTop: 17 - space.m, marginHorizontal: 17 },
+  date: {
+    minHeight: 54,
+    borderRadius: 10,
+    backgroundColor: colors.surface1,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+  },
+  dateActive: { backgroundColor: '#37294c' },
   header: { gap: space.m },
   title: {
     ...type.display,

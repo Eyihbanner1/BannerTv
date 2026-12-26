@@ -63,6 +63,7 @@ const kept = vi.hoisted(() => ({
   cleared: vi.fn(),
   sourceMemory: vi.fn(),
   releases: vi.fn(() => Promise.resolve()),
+  frame: vi.fn(),
   scorecard: vi.fn<(play: PlayRecord) => boolean>(() => true),
   bandwidth: {
     maxBitrate: (service?: string) => (service === 'TB' ? 25e6 : 40e6),
@@ -89,6 +90,7 @@ vi.mock('../data/playback', () => ({
   progress: { record: kept.progress, clear: kept.cleared },
   sourceMemory: { record: kept.sourceMemory },
   releaseMemory: { remember: kept.releases },
+  rememberFirstFrame: kept.frame,
   scorecard: { record: kept.scorecard },
   bandwidth: kept.bandwidth,
 }));
@@ -330,6 +332,7 @@ beforeEach(() => {
   kept.cleared.mockClear();
   kept.sourceMemory.mockClear();
   kept.releases.mockClear();
+  kept.frame.mockClear();
   kept.scorecard.mockClear();
   kept.bandwidth.struggled.mockClear();
   kept.bandwidth.smooth.mockClear();
@@ -420,6 +423,24 @@ describe('a paused stream', () => {
     await vi.advanceTimersByTimeAsync(START_TIMEOUT_MS);
     expect(markFailed).toHaveBeenCalledWith(first);
   });
+
+  it.each(['loadedmetadata', 'durationchange'] as const)(
+    'enables Play on %s when the decoder opens already paused',
+    async (event) => {
+      fake.plays = false;
+      const { video, session, markFailed } = setup();
+      session.play(second, 19, { chosen: true, paused: true });
+      await settle();
+      video.readyState = 1;
+      video.fire(event);
+      expect(session.get()).toMatchObject({ entry: second, status: 'paused' });
+      expect(video.paused).toBe(true);
+      await vi.advanceTimersByTimeAsync(START_TIMEOUT_MS * 2);
+      expect(markFailed).not.toHaveBeenCalled();
+      session.resume();
+      expect(session.get().status).toBe('loading');
+    },
+  );
 
   it('opens paused when it replaces one the viewer had paused, and starts its clock on Play', async () => {
     fake.plays = true;
@@ -1643,6 +1664,8 @@ describe('the playback scorecard', () => {
     playFor(video, 10);
     session.destroy();
     expect(kept.scorecard).toHaveBeenCalledTimes(1);
+    expect(kept.frame).toHaveBeenCalledTimes(1);
+    expect(kept.frame).toHaveBeenCalledWith(kept.scorecard.mock.calls[0]![0].at, 'hls.js');
     expect(kept.scorecard.mock.calls[0]![0]).toMatchObject({
       kind: 'film',
       outcome: 'played',
@@ -1709,6 +1732,7 @@ describe('the playback scorecard', () => {
     await start(session, video, first, 0);
     session.destroy();
     expect(kept.scorecard).not.toHaveBeenCalled();
+    expect(kept.frame).not.toHaveBeenCalled();
   });
 });
 

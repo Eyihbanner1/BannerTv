@@ -3,13 +3,13 @@
 }
 
 .title {
-  margin: 0 0 4px var(--bt-content-inset);
+  margin: 0 var(--bt-shelf-end, 0px) 4px var(--bt-content-inset);
   font: var(--bt-text-heading);
   color: var(--bt-text);
   white-space: nowrap;
   letter-spacing: -0.4px;
   margin-bottom: 4px;
-  line-height: 46px;
+  line-height: var(--bt-shelf-line, 46px);
 }
 
 .tag {

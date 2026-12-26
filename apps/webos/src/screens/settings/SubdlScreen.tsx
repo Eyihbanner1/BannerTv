@@ -96,7 +96,7 @@ export function SubdlScreen() {
   if (!link || phone.status === 'off') {
     side = (
       <section className={styles.side}>
-        <p className={styles.help}>{t('subdl.getKey')}</p>
+        {record && <p className={styles.help}>{t('subdl.getKey')}</p>}
         <div className={styles.qrBox} data-testid="subdl-page-qr">
           <QrCode className={styles.qr} text={SUBDL_KEY_PAGE} size={200} />
         </div>
@@ -140,10 +140,18 @@ export function SubdlScreen() {
   }
 
   return (
-    <div className={screen.screen}>
-      <h1 className={screen.title}>{t('subdl.title')}</h1>
+    <div data-choices="5" className={[screen.screen, screen.gallery].filter(Boolean).join(' ')}>
+      <h1 className={screen.pageCover}>
+        {<small>Add-ons & accounts</small>}
+        {t('subdl.title')}
+      </h1>
       <p className={screen.lead}>{t('subdl.lead')}</p>
       <div className={styles.body}>
+        {!record && (
+          <div className={screen.slot} data-testid="get-key">
+            {t('subdl.getKey')}
+          </div>
+        )}
         <div className={`${screen.column} ${styles.actions}`}>
           {record && <p className={styles.note}>{t('subdl.saved')}</p>}
           <TextField

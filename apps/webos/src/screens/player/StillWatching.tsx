@@ -25,7 +25,7 @@ export function StillWatching({
       defaultFocusKey="player-still-play"
       returnFocusKey="player-surface"
       onClose={onStop}
-      placement="center"
+      placement="drawer"
       closeOnOutsideClick={false}
     >
       <h2 className={styles.problemTitle}>{t('player.stillWatching.title')}</h2>

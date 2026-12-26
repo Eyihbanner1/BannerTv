@@ -21,7 +21,7 @@ interface SkipCardProps {
 }
 
 /**
- * "Skip intro" or "Skip recap", one quiet button in the corner where Up Next
+ * The active skip action keeps remote focus. The other actions mirror Back and Up. Up Next
  * shows. It comes as the intro or recap starts, while nothing else is on
  * screen, and goes again after a few seconds: OK skips, Back lets it go, Up
  * or Down brings the controls, and Left or Right skip 10 s as they do over
@@ -62,6 +62,16 @@ export function SkipCard({ kind, onSkip, onDismiss, onControls, onScrub }: SkipC
   return (
     <FocusContext.Provider value={focusKey}>
       <div ref={ref} className={styles.skipCard} role="dialog" aria-label={label}>
+        <h2>Skip intro or recap</h2>
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Close"
+          className={styles.skipClose}
+          onClick={onDismiss}
+        >
+          ×
+        </button>
         <Button
           focusKey="player-skip-button"
           variant="primary"
@@ -69,6 +79,12 @@ export function SkipCard({ kind, onSkip, onDismiss, onControls, onScrub }: SkipC
           onPress={skip}
           onArrowPress={onArrowPress}
         />
+        <button type="button" tabIndex={-1} onClick={onDismiss}>
+          Keep watching
+        </button>
+        <button type="button" tabIndex={-1} onClick={onControls}>
+          Player controls
+        </button>
       </div>
     </FocusContext.Provider>
   );

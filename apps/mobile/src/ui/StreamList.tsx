@@ -239,9 +239,15 @@ export function StreamList({
         }}
         contentContainerStyle={styles.list}
       />
-      <Sheet visible={picking !== null} title={title} onClose={() => setPicking(null)}>
+      <Sheet
+        page={{ category: 'Titles & sources' }}
+        visible={picking !== null}
+        title={title}
+        onClose={() => setPicking(null)}
+      >
         {options.map((option) => (
           <SheetOption
+            inlineDetail
             key={option.value || 'any'}
             label={option.label}
             {...(option.detail ? { detail: option.detail } : {})}

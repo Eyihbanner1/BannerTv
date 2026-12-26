@@ -1,9 +1,18 @@
 import type { ContinueItem } from '@bannertv/core';
 import type { MetaPreview } from '@bannertv/protocol';
 import { FocusContext, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
-import { memo, useEffect, useLayoutEffect, useReducer, useRef, useSyncExternalStore } from 'react';
+import { Tonight } from './Tonight';
+import {
+  memo,
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useReducer,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
 import { useTranslation } from 'react-i18next';
-import { push } from '../../app/router';
+import { openSection, push } from '../../app/router';
 import { useScreenActive } from '../../app/screen-slot';
 import { Artwork } from '../../components/Artwork';
 import { artworkUrl } from '../../components/artwork-size';
@@ -136,10 +145,13 @@ function moveTo(key: string) {
 
 /** The title follows the focused tile. Keep Up from a row on Details even when Play is available. */
 export const Hero = memo(function Hero({
+  onPicks,
   continueItems,
 }: {
+  onPicks: () => readonly MetaPreview[];
   continueItems: readonly ContinueItem[] | null;
 }) {
+  const [pool, show] = useState<readonly MetaPreview[] | null>(null);
   const { t } = useTranslation();
   const item = useSyncExternalStore(heroItem.subscribe, heroItem.get);
   const { ref, focusKey } = useFocusable<object, HTMLElement>({
@@ -152,35 +164,67 @@ export const Hero = memo(function Hero({
   const profile = activeProfile();
   const canSwitch = !!profile && list.length > 1;
   const kids = isKidsProfile();
-  const up = kids ? (canSwitch ? PROFILE : undefined) : ROWS;
+  const up = kids ? (canSwitch ? PROFILE : 'kids-settings') : ROWS;
   const actionArrow = (direction: string) => (direction === 'up' && up ? moveTo(up) : true);
   useSyncExternalStore(library.subscribe, library.version);
   const saved = item && library.has(item.id);
   const resume = continueItems?.find(
     ({ preview }) => preview.id === item?.id && preview.type === item.type,
   );
-  const { play, cancel, starting } = useHomePlay(item, resume, (video) =>
-    push({ name: 'player', ...video }),
-  );
+  const {
+    play: directPlay,
+    cancel,
+    starting,
+  } = useHomePlay(item, resume, (video) => push({ name: 'player', ...video }));
+
+  // A child request goes through Details, including its full metadata and
+  // certification check. The ordinary Home playback shortcut is adult only.
+  const play =
+    kids && item?.type === 'movie'
+      ? () => {
+          if (!isKidsProfile() || heroItem.get() !== item) return;
+          push({ name: 'details', type: item.type, id: item.id, preview: item, childPlay: true });
+        }
+      : directPlay;
+  const playKey = kids ? 'kids-request-play' : 'home-hero-play';
   const facts = item ? metaFacts(t, item) : [];
   const genres = item ? item.genres.slice(0, 3) : [];
   const logo = artworkUrl(item?.logo, 'titleLogo');
 
   return (
     <FocusContext.Provider value={focusKey}>
-      <section ref={ref} className={styles.hero} aria-label={item?.name ?? t('home.heroLoading')}>
+      <section
+        ref={ref}
+        data-kids={kids || undefined}
+        className={styles.hero}
+        aria-label={item?.name ?? t('home.heroLoading')}
+      >
         <div className={styles.art}>
           <Backdrop src={artworkUrl(item?.background, 'backdrop')} retrySrc={item?.background} />
         </div>
+        {pool && !kids && <Tonight pool={pool} close={() => show(null)} />}
         <div className={styles.tools}>
           {item && !kids && (
             <Pressable
-              focusKey={ROWS}
-              label={t('homeRows.title')}
+              focusKey="home-tonight"
+              label="Tonight’s picks"
+              className={styles.tool}
+              focusedClassName={styles.focused}
+              onPress={() => show(onPicks())}
+            >
+              Tonight’s picks
+            </Pressable>
+          )}
+          {item && (
+            <Pressable
+              focusKey={kids ? 'kids-settings' : ROWS}
+              label={t(kids ? 'rail.settings' : 'homeRows.title')}
               className={styles.tool}
               focusedClassName={styles.focused}
               onArrowPress={(direction) => (direction === 'down' ? moveTo(DETAILS) : true)}
-              onPress={() => push({ name: 'home-rows' })}
+              onPress={() =>
+                isKidsProfile() ? openSection('settings') : push({ name: 'home-rows' })
+              }
             >
               <svg
                 width="28"
@@ -194,7 +238,7 @@ export const Hero = memo(function Hero({
               >
                 <path d="M3 6h5m4 0h9M3 17h10m4 0h4M8 3v6m9 5v6" />
               </svg>
-              {t('homeRows.title')}
+              {t(kids ? 'rail.settings' : 'homeRows.title')}
             </Pressable>
           )}
           {active && <Clock className={styles.clock} />}
@@ -208,10 +252,10 @@ export const Hero = memo(function Hero({
                 onArrowPress={(direction) => (direction === 'down' ? moveTo(DETAILS) : true)}
                 onPress={() => profileSwitcher.set(true)}
               >
-                <Avatar profile={profile} size="small" />
+                <Avatar profile={profile} size="corner" />
               </Pressable>
             ) : (
-              <Avatar profile={profile} size="small" />
+              <Avatar profile={profile} size="corner" />
             ))}
         </div>
         {item ? (
@@ -230,10 +274,14 @@ export const Hero = memo(function Hero({
               {genres.length > 0 && <span className={styles.genres}>{genres.join(' · ')}</span>}
             </p>
             <p className={styles.description}>{item.description}</p>
-            <div className={styles.actions} onBlur={cancel}>
+            <div
+              className={styles.actions}
+              data-list-first={(kids && !play) || undefined}
+              onBlur={cancel}
+            >
               {play && (
                 <Pressable
-                  focusKey="home-hero-play"
+                  focusKey={playKey}
                   label={t(
                     starting ? 'player.starting' : resume?.startAt ? 'home.resume' : 'player.play',
                   )}
@@ -266,7 +314,7 @@ export const Hero = memo(function Hero({
                 focusedClassName={styles.focused}
                 onFocus={showWaitingHero}
                 onArrowPress={(direction) =>
-                  direction === 'left' && play ? moveTo('home-hero-play') : actionArrow(direction)
+                  direction === 'left' && play ? moveTo(playKey) : actionArrow(direction)
                 }
                 onPress={() => openDetails(heroItem.get() ?? item)}
               >
@@ -308,6 +356,7 @@ export const Hero = memo(function Hero({
                 >
                   <path d={saved ? 'M5 12.5l4.5 4.5L19 7' : 'M12 5v14M5 12h14'} />
                 </svg>
+                {kids && !play && t('library.myList')}
               </Pressable>
             </div>
           </div>

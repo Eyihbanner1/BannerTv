@@ -11,7 +11,15 @@ import {
 import { refreshAccount } from '@tv/data/sync';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  useWindowDimensions,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBack } from '../nav/routes';
 import { Avatar } from '../ui/Avatar';
@@ -29,6 +37,7 @@ import { useAccountRefresh } from './profiles/refresh';
 export function ProfilePicker({ mode }: { mode: 'launch' | 'switch' }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const { profiles: list } = useSyncExternalStore(profiles.subscribe, profiles.get);
   const current = useSyncExternalStore(activeProfileId.subscribe, activeProfileId.get);
   const hidden = useSyncExternalStore(hiddenProfiles.subscribe, hiddenProfiles.get);
@@ -74,7 +83,12 @@ export function ProfilePicker({ mode }: { mode: 'launch' | 'switch' }) {
   };
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + space.xl }]}>
+    <View
+      style={[
+        styles.screen,
+        { paddingTop: Math.max(insets.top + 24, Math.min(179, height - 440)) },
+      ]}
+    >
       <PageGlow />
       <Text style={styles.title} accessibilityRole="header">
         {t('phone.whoIsWatching')}
@@ -115,7 +129,7 @@ export function ProfilePicker({ mode }: { mode: 'launch' | 'switch' }) {
                 pressed && styles.pressed,
               ]}
             >
-              <Avatar profile={profile} size={96} />
+              <Avatar profile={profile} size={100} />
               <View style={styles.nameRow}>
                 <Text style={styles.name} numberOfLines={1}>
                   {profile.name}
@@ -161,23 +175,31 @@ export function ProfilePicker({ mode }: { mode: 'launch' | 'switch' }) {
 const styles = StyleSheet.create({
   selected: { backgroundColor: colors.selected, borderColor: colors.prismTop },
   screen: { flex: 1, backgroundColor: colors.bg },
-  title: { ...type.display, color: colors.text, textAlign: 'center', marginBottom: space.xl },
+  title: {
+    ...type.display,
+    color: colors.text,
+    textAlign: 'center',
+    lineHeight: 35,
+    marginBottom: 44,
+  },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: space.xl,
+    rowGap: 34,
+    columnGap: 43,
     paddingHorizontal: space.l,
   },
   tile: {
-    width: 120,
+    width: 110,
+    minHeight: 136,
     alignItems: 'center',
     gap: space.s,
-    backgroundColor: colors.surface1,
-    borderColor: colors.line,
+    backgroundColor: 'transparent',
+    borderColor: 'transparent',
     borderWidth: 1,
     borderRadius: 24,
-    paddingVertical: 12,
+    paddingVertical: 0,
   },
   pressed: { opacity: 0.7 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },

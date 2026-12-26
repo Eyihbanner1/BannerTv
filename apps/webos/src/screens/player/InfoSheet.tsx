@@ -55,6 +55,7 @@ interface Line {
  * Lab passed one, and the sleep timer.
  */
 export function InfoSheet({
+  initialTab,
   title,
   subtitle,
   item,
@@ -73,6 +74,7 @@ export function InfoSheet({
   onBack,
   onClose,
 }: {
+  initialTab: InfoTab;
   title: string;
   /** "S1:E2 · Episode title". */
   subtitle?: string;
@@ -94,7 +96,7 @@ export function InfoSheet({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<InfoTab>('about');
+  const [tab, setTab] = useState<InfoTab>(initialTab);
   // Speed goes when another stream turns out to be a broadcast: Info shows in its place.
   if (tab === 'speed' && !speed) setTab('about');
   const facts = entry?.facts;
@@ -217,11 +219,12 @@ export function InfoSheet({
     <Overlay
       focusKey={SHEET}
       label={t('player.info')}
-      defaultFocusKey={`${SHEET}-about`}
+      defaultFocusKey={initialTab === 'about' ? SHEET + '-about' : SHEET + '-tab-' + initialTab}
       returnFocusKey={returnFocusKey}
       onClose={onClose}
       onBack={back}
-      placement="bottom"
+      placement="drawer"
+      drawerRows={tab === 'speed' ? 5 : tab === 'sleep' ? 8 : 7}
     >
       <SheetTabs
         sheet={SHEET}

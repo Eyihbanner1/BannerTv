@@ -8,10 +8,10 @@
 
 .tab {
   display: inline-block;
-  width: 300px;
+  width: 218px;
   height: 104px;
   margin-right: 16px;
-  padding: 14px 28px 0;
+  padding: 14px 12px 0;
   border-radius: 16px;
   vertical-align: top;
   color: var(--bt-text-muted);

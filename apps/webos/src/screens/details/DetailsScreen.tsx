@@ -1,10 +1,11 @@
 import { kidsDetailsAllowed, type TmdbDetails, tmdbImageUrl } from '@bannertv/core';
 import type { MetaDetail, MetaPreview, Video } from '@bannertv/protocol';
-import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
+import { FocusContext, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import type { TFunction } from 'i18next';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { push } from '../../app/router';
+import { push, replace } from '../../app/router';
+import { useScreenActive } from '../../app/screen-slot';
 import { useScreenFocus } from '../../app/use-screen-focus';
 import { Artwork } from '../../components/Artwork';
 import { artworkUrl } from '../../components/artwork-size';
@@ -13,12 +14,13 @@ import { Menu, type MenuOption } from '../../components/Menu';
 import { Pressable } from '../../components/Pressable';
 import { addonClient } from '../../data/addons';
 import { describeAddonError, metaFacts } from '../../data/describe';
-import { watchedSet } from '../../data/library';
-import { isWatched, markEpisodes, type TitleRoute } from '../../data/marks';
+import { library, watchedSet } from '../../data/library';
+import { isWatched, markFilm, markEpisodes, type TitleRoute } from '../../data/marks';
 import { progress } from '../../data/playback';
 import { activeProfile, isKidsProfile } from '../../data/profiles';
 import { tmdbClient, useTmdbDetails } from '../../data/tmdb';
 import { useQuery } from '../../data/use-query';
+import { useBack } from '../../navigation/use-back';
 import { playTrailer } from '../../platform/youtube';
 import { formatTime } from '../../player/media';
 import { usePrefetch } from '../../player/prefetch';
@@ -58,6 +60,7 @@ interface DetailsScreenProps {
   preview?: MetaPreview;
   /** An episode to open the episodes on, as a Watch Next card names it. */
   video?: string;
+  childPlay?: boolean;
   /**
    * This visit to the page, the same when Back comes back to it: where it
    * was left is kept per visit, so a page opened afresh opens where the
@@ -174,6 +177,16 @@ function Episodes({
   onPress: (video: Video) => void;
   onFocusVideo: (video: Video) => void;
 }) {
+  const [grid, setGrid] = useState(false);
+  useBack(
+    'overlay',
+    () => {
+      setGrid(false);
+      void setFocus('details-episodes');
+      return true;
+    },
+    grid,
+  );
   const [selected, setSelected] = useState(() => {
     const saved = seasonMemory.get(visit);
     return saved !== undefined && saved < seasons.length ? saved : opening.season;
@@ -200,29 +213,53 @@ function Episodes({
   };
   return (
     <>
-      {seasons.length > 1 && (
-        <SeasonTabs
-          seasons={seasons}
-          selected={selected}
-          onSelect={(index) => {
-            seasonMemory.set(visit, index);
-            setSelected(index);
+      <div className={grid ? styles.expanded : styles.strip}>
+        {grid && <h2 className={styles.seriesTitle}>{meta.name}</h2>}
+        <Pressable
+          focusKey="details-grid"
+          label={t('details.episodes')}
+          className={styles.gridSwitch}
+          focusedClassName={styles.seasonFocused}
+          onPress={() => {
+            setGrid(!grid);
+            void setFocus('details-episodes');
           }}
+        >
+          {grid && <span aria-hidden="true">‹ </span>}
+          {t('details.episodes')}
+          {!grid && ' +'}
+        </Pressable>
+        {seasons.length > 1 && (
+          <SeasonTabs
+            seasons={seasons}
+            selected={selected}
+            onSelect={(index) => {
+              seasonMemory.set(visit, index);
+              setSelected(index);
+            }}
+          />
+        )}
+        <EpisodeList
+          grid={grid}
+          key={selected}
+          focusKey="details-episodes"
+          memoryKey={`details-${visit}-${selected}`}
+          videos={season.videos}
+          startIndex={selected === opening.season ? opening.index : 0}
+          extras={extras}
+          onPress={onPress}
+          onLongPress={(video, index) => setHeld({ video, index })}
+          onFocusVideo={onFocusVideo}
         />
-      )}
-      <EpisodeList
-        key={selected}
-        focusKey="details-episodes"
-        memoryKey={`details-${visit}-${selected}`}
-        videos={season.videos}
-        startIndex={selected === opening.season ? opening.index : 0}
-        extras={extras}
-        onPress={onPress}
-        onLongPress={(video, index) => setHeld({ video, index })}
-        onFocusVideo={onFocusVideo}
-      />
+      </div>
       {held && marks && (
         <Menu
+          cover={{
+            rows: marks.watched ? 3 : 5,
+            category: 'Titles & sources',
+            src: meta.background ?? meta.poster,
+            status: marks.watched ? t('browsing.watched') : undefined,
+          }}
           focusKey="details-marks"
           title={
             held.video.title ||
@@ -260,12 +297,13 @@ function startLabel(t: TFunction, point: StartPoint): string {
  * episodes in a panel on the right. It draws what the tile knew at once and
  * fills in the rest when the addon answers.
  */
-export function DetailsScreen({ type, id, preview, video, visit }: DetailsScreenProps) {
+export function DetailsScreen({ type, id, preview, video, visit, childPlay }: DetailsScreenProps) {
   const { t } = useTranslation();
   const query = useMemo(() => addonClient.meta(type, id), [type, id]);
   const state = useQuery(query);
   const meta = state.data;
   const item: MetaPreview | undefined = meta ?? preview;
+  const [tools, showTools] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const trailer = item?.trailers[0];
   const isMovie = type === 'movie';
@@ -331,6 +369,42 @@ export function DetailsScreen({ type, id, preview, video, visit }: DetailsScreen
     setNote(null);
     push({ name: 'player', type, metaId: id, videoId, preview: item, startAt });
   };
+
+  // Consume exactly one Play request from Kids Home. Replacing this pending
+  // route leaves Home underneath the player, so Back cannot replay it.
+  const active = useScreenActive();
+  const handled = useRef(false);
+  useEffect(() => {
+    if (!childPlay || handled.current || !active || !progressReady || !kidsDecided) return;
+    handled.current = true;
+    if (
+      !isMovie ||
+      !kids ||
+      !kidsAllowed ||
+      !isKidsProfile() ||
+      failed ||
+      state.status !== 'success' ||
+      meta?.id !== id ||
+      meta.type !== type ||
+      watchVideoId === null
+    )
+      return;
+    replace({ name: 'player', type, metaId: id, videoId: watchVideoId, preview: meta });
+  }, [
+    active,
+    childPlay,
+    progressReady,
+    kidsDecided,
+    isMovie,
+    kids,
+    kidsAllowed,
+    failed,
+    state.status,
+    meta,
+    id,
+    type,
+    watchVideoId,
+  ]);
   // Focus back on the buttons or the episodes brings the page back down from More like this.
   const [slide, setSlide] = useState(0);
   const restOn = (videoId: string | null) => () => {
@@ -406,6 +480,73 @@ export function DetailsScreen({ type, id, preview, video, visit }: DetailsScreen
           />
         )}
       </div>
+      {!kids && item && !item.sport && primaryVideoId !== null && kidsAllowed && (
+        <>
+          <div className={styles.moreDoor}>
+            <Button
+              focusKey="details-tools"
+              label="Title actions"
+              onFocus={restOn(null)}
+              onPress={() => showTools(true)}
+            >
+              ··· More
+            </Button>
+          </div>
+          {tools && (
+            <Menu
+              cover={{ rows: 8, category: 'Titles & sources', src: item.background ?? item.poster }}
+              focusKey="details-actions"
+              title="Title actions"
+              returnFocusKey="details-tools"
+              selected={undefined}
+              options={[
+                {
+                  value: 'play',
+                  label:
+                    resumeAt === undefined
+                      ? 'Play'
+                      : t('details.resumeFrom', { time: formatTime(resumeAt) }),
+                },
+                { value: 'start', label: t('details.startOver') },
+                ...(trailer ? [{ value: 'trailer', label: t('details.trailer') }] : []),
+                { value: 'streams', label: t('details.allStreams') },
+                ...(watchVideoId !== null
+                  ? [
+                      {
+                        value: 'watched',
+                        label: isWatched(watchVideoId) ? 'Mark unwatched' : 'Mark as watched',
+                      },
+                    ]
+                  : []),
+                { value: 'save', label: library.has(id) ? t('library.remove') : t('library.add') },
+                ...(seasons.length > 0 ? [{ value: 'episodes', label: 'Episodes' }] : []),
+              ]}
+              onClose={() => showTools(false)}
+              onSelect={(value) => {
+                showTools(false);
+                if (value === 'play' || value === 'start')
+                  play(primaryVideoId, value === 'start' ? 0 : undefined);
+                if (value === 'trailer' && trailer)
+                  void playTrailer(trailer).catch(() => setNote(t('details.trailerFailed')));
+                if (value === 'streams')
+                  push({
+                    name: 'streams',
+                    type,
+                    metaId: id,
+                    videoId: primaryVideoId,
+                    preview: item,
+                  });
+                if (value === 'watched' && watchVideoId !== null)
+                  markFilm(route, item, meta, watchVideoId, !isWatched(watchVideoId));
+                if (value === 'save')
+                  void (library.has(id) ? library.remove(id) : library.add(item));
+                if (value === 'episodes')
+                  requestAnimationFrame(() => void setFocus('details-grid'));
+              }}
+            />
+          )}
+        </>
+      )}
       <FocusContext.Provider value={infoKey}>
         <div
           ref={infoRef}
@@ -447,7 +588,13 @@ export function DetailsScreen({ type, id, preview, video, visit }: DetailsScreen
             </p>
           )}
           {error && <p className={styles.error}>{error}</p>}
-          <div className={styles.actions}>
+          <div
+            className={
+              isMovie && trailer && watchVideoId !== null
+                ? styles.actions + ' ' + styles.twoLines
+                : styles.actions
+            }
+          >
             {watchVideoId !== null && (
               <Button
                 focusKey="details-watch"
@@ -489,13 +636,19 @@ export function DetailsScreen({ type, id, preview, video, visit }: DetailsScreen
                 }}
               />
             )}
-            {watchVideoId !== null && (
+            {primaryVideoId !== null && kidsAllowed && (
               <Button
                 focusKey="details-streams"
                 label={t('details.allStreams')}
-                onFocus={restOn(watchVideoId)}
+                onFocus={restOn(primaryVideoId)}
                 onPress={() =>
-                  push({ name: 'streams', type, metaId: id, videoId: watchVideoId, preview: item })
+                  push({
+                    name: 'streams',
+                    type,
+                    metaId: id,
+                    videoId: primaryVideoId,
+                    preview: item,
+                  })
                 }
               />
             )}
@@ -507,6 +660,9 @@ export function DetailsScreen({ type, id, preview, video, visit }: DetailsScreen
               />
             )}
             {item && <MyListButton item={item} onFocus={restOn(null)} />}
+            {isMovie && trailer && watchVideoId !== null && (
+              <span className={styles.lineBreak} aria-hidden="true" />
+            )}
             {item && watchVideoId !== null && (
               <WatchedButton
                 route={route}
@@ -527,7 +683,7 @@ export function DetailsScreen({ type, id, preview, video, visit }: DetailsScreen
           {kids && meta && kidsDecided && !kidsAllowed && (
             <p className={styles.note}>{t('kids.notForKids')}</p>
           )}
-          {faces.length > 0 && <CastFaces faces={faces} onFocus={restOn(null)} />}
+          {faces.length > 0 && <CastFaces faces={faces} onFocus={onMoreFocus} />}
           {item && kidsAllowed && !failed && (
             <div className={isMovie ? `${styles.more} ${styles.moreWide}` : styles.more}>
               <MoreLikeThis
@@ -541,7 +697,7 @@ export function DetailsScreen({ type, id, preview, video, visit }: DetailsScreen
         </div>
       </FocusContext.Provider>
       {!isMovie && !canWatch && !failed && kidsAllowed && (
-        <div className={styles.panel}>
+        <div className={styles.panel} style={slide ? { visibility: 'hidden' } : undefined}>
           {meta && hasEpisodes && opening ? (
             <Episodes
               visit={visit}

@@ -103,6 +103,12 @@ test('a long press on Continue Watching takes the title off the row', async ({ p
   await mockPlayback(page);
   await openApp(page);
   await expect(page.getByText('Continue watching')).toBeVisible();
+  await page.getByRole('button', { name: 'See all', exact: true }).first().click();
+  await expect(
+    page.getByRole('dialog').getByRole('button', { name: 'Morevna Project, S1:E2' }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: 'Morevna Project, S1:E2' }).click({ delay: 900 });
   await page.getByRole('button', { name: 'Remove from Continue Watching' }).click();
   await expect(page.getByText('Continue watching')).toHaveCount(0);
@@ -174,5 +180,89 @@ test('a genre on a title opens its catalog on it, and a name in the cast opens S
   await page.getByRole('button', { name: 'Proog, search for more with them' }).click();
   await expect(page.locator('input[aria-label="Search"]:visible')).toHaveValue('Proog');
   await expect(page.locator('input[aria-label="Search"]')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('Discover filters services and keeps a reminder in My upcoming', async ({ page }) => {
+  const errors = watchErrors(page);
+  await mockAddons(page);
+  const calls: URL[] = [];
+  const headers = { 'access-control-allow-origin': '*' };
+  await page.route('**/status', (route) =>
+    route.fulfill({
+      headers,
+      json: { tmdb: true, search: true, releases: true, streamingDates: true },
+    }),
+  );
+  await page.route('**/releases?**', (route) => {
+    const url = new URL(route.request().url());
+    calls.push(url);
+    return route.fulfill({
+      headers,
+      json: {
+        items: [
+          {
+            id: 'tt8888222',
+            name: 'Mountain Sky',
+            type: 'movie',
+            posterShape: 'poster',
+            genres: [],
+            platforms: ['netflix', 'prime'],
+            trailers: [],
+            released: '2030-12-14',
+          },
+        ],
+        more: false,
+      },
+    });
+  });
+  await openApp(page);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Discover').click();
+  await button('Streaming').click();
+  await button('Netflix').click();
+  await expect(button('Original networks')).toBeVisible();
+  await button('Original networks').click();
+  await expect
+    .poll(() =>
+      calls.some(
+        (url) =>
+          url.searchParams.get('mode') === 'network' && url.searchParams.get('type') === 'series',
+      ),
+    )
+    .toBe(true);
+  await button('All services').click();
+  await expect(button('Original networks')).toHaveCount(0);
+  await button('Netflix').click();
+  await button('Prime Video').click();
+  await expect
+    .poll(() => calls.some((url) => url.searchParams.get('services') === 'netflix,prime'))
+    .toBe(true);
+  await expect(button('Mountain Sky')).toBeVisible();
+  await button('New & Upcoming').click();
+  await expect(button('Netflix')).toHaveCount(0);
+  await button('Services').click();
+  await button('Netflix').click();
+  await button('Services').click();
+  await expect(button('Netflix')).toHaveCount(0);
+  await button('Services').click();
+  await expect(button('Services')).toContainText('Services · 1');
+  await button('Prime Video').click();
+  await expect
+    .poll(() =>
+      calls.some(
+        (url) =>
+          url.searchParams.get('mode') === 'soon' &&
+          url.searchParams.get('services') === 'netflix,prime',
+      ),
+    )
+    .toBe(true);
+  await button('Services').click();
+  await button('Remind me').click();
+  await expect(button('Remove reminder')).toBeVisible();
+  await button('My upcoming').click();
+  await expect(button('Mountain Sky')).toBeVisible();
+  await button('Remove reminder').click();
+  await expect(button('Mountain Sky')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

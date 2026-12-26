@@ -1,3 +1,4 @@
+import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Button } from '../components/Button';
 import { TRIALS, trialNames, trials } from '../data/trials';
@@ -73,7 +74,7 @@ export function LocalTrials() {
                   ' unavailable'
                 : 'No samples';
           return (
-            <div key={name} className={styles.trial}>
+            <div key={name} className={styles.trial} data-testid={'trial-row-' + name}>
               <Button
                 focusKey={'trial-' + name}
                 label={TRIALS[name] + ' · ' + (enabled ? 'On' : 'Off')}
@@ -93,6 +94,18 @@ export function LocalTrials() {
       </p>
     </section>
   );
+}
+
+// Keep the original horizontal remote shortcuts alongside vertical navigation.
+const periods = ['health-live', 'health-14', 'health-30', 'health-export'];
+function windowArrow(index: number) {
+  return (direction: string) => {
+    if (direction !== 'left' && direction !== 'right') return true;
+    const next = periods[index + (direction === 'right' ? 1 : -1)];
+    if (!next) return true;
+    void setFocus(next);
+    return false;
+  };
 }
 
 function age(at: number) {
@@ -210,24 +223,28 @@ export function DependencyHealth({ revision }: { revision: number }) {
       <div className={styles.windows}>
         <Button
           focusKey="health-live"
+          onArrowPress={windowArrow(0)}
           label="Live"
           variant={!period ? 'primary' : 'secondary'}
           onPress={() => select()}
         />
         <Button
           focusKey="health-14"
+          onArrowPress={windowArrow(1)}
           label="14 days"
           variant={period === 14 ? 'primary' : 'secondary'}
           onPress={() => select(14)}
         />
         <Button
           focusKey="health-30"
+          onArrowPress={windowArrow(2)}
           label="30 days"
           variant={period === 30 ? 'primary' : 'secondary'}
           onPress={() => select(30)}
         />
         <Button
           focusKey="health-export"
+          onArrowPress={windowArrow(3)}
           label="Export to console"
           onPress={() => void exportSummary()}
         />

@@ -195,3 +195,14 @@ export function calendarEntryTag(t: TFunction, entry: CalendarEntry, day: Calend
 function isWatched(videoId: string): boolean {
   return watchedSet.has(videoId) || progress.get(videoId)?.watched === true;
 }
+
+/** Match the calendar's rolling seven-day window. Keep earlier entries accessible. */
+export function calendarWindow(day: CalendarDay) {
+  return day.offset < 0
+    ? 'Earlier'
+    : day.offset < 7
+      ? 'This week'
+      : day.offset < 14
+        ? 'Next week'
+        : new Date(day.start).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+}

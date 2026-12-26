@@ -1,8 +1,3 @@
-.layout {
-  position: relative;
-  padding-left: 320px;
-}
-
 .preview {
   position: absolute;
   top: 0;
@@ -51,4 +46,161 @@
 
 .actions {
   margin-top: 40px;
+}
+
+div.layout {
+  padding: 0;
+  position: absolute;
+  top: 193.2px;
+  left: 668px;
+  width: 968px;
+}
+.layout .preview {
+  left: -540px;
+  top: 104px;
+}
+.layout .problem:empty {
+  height: 0;
+  margin: 0;
+}
+.layout [data-focus-key='profile-name'] {
+  height: 87.6px;
+  margin-bottom: 12px;
+}
+.layout .colours {
+  height: 87.6px;
+  padding: 8px 29px;
+  background: var(--bt-chip);
+  border-radius: 18px;
+  margin-bottom: 12px;
+}
+.layout [data-focus-key='profile-kids'] {
+  max-width: none;
+  display: flex;
+  width: 100%;
+  height: 87.6px;
+  align-items: center;
+  border-radius: 18px;
+}
+
+.layout .note {
+  margin: 10px 0;
+  font: 500 23px/1.25 var(--bt-font);
+}
+.layout .actions {
+  margin-top: 12px;
+}
+.layout[data-edit] .actions > [role='button'] {
+  height: 74px;
+  min-height: 74px;
+  margin-bottom: 10px;
+}
+
+.layout[data-edit] {
+  top: 292.8px;
+}
+.layout[data-edit] .actions > [role='button'] {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px;
+}
+.layout [data-focus-key='profile-kids'] span + span {
+  margin-left: auto;
+  padding-right: 28px;
+}
+.layout[data-edit] [data-focus-key='profile-kids'] span:first-child {
+  font-size: 26px;
+}
+
+.editor .editTitle {
+  position: absolute;
+  left: 413px;
+  top: 259px;
+  width: 726px;
+  text-align: center;
+  font: 700 48px/57px var(--bt-font);
+}
+.editor .layout[data-edit] {
+  left: 413px;
+  top: 519px;
+  width: 726px;
+}
+.editor .layout > div:last-child {
+  width: 100%;
+}
+.editor .layout .preview {
+  left: 292px;
+  top: -176px;
+  transform: scale(0.71);
+  transform-origin: top left;
+}
+.editor .layout [data-focus-key='profile-name'] {
+  height: 79px;
+  margin: 0 0 19px;
+}
+.editor .layout [data-focus-key='profile-name'] input {
+  height: 73px;
+}
+.editor .layout .colours {
+  height: 112px;
+  padding: 20px 0;
+  text-align: center;
+  margin-bottom: 0;
+}
+.editor .layout .colour {
+  margin: 0 12px;
+}
+.editor .layout .note {
+  font-size: 20px;
+  line-height: 27px;
+  margin: 4px 0 8px;
+  text-align: center;
+}
+.editor .layout .actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 0;
+}
+.editor .layout .actions > [role='button'] {
+  width: 100%;
+  min-width: 0;
+  margin: 0 0 10px;
+  transform: none;
+  font-size: 28px;
+  border-radius: 16px;
+}
+.editor .layout .actions > [data-focus-key='profile-save'] {
+  width: 187px;
+  margin-right: 20px;
+}
+.editor .layout .actions > [data-focus-key='profile-cancel'] {
+  width: 149px;
+}
+.layout[data-edit] .note {
+  max-width: 968px;
+}
+.layout[data-edit] .problem:not(:empty) {
+  font-size: 22px;
+  height: auto;
+  margin: 0 0 8px;
+}
+
+.layout[data-edit] [data-focus-key='profile-kids'] + .note {
+  position: absolute;
+  left: -714px;
+  top: 332px;
+  width: 595px;
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.25;
+}
+.editor .layout .problem:not(:empty) {
+  position: absolute;
+  top: -46px;
+  left: 0;
+  width: 100%;
+  text-align: center;
 }

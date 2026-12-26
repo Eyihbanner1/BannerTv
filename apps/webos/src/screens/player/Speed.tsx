@@ -1,3 +1,4 @@
+import { choiceArrows } from './choice-arrows';
 import type { SpeedKind, SpeedVerdict } from '@bannertv/core';
 import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -75,6 +76,7 @@ export function SpeedChoices({
           return (
             <Pressable
               key={rate}
+              onArrowPress={choiceArrows}
               focusKey={`${focusKey}-${rate}`}
               label={on ? `${name}. ${t('player.sleep.chosen')}` : name}
               className={`${styles.step}${on ? ` ${styles.chosen}` : ''}${testing ? ` ${styles.held}` : ''}`}

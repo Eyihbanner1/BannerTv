@@ -14,8 +14,11 @@
 }
 
 .title {
-  margin-bottom: 20px;
+  margin: 0 0 17px -1px;
+  width: 1639px;
+  padding-right: 24px;
   font: var(--bt-text-title);
+  line-height: 57px;
   letter-spacing: -1px;
 }
 
@@ -104,4 +107,112 @@
   bottom: var(--bt-safe-y);
   font: var(--bt-text-label);
   color: var(--bt-text-subtle);
+}
+
+.feature {
+  position: relative;
+  flex: none;
+  margin: 0 var(--bt-safe-x) 30px var(--bt-content-inset);
+  border-radius: 24px;
+  overflow: hidden;
+  height: 315px;
+  background: radial-gradient(ellipse at 85% 20%, #355872, #292440 55%, #131121);
+}
+.image,
+.tint {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 32%;
+}
+.tint {
+  background: linear-gradient(
+    90deg,
+    rgba(12, 9, 22, 0.96),
+    rgba(12, 9, 22, 0.6) 42%,
+    transparent 88%
+  );
+}
+.headline {
+  position: absolute;
+  left: 44px;
+  right: 60px;
+  bottom: 48px;
+  font: var(--bt-text-label);
+}
+.headline strong {
+  padding: 5px 12px;
+  background: #c52147;
+  border-radius: 8px;
+  margin-right: 12px;
+}
+.headline h2 {
+  font: var(--bt-text-title);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 18px 0;
+}
+
+.screen[data-fixtures] {
+  left: 668px;
+  width: 968px;
+  --bt-content-inset: 0px;
+  --bt-safe-x: 0px;
+}
+.screen[data-fixtures] .title {
+  width: auto;
+}
+.screen[data-fixtures] .days {
+  display: flex;
+  justify-content: space-between;
+}
+.screen[data-fixtures] .day {
+  font-size: 22px;
+  padding: 8px 12px;
+  margin-right: 0;
+  white-space: normal;
+  line-height: 1.25;
+}
+.fixtureStatus {
+  margin-top: 20px;
+  font: 600 26px/1.32 var(--bt-font);
+}
+.fixtureArt {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 61%;
+  object-fit: cover;
+  opacity: 0.7;
+}
+
+.screen[data-fixtures] .title {
+  margin-bottom: 28.2px;
+}
+.screen[data-fixtures] .days {
+  flex-wrap: wrap;
+}
+.screen[data-fixtures] .day {
+  flex: 1;
+  margin-right: 12px;
+  text-align: center;
+}
+.screen[data-fixtures] .day:nth-child(-n + 3) {
+  flex: none;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 87.6px;
+  margin: 0 0 12px;
+  padding: 0 28px;
+  font-size: 29px;
+  border-radius: 18px;
+}
+.screen[data-fixtures] .day:last-child {
+  margin-right: 0;
 }

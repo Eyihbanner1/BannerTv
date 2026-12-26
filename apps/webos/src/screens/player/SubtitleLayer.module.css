@@ -29,9 +29,11 @@
   top: 250px;
 }
 
-/* Just above a player sheet, clear of the glass fading in at its top (Overlay's .bottom). */
+.besideDrawer .area {
+  width: 900px;
+}
 .aboveSheet {
-  bottom: 618px;
+  bottom: 250px;
 }
 
 .cue {

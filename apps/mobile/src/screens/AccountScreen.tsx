@@ -43,9 +43,9 @@ import {
 import { bringTotal, joinPlan, matchesLastFour, statusLine } from '../data/account-text';
 import { goBack } from '../nav/routes';
 import { reportTyping } from '../runtime/whereabouts';
-import { Button } from '../ui/Button';
+import { PageActions, Button } from '../ui/Button';
 import { PinPad } from '../ui/PinPad';
-import { ScreenHeader } from '../ui/ScreenHeader';
+import { PageCover, ScreenHeader } from '../ui/ScreenHeader';
 import { colors, radius, space, type } from '../ui/theme';
 
 const STATUS_TICK_MS = 30_000;
@@ -451,7 +451,6 @@ export function AccountScreen({ startOnJoin = false }: { startOnJoin?: boolean }
     if (step.kind === 'join') {
       return (
         <View style={styles.group}>
-          <Text style={styles.lead}>{t('phone.accountJoinLead')}</Text>
           <Field
             label={t('account.codeLabel')}
             placeholder={t('account.codePlaceholder')}
@@ -462,6 +461,7 @@ export function AccountScreen({ startOnJoin = false }: { startOnJoin?: boolean }
             onSubmit={checkCode}
           />
           <Button label={t('account.continue')} kind="primary" onPress={checkCode} />
+          <Text style={styles.lead}>{t('phone.accountJoinLead')}</Text>
           <Button label={t('common.cancel')} kind="quiet" onPress={() => toMenu()} />
         </View>
       );
@@ -472,9 +472,33 @@ export function AccountScreen({ startOnJoin = false }: { startOnJoin?: boolean }
       const { total, tooMany } = bringTotal(here, step.account);
       return (
         <View style={styles.group}>
-          <Text style={styles.heading}>{t('account.chooseTitle')}</Text>
-          <Text style={styles.lead}>{t('account.chooseLead')}</Text>
+          <View style={styles.status}>
+            <Text style={styles.statusText}>{t('account.chooseTitle')}</Text>
+          </View>
+          <View style={styles.status}>
+            <Text style={styles.statusText}>{t('account.chooseLead')}</Text>
+          </View>
+          {!tooMany && (
+            <Button
+              label={t('account.bring')}
+              kind="primary"
+              onPress={() => join(step.code, 'bring')}
+            />
+          )}
+          <Button
+            label={t('account.use')}
+            onPress={() =>
+              confirm(
+                t('account.useTitle'),
+                t('account.useMessage'),
+                t('account.use'),
+                () => join(step.code, 'use'),
+                t('common.cancel'),
+              )
+            }
+          />
           <View style={styles.card}>
+            <Text style={styles.heading}>{t('account.bring')}</Text>{' '}
             {tooMany ? (
               <Text style={styles.lead}>
                 {t('account.bringFull', {
@@ -490,33 +514,17 @@ export function AccountScreen({ startOnJoin = false }: { startOnJoin?: boolean }
                   </Text>
                 ))}
                 <Text style={styles.small}>{t('account.bringHelp')}</Text>
-                <Button
-                  label={t('account.bring')}
-                  kind="primary"
-                  onPress={() => join(step.code, 'bring')}
-                />
               </>
             )}
           </View>
           <View style={styles.card}>
+            <Text style={styles.heading}>{t('account.use')}</Text>{' '}
             {joinPlan(t, 'use', here, step.account).map((line) => (
               <Text key={line} style={styles.plan}>
                 {line}
               </Text>
             ))}
             <Text style={styles.small}>{t('account.useHelp')}</Text>
-            <Button
-              label={t('account.use')}
-              onPress={() =>
-                confirm(
-                  t('account.useTitle'),
-                  t('account.useMessage'),
-                  t('account.use'),
-                  () => join(step.code, 'use'),
-                  t('common.cancel'),
-                )
-              }
-            />
           </View>
           <Button label={t('common.cancel')} kind="quiet" onPress={() => toMenu()} />
         </View>
@@ -541,8 +549,6 @@ export function AccountScreen({ startOnJoin = false }: { startOnJoin?: boolean }
     if (status.state === 'off') {
       return (
         <View style={styles.group}>
-          <Text style={styles.lead}>{t('phone.accountLead')}</Text>
-          <Text style={styles.small}>{t('account.private')}</Text>
           {section.canCreate ? (
             <Button label={t('account.create')} kind="primary" onPress={() => guarded('create')} />
           ) : (
@@ -557,6 +563,8 @@ export function AccountScreen({ startOnJoin = false }: { startOnJoin?: boolean }
               setStep({ kind: 'join' });
             }}
           />
+          <Text style={styles.lead}>{t('phone.accountLead')}</Text>
+          <Text style={styles.small}>{t('account.private')}</Text>
           {aside(false)}
         </View>
       );
@@ -626,7 +634,7 @@ export function AccountScreen({ startOnJoin = false }: { startOnJoin?: boolean }
     }
     return (
       <View style={styles.group}>
-        <View style={styles.status}>
+        <View testID="account-status" style={styles.status}>
           {status.state === 'syncing' ? (
             <ActivityIndicator color={colors.accent} size="small" />
           ) : null}
@@ -648,11 +656,26 @@ export function AccountScreen({ startOnJoin = false }: { startOnJoin?: boolean }
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title={t('account.title')} onBack={back} />
+      <ScreenHeader covered title={t('account.title')} onBack={back} />
       <KeyboardAvoidingView behavior="height" style={styles.screen}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {note ? <Text style={styles.note}>{note}</Text> : null}
-          {body()}
+          <PageCover
+            title={
+              step.kind === 'join' || step.kind === 'choose'
+                ? 'Join with a code'
+                : step.kind === 'menu' &&
+                    state.engine === 'running' &&
+                    !['off', 'gone', 'setup'].includes(state.status.state)
+                  ? 'Account sync'
+                  : t('account.title')
+            }
+          />
+          <PageActions>{body()}</PageActions>
+          {note ? (
+            <Text accessibilityLiveRegion="polite" style={styles.note}>
+              {note}
+            </Text>
+          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
       <PinPad
@@ -694,6 +717,7 @@ function Field({
       autoCorrect={false}
       autoFocus
       maxLength={maxLength}
+      testID="account-input"
       style={styles.input}
       onFocus={() => reportTyping(true)}
       onBlur={() => reportTyping(false)}
@@ -716,7 +740,9 @@ function CodePanel({ code, help }: { code: string; help: string }) {
   };
   return (
     <View style={styles.group}>
-      <Text style={styles.heading}>{t('account.codeTitle')}</Text>
+      <View style={styles.status}>
+        <Text style={styles.statusText}>{t('account.codeTitle')}</Text>
+      </View>
       <Text
         style={styles.code}
         selectable
@@ -725,8 +751,8 @@ function CodePanel({ code, help }: { code: string; help: string }) {
       >
         {formatAccountCode(code)}
       </Text>
-      <Text style={styles.lead}>{help}</Text>
       <Button label={t('phone.copyCode')} onPress={copyCode} />
+      <Text style={styles.lead}>{help}</Text>
       {copied === undefined ? null : (
         <Text style={styles.small}>{t(copied ? 'phone.codeCopied' : 'phone.codeNotCopied')}</Text>
       )}
@@ -753,8 +779,8 @@ function AsideCard({ copy, onBring }: { copy: AsideCopy; onBring: () => void }) 
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.l, gap: space.l, paddingBottom: space.xxl * 2 },
-  group: { gap: space.m },
+  content: { paddingHorizontal: 17, gap: 17, paddingBottom: space.xxl * 2 },
+  group: { gap: 7 },
   busy: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: space.l },
   heading: { ...type.heading, color: colors.text },
   lead: { ...type.body, color: colors.textMuted },
@@ -776,7 +802,7 @@ const styles = StyleSheet.create({
     letterSpacing: 2,
     borderColor: colors.line,
     borderWidth: 1,
-    minHeight: 50,
+    minHeight: 54,
   },
   card: {
     backgroundColor: colors.surface1,
@@ -791,9 +817,22 @@ const styles = StyleSheet.create({
     ...type.display,
     color: colors.prismTop,
     textAlign: 'center',
-    letterSpacing: 2,
-    paddingVertical: space.l,
+    letterSpacing: 1,
+    fontSize: 19,
+    lineHeight: 24,
+    minHeight: 54,
+    paddingVertical: 15,
+    borderRadius: 10,
+    backgroundColor: colors.surface1,
   },
-  status: { flexDirection: 'row', alignItems: 'center', gap: space.s },
+  status: {
+    minHeight: 54,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    backgroundColor: '#37294c',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s,
+  },
   statusText: { ...type.body, color: colors.text },
 });

@@ -39,7 +39,10 @@ export function ScenePreview({
   duration,
   tag,
   swiping,
+  dockBottom = 0,
 }: {
+  /** Clearance above the landscape seek bar. Zero uses the centre of the picture. */
+  dockBottom?: number;
   /** Where the player will go, in seconds. */
   at: number;
   /** Where it was when the swipe or drag began. */
@@ -56,9 +59,9 @@ export function ScenePreview({
   useEffect(() => sceneFrames.want(at), [at]);
   const near = sceneFrames.near(at);
   // Room for the frame without crowding the controls on a phone held sideways.
-  const frameWidth = Math.round(
-    Math.min(FRAME_MAX_W - 20, screen.width * 0.36, (screen.height * 0.36 * 16) / 9),
-  );
+  const frameWidth = dockBottom
+    ? 114
+    : Math.round(Math.min(FRAME_MAX_W - 20, screen.width * 0.36, (screen.height * 0.36 * 16) / 9));
   const framed = near !== undefined || (Platform.OS === 'android' && sceneFrames.works());
   const delta = Math.round(at - origin);
   const sign = delta < 0 ? '−' : '+';
@@ -67,12 +70,19 @@ export function ScenePreview({
 
   return (
     <View
-      style={[styles.layer, swiping ? styles.dim : styles.raised]}
+      style={[
+        styles.layer,
+        dockBottom
+          ? { justifyContent: 'flex-end', bottom: dockBottom }
+          : swiping
+            ? styles.dim
+            : styles.raised,
+      ]}
       pointerEvents="none"
       accessibilityLiveRegion="polite"
       accessibilityLabel={t('phone.seekingTo', { time: formatTime(at) })}
     >
-      <View style={styles.card}>
+      <View style={[styles.card, !!dockBottom && styles.preview]}>
         {framed ? (
           <View style={[styles.frame, { width: frameWidth, height: (frameWidth * 9) / 16 }]}>
             {near ? (
@@ -87,9 +97,9 @@ export function ScenePreview({
             {tag ? <Text style={styles.tag}>{tag}</Text> : null}
           </View>
         ) : null}
-        <View style={styles.times}>
-          <Text style={styles.time}>{formatTime(at)}</Text>
-          <Text style={styles.delta}>
+        <View style={[styles.times, !!dockBottom && styles.dockedTimes]}>
+          <Text style={[styles.time, !!dockBottom && styles.dockedText]}>{formatTime(at)}</Text>
+          <Text style={[styles.delta, !!dockBottom && styles.dockedText]}>
             {sign}
             {formatTime(Math.abs(delta))}
           </Text>
@@ -149,6 +159,21 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     overflow: 'hidden',
   },
+  preview: {
+    height: 64,
+    width: 114,
+    justifyContent: 'center',
+    borderRadius: 12,
+    backgroundColor: colors.glass,
+  },
+  dockedTimes: {
+    position: 'absolute',
+    bottom: 2,
+    backgroundColor: colors.glass,
+    paddingHorizontal: 5,
+    borderRadius: 6,
+  },
+  dockedText: { fontSize: 11, lineHeight: 16 },
   times: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
   time: {
     ...type.heading,

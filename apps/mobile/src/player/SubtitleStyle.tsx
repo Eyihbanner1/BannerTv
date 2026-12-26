@@ -5,10 +5,10 @@ import {
   setSubtitleStyle,
   type SubtitleStyle,
 } from '@tv/data/preferences';
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { Button } from '../ui/Button';
+import { PageActions, ListRow, Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
 import { colors, font, space, type } from '../ui/theme';
 import { subtitleLook } from './subtitle-look';
@@ -32,40 +32,63 @@ export function useSubtitleStyle(): SubtitleStyle {
  * Subtitle size, colour, background and position, each a row of chips, with a sample line on
  * top. The player's panel and Settings both use it; changes show at once.
  */
-export function SubtitleStyleChoices() {
+export function SubtitleStyleChoices({ embedded = false }: { embedded?: boolean } = {}) {
   const { t } = useTranslation();
   const look = useSubtitleStyle();
+  const [expanded, setExpanded] = useState<keyof SubtitleStyle | null>(null);
   const screen = useWindowDimensions();
   // Drawn as the player draws subtitles (subtitle-look.ts), at the size they have on this screen.
   const drawn = subtitleLook(look, screen, false);
+  const sample = (
+    <View
+      style={[styles.sample, embedded && styles.preview]}
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+    >
+      <Text style={[styles.sampleText, drawn.text]}>
+        {drawn.back ? (
+          <Text style={{ backgroundColor: drawn.back }}>
+            {PAD}
+            {t('player.sampleLine')}
+            {PAD}
+          </Text>
+        ) : (
+          t('player.sampleLine')
+        )}
+      </Text>
+    </View>
+  );
   return (
-    <ScrollView contentContainerStyle={styles.choices}>
-      <View style={styles.sample} accessibilityElementsHidden importantForAccessibility="no">
-        <Text style={[styles.sampleText, drawn.text]}>
-          {drawn.back ? (
-            <Text style={{ backgroundColor: drawn.back }}>
-              {PAD}
-              {t('player.sampleLine')}
-              {PAD}
-            </Text>
-          ) : (
-            t('player.sampleLine')
-          )}
-        </Text>
-      </View>
+    <ScrollView
+      scrollEnabled={!embedded}
+      contentContainerStyle={embedded ? styles.page : styles.choices}
+    >
+      {!embedded && sample}
       {FIELDS.map((field) => (
         <View key={field} style={styles.field}>
-          <Text style={styles.name}>{t(`player.styleField.${field}`)}</Text>
-          <View style={styles.chips}>
-            {(CHOICES[field] as readonly string[]).map((value) => (
-              <Chip
-                key={value}
-                label={t(`player.styleValue.${field}.${value}`)}
-                on={look[field] === value}
-                onPress={() => setSubtitleStyle(field, value as SubtitleStyle[typeof field])}
+          {embedded ? (
+            <PageActions>
+              <ListRow
+                title={t(`player.styleField.${field}`)}
+                value={t(`player.styleValue.${field}.${look[field]}`)}
+                onPress={() => setExpanded(expanded === field ? null : field)}
               />
-            ))}
-          </View>
+            </PageActions>
+          ) : (
+            <Text style={styles.name}>{t(`player.styleField.${field}`)}</Text>
+          )}
+          {(!embedded || expanded === field) && (
+            <View style={styles.chips}>
+              {(CHOICES[field] as readonly string[]).map((value) => (
+                <Chip
+                  key={value}
+                  label={t(`player.styleValue.${field}.${value}`)}
+                  on={look[field] === value}
+                  onPress={() => setSubtitleStyle(field, value as SubtitleStyle[typeof field])}
+                />
+              ))}
+            </View>
+          )}
         </View>
       ))}
       <Button
@@ -74,11 +97,14 @@ export function SubtitleStyleChoices() {
         onPress={() => setPreference('subtitleStyle', DEFAULT_PREFERENCES.subtitleStyle)}
         style={styles.reset}
       />
+      {embedded && sample}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  page: { gap: 7, paddingHorizontal: 17, paddingBottom: 24 },
+  preview: { marginBottom: 8 },
   choices: { gap: space.l, paddingBottom: space.l },
   sample: {
     minHeight: 72,

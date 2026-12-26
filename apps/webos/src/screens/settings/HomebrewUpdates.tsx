@@ -128,6 +128,7 @@ export function HomebrewUpdates() {
       <Button
         block
         focusKey={BUTTON_KEY}
+        onFocus={({ node }) => node.scrollIntoView({ block: 'nearest' })}
         label={t('updates.get')}
         onPress={() => (listSent ? setAsking(true) : open('add-list'))}
       />

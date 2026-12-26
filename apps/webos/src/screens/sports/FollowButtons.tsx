@@ -1,3 +1,4 @@
+import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import {
   followsHas,
   followTargets,
@@ -41,6 +42,12 @@ export function FollowButtons({ event }: { event: SportEvent }) {
       {targets.map((target, index) => (
         <Button
           key={`${target.kind}-${index}`}
+          onArrowPress={(dir) => {
+            const to = dir === 'right' ? index + 1 : dir === 'left' ? index - 1 : -1;
+            if (to < 0 || to >= targets.length) return true;
+            void setFocus('event-follow-' + to);
+            return false;
+          }}
           focusKey={`event-follow-${index}`}
           label={t(followsHas(follows, target) ? 'sportsFollow.following' : 'sportsFollow.follow', {
             name: target.name,

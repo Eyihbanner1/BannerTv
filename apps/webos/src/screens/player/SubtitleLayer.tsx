@@ -84,7 +84,12 @@ export function SubtitleLayer({ video, cues, offset, look, lift, sample }: Subti
     look.position === 'top' ? [styles['at-top'], lowered] : [styles[`at-${look.position}`], below];
 
   return (
-    <div className={subtitleText(look)} aria-hidden="true">
+    <div
+      className={[subtitleText(look), lift === 'sheet' && styles.besideDrawer]
+        .filter(Boolean)
+        .join(' ')}
+      aria-hidden="true"
+    >
       {top.length > 0 && (
         <div className={[styles.area, styles['at-top'], lowered].filter(Boolean).join(' ')}>
           {top.map((cue, i) => (

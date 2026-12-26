@@ -1,23 +1,25 @@
 /* The Info sheet's Sleep timer tab: a row of choices, then what it will do. */
 .content {
   position: relative;
-  height: 352px;
+  min-height: 352px;
 }
 
 .steps {
-  height: 88px;
-  padding-left: 8px;
-  white-space: nowrap;
+  display: flex;
+  flex-wrap: wrap;
 }
 
 /* As the timing steps in Audio & subtitles. */
 .step {
   display: inline-block;
-  min-width: 132px;
+  min-width: 145px;
+  margin-bottom: 16px;
+  flex-grow: 1;
+  background: var(--bt-chip);
   height: 76px;
   margin-right: 16px;
   padding: 0 28px;
-  border-radius: 32px;
+  border-radius: 16px;
   font: var(--bt-text-body);
   line-height: 76px;
   text-align: center;

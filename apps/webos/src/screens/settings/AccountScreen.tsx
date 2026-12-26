@@ -230,6 +230,9 @@ export function AccountScreen({ startOnJoin = false }: { startOnJoin?: boolean }
   const target = focusFor(step, state, section.canCreate);
   useScreenFocus(target, state.engine !== 'starting');
   const view = viewOf(step, state);
+  const review = step.name === 'choose';
+  const recovery = step.name === 'code' || step.name === 'show';
+  const showCover = review || recovery || ['off', 'join', 'signed-in'].includes(view);
   const shownView = useRef(view);
   // Where a closing dialog sends focus: what the screen shows once it has closed.
   const latestTarget = useRef(target);
@@ -521,8 +524,7 @@ export function AccountScreen({ startOnJoin = false }: { startOnJoin?: boolean }
     );
   } else if (step.name === 'join') {
     body = (
-      <div className={styles.wide}>
-        <p className={styles.help}>{t('account.joinHelp')}</p>
+      <div className={styles.join}>
         <TextField
           focusKey="account-code-field"
           label={t('account.codeLabel')}
@@ -543,6 +545,7 @@ export function AccountScreen({ startOnJoin = false }: { startOnJoin?: boolean }
             onPress={lookUp}
           />
         </div>
+        <p className={styles.help}>{t('account.joinHelp')}</p>
       </div>
     );
   } else if (step.name === 'key') {
@@ -577,13 +580,18 @@ export function AccountScreen({ startOnJoin = false }: { startOnJoin?: boolean }
     const fits = total <= MAX_PROFILES;
     body = (
       <div>
-        <h2 className={styles.heading}>{t('account.chooseTitle')}</h2>
-        <p className={styles.help}>{t('account.chooseLead')}</p>
+        <h2 className={screen.slot}>{t('account.chooseTitle')}</h2>
+        <p className={screen.slot}>{t('account.chooseLead')}</p>
         <div className={styles.option}>
           {fits ? (
             <Button
               block
               focusKey="account-bring"
+              onArrowPress={(dir) => {
+                if (dir !== 'right') return true;
+                void setFocus('account-use');
+                return false;
+              }}
               label={t('account.bring')}
               onPress={() => join(step.code, 'bring')}
             />
@@ -608,6 +616,11 @@ export function AccountScreen({ startOnJoin = false }: { startOnJoin?: boolean }
           <Button
             block
             focusKey="account-use"
+            onArrowPress={(dir) => {
+              if (dir !== 'left' || !fits) return true;
+              void setFocus('account-bring');
+              return false;
+            }}
             label={t('account.use')}
             onPress={() => setDialog({ kind: 'use', code: step.code })}
           />
@@ -667,7 +680,7 @@ export function AccountScreen({ startOnJoin = false }: { startOnJoin?: boolean }
     if (status.state === 'off') {
       return (
         <>
-          <p className={styles.help}>{t('account.private')}</p>
+          <p className={styles.disclosure}>{t('account.private')}</p>
           <div className={screen.column}>
             {section.canCreate ? (
               <Button
@@ -788,7 +801,7 @@ export function AccountScreen({ startOnJoin = false }: { startOnJoin?: boolean }
     }
     return (
       <>
-        <p className={styles.status} role="status">
+        <p className={screen.slot} data-testid="account-status" role="status">
           {statusLine(t, status, now)}
         </p>
         <div className={screen.column}>
@@ -827,8 +840,20 @@ export function AccountScreen({ startOnJoin = false }: { startOnJoin?: boolean }
   }
 
   return (
-    <div className={screen.screen}>
-      <h1 className={screen.title}>{t('account.title')}</h1>
+    <div
+      data-choices={showCover ? (view === 'off' || recovery ? '5' : '6') : undefined}
+      data-recovery={recovery || undefined}
+      data-review={review || undefined}
+      className={[screen.screen, showCover && screen.gallery].filter(Boolean).join(' ')}
+    >
+      <h1 className={showCover ? screen.pageCover : screen.title}>
+        {showCover && <small>Add-ons & accounts</small>}
+        {review || view === 'join'
+          ? 'Join with a code'
+          : view === 'signed-in'
+            ? 'Account sync'
+            : t('account.title')}
+      </h1>
       <p className={screen.lead}>{t('account.lead')}</p>
       {/* Keyed by what it shows: a button reused under another focus key would keep the old one. */}
       <Fragment key={view}>{body}</Fragment>

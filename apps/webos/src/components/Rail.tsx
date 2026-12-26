@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { back, currentSection, openSection, router, topRoute, SECTIONS } from '../app/router';
 import { useVisibleSections } from '../app/sections';
 import { clickCameWithOk } from '../navigation/ok-click';
+import { hasPageCover } from './CoverRail';
+import { backStack } from '../navigation/back';
 import { Clock } from './Clock';
 import markUrl from '../../../../brand/logo/bannertv-mark.svg';
 import wordmarkUrl from '../../../../brand/logo/bannertv-lockup-horizontal.svg';
@@ -24,9 +26,30 @@ export function Rail() {
   const { t } = useTranslation();
   const section = useSyncExternalStore(router.subscribe, () => currentSection());
   const route = useSyncExternalStore(router.subscribe, () => topRoute().name);
-  const details = route === 'details' || route === 'event';
+  const gallery = useSyncExternalStore(hasPageCover.subscribe, hasPageCover.get);
+  const details =
+    gallery ||
+    (route === 'settings' && !!activeProfile()?.kids) ||
+    [
+      'profiles',
+      'profile-edit',
+      'lab',
+      'details',
+      'event',
+      'home-rows',
+      'trakt',
+      'subdl',
+      'account',
+      'stream-helper',
+      'streams',
+      'phone-watch',
+      'languages',
+    ].includes(route);
   const masthead =
-    SECTIONS.some((item) => item === route) || route === 'catalog' || route === 'platforms';
+    SECTIONS.some((item) => item === route) ||
+    route === 'catalog' ||
+    route === 'platforms' ||
+    route === 'diagnostics';
   const viewer = activeProfile();
   const sections = useVisibleSections();
   const { profiles: list } = useSyncExternalStore(profiles.subscribe, profiles.get);
@@ -54,13 +77,34 @@ export function Rail() {
           src={masthead || hasFocusedChild ? wordmarkUrl : markUrl}
           alt="BannerTV"
         />
+        {hasFocusedChild && viewer && !profile && (
+          <div className={styles.viewer}>
+            <Avatar profile={viewer} size="small" />
+            <span className={styles.label}>{viewer.name}</span>
+          </div>
+        )}
+        {hasFocusedChild && (
+          <button
+            className={styles.back}
+            aria-label={t('rail.goBack')}
+            tabIndex={-1}
+            onClick={() => {
+              if (!clickCameWithOk()) void setFocus('content');
+            }}
+          >
+            ×
+          </button>
+        )}
         {details && !hasFocusedChild && (
           <button
             className={styles.back}
             tabIndex={-1}
             aria-label={t('rail.goBack')}
             onClick={() => {
-              if (!clickCameWithOk()) back();
+              if (!clickCameWithOk()) {
+                if (gallery) backStack.handle();
+                else back();
+              }
             }}
           >
             <svg
@@ -79,14 +123,21 @@ export function Rail() {
         {(masthead || details) && route !== 'home' && viewer && (
           <div className={styles.corner} aria-hidden="true">
             <Clock />
-            <Avatar profile={viewer} size="small" />
+            <Avatar profile={viewer} size="corner" />
           </div>
         )}
-        <div className={styles.sections}>
+        <div className={styles.sections} data-compact={sections.length <= 5 || undefined}>
           {sections.map((item) => (
             <Pressable
               key={item}
               focusKey={`rail-${item}`}
+              onArrowPress={(direction) => {
+                if (direction === 'down' && profile && item === sections[sections.length - 1]) {
+                  void setFocus(RAIL_PROFILE_FOCUS_KEY);
+                  return false;
+                }
+                return true;
+              }}
               label={t(`rail.${item}`)}
               className={item === section ? `${styles.item} ${styles.active}` : styles.item}
               focusedClassName={styles.focused}
@@ -106,6 +157,13 @@ export function Rail() {
             label={t('profiles.switch', { name: profile.name })}
             className={`${styles.item} ${styles.profile}`}
             focusedClassName={styles.focused}
+            onArrowPress={(direction) => {
+              if (direction === 'up') {
+                void setFocus('rail-' + sections[sections.length - 1]);
+                return false;
+              }
+              return true;
+            }}
             onPress={() => profileSwitcher.set(true)}
           >
             <span className={styles.avatar}>

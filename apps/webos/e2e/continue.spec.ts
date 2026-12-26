@@ -53,6 +53,25 @@ const MOVIE_PART_WAY: SeedProgress = {
   duration: 120,
 };
 
+test('Continue watching shows a grid and Back restores the remote row', async ({ page }) => {
+  await mockAddons(page);
+  await seedStreamAddon(page, {
+    progress: [MOVIE_PART_WAY],
+    played: [card('movie', MOVIE, 'Big Buck Bunny')],
+  });
+  await mockPlayback(page);
+  await page.goto(APP_URL);
+  await expectFocus(page, CONTINUE_ROW + '-tile-0');
+  await press(page, 'ArrowRight', CONTINUE_ROW + '-tile-1');
+  await press(page, 'Enter', CONTINUE_ROW + '-grid-0');
+  await expect(page.locator('[data-focus-key="home-continue-grid-0"]')).toBeInViewport({
+    ratio: 1,
+  });
+  await pressBack(page);
+  await expect(page.locator('[data-focus-key="home-continue-grid-0"]')).toHaveCount(0);
+  await expect(page.locator('[data-row-key="home-continue"] [data-focused="true"]')).toHaveCount(1);
+});
+
 /** The first episode watched to the end, with its card naming the second. */
 const EPISODE_FINISHED = {
   progress: [

@@ -12,7 +12,13 @@ import { serviceStatus } from '../data/api';
 import { homebrewUpdatesShown } from '../data/homebrew';
 import { type Preferences, preferences, setPreference } from '../data/preferences';
 import { shareGenres, signals } from '../data/recommendation-signals';
-import { activeProfile, activeProfileId, isKidsProfile } from '../data/profiles';
+import {
+  activeProfile,
+  activeProfileId,
+  isKidsProfile,
+  profileSwitcher,
+  profiles,
+} from '../data/profiles';
 import { subdlKey } from '../data/subdl';
 import { accountSection, checkAccountSection } from '../data/sync';
 import { SubtitleStylePanel } from './player/SubtitleStylePanel';
@@ -46,13 +52,25 @@ const glyphs: Record<string, string> = {
   'settings-subdl': 'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
   'settings-trakt': 'M3 12l6 6L21 5',
   'settings-tmdb': 'M3 4h18v16H3zM3 10h18M7 4v6m5-6v6m5-6v6',
+  'settings-about': 'M12 2a10 10 0 1 0 .01 0M12 7v1m0 4v5',
+  'settings-metadata': 'M3 5h18v14H3zM7 9h10M7 14h7',
   'settings-phone-watch': 'M6 2h12v20H6zM11 19h2',
 };
 // Keep the full translated label (including the current value) for the remote
 // and screen readers. The indicator is just a second, visual cue.
 function Setting({ checked, ...button }: ComponentProps<typeof Button> & { checked?: boolean }) {
   return (
-    <Button block {...button}>
+    <Button
+      block
+      onFocus={({ node }) => {
+        if (
+          node.parentElement?.scrollHeight &&
+          node.parentElement.scrollHeight > node.parentElement.clientHeight
+        )
+          node.scrollIntoView({ block: 'nearest' });
+      }}
+      {...button}
+    >
       <span className={settings.setting}>
         <svg
           viewBox="0 0 24 24"
@@ -82,7 +100,7 @@ function Setting({ checked, ...button }: ComponentProps<typeof Button> & { check
 const STREAM_CHOICES: ReadonlyArray<Preferences['streamChoice']> = ['quality', 'fast'];
 const PROBING: ReadonlyArray<Preferences['probing']> = ['auto', 'on', 'off'];
 
-type Open = 'streamChoice' | 'probing' | 'style' | 'sharing' | null;
+type Open = 'streamChoice' | 'probing' | 'style' | 'sharing' | 'metadata' | 'about' | null;
 
 /** A kids profile's Settings: only how subtitles look. */
 function KidsSettings() {
@@ -90,8 +108,10 @@ function KidsSettings() {
   const [open, setOpen] = useState(false);
   useScreenFocus('settings-subtitle-style');
   return (
-    <div className={[styles.screen, settings.page].join(' ')}>
-      <h1 className={styles.title}>{t('rail.settings')}</h1>
+    <div data-choices="2" className={[styles.screen, styles.gallery].join(' ')}>
+      <h1 className={styles.pageCover}>
+        <small>Profiles &amp; setup</small>Kids settings
+      </h1>
       <p className={styles.lead}>{t('settings.kidsLead')}</p>
       <div className={styles.column}>
         <Setting
@@ -99,6 +119,13 @@ function KidsSettings() {
           label={t('player.style')}
           onPress={() => setOpen(true)}
         />
+        {profiles.get().profiles.length > 1 && (
+          <Setting
+            focusKey="settings-kids-switch"
+            label="Switch profile"
+            onPress={() => profileSwitcher.set(true)}
+          />
+        )}
       </div>
       <p className={styles.muted}>
         {t('settings.about', { title: appinfo.title, version: appinfo.version, id: appinfo.id })}
@@ -131,7 +158,6 @@ function FullSettings() {
   // The account is Main's to manage: other profiles, kids or not, never see it (ADR 0006).
   const isMain = activeProfileId.get() === MAIN_PROFILE_ID;
   const showUpdates = homebrewUpdatesShown();
-  const compact = showUpdates && service.trakt && service.tmdb;
   useEffect(() => {
     if (isMain) checkAccountSection();
   }, [isMain]);
@@ -206,7 +232,7 @@ function FullSettings() {
           />
         )}
       </div>
-      <div className={`${styles.column} ${settings.right}${compact ? ` ${settings.compact}` : ''}`}>
+      <div className={`${styles.column} ${settings.right}`}>
         <h2 className={settings.heading}>{t('settings.people')}</h2>
         <Setting
           focusKey="settings-profiles"
@@ -257,7 +283,73 @@ function FullSettings() {
           label={t('phoneWatch.receive')}
           onPress={() => push({ name: 'phone-watch' })}
         />
+        <Setting
+          focusKey="settings-metadata"
+          label="Metadata & services"
+          onPress={() => setOpen('metadata')}
+        />
+        <Setting
+          focusKey="settings-about"
+          label="About & updates"
+          onPress={() => setOpen('about')}
+        />
       </div>
+      {open === 'metadata' && (
+        <Menu
+          cover={{ rows: 5, category: 'Settings & support' }}
+          focusKey="settings-services"
+          title="Metadata & services"
+          returnFocusKey="settings-metadata"
+          selected={undefined}
+          options={[
+            ...(service.tmdb
+              ? [
+                  {
+                    value: 'tmdb',
+                    label: t('settings.tmdb', {
+                      value: t(prefs.tmdb ? 'common.on' : 'common.off'),
+                    }),
+                  },
+                ]
+              : []),
+            ...(service.trakt ? [{ value: 'trakt', label: t('settings.trakt') }] : []),
+            { value: 'subdl', label: 'SubDL' },
+            { value: 'addons', label: 'Installed add-ons' },
+          ]}
+          onSelect={(v) => {
+            if (v === 'tmdb') {
+              setPreference('tmdb', !prefs.tmdb);
+              return;
+            }
+            setOpen(null);
+            if (v === 'trakt' && service.trakt) push({ name: 'trakt' });
+            if (v === 'subdl') push({ name: 'subdl' });
+            if (v === 'addons') push({ name: 'addons' });
+          }}
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {open === 'about' && (
+        <Menu
+          cover={{ rows: 7, category: 'Settings & support' }}
+          focusKey="settings-version"
+          title="About & updates"
+          selected={undefined}
+          returnFocusKey="settings-about"
+          options={[
+            { value: 'version', label: appinfo.title + ' · ' + appinfo.version },
+            ...(showUpdates ? [{ value: 'updates', label: t('updates.title') }] : []),
+            { value: 'health', label: t('settings.diagnostics') },
+            { value: 'close', label: 'Done' },
+          ]}
+          onSelect={(v) => {
+            setOpen(null);
+            if (v === 'updates') requestAnimationFrame(() => void setFocus('settings-homebrew'));
+            if (v === 'health') push({ name: 'diagnostics' });
+          }}
+          onClose={() => setOpen(null)}
+        />
+      )}
       <div className={settings.about}>
         <p className={styles.muted}>
           {t('settings.about', { title: appinfo.title, version: appinfo.version, id: appinfo.id })}
@@ -266,6 +358,11 @@ function FullSettings() {
       </div>
       {open === 'sharing' && (
         <Menu
+          cover={{
+            rows: 3,
+            category: 'Settings & support',
+            status: t('recommendations.sharing') + ' · ' + t(sharing ? 'common.on' : 'common.off'),
+          }}
           focusKey="settings-sharing"
           title={t(shareError ? 'recommendations.failed' : 'recommendations.shareTitle')}
           options={[
@@ -285,15 +382,48 @@ function FullSettings() {
       )}
       {open === 'streamChoice' && (
         <Menu
+          cover={{ rows: 6, category: 'Settings & support' }}
           focusKey="settings-stream-choice-menu"
           title={t('settings.streamChoiceTitle')}
-          options={STREAM_CHOICES.map((value) => ({
-            value,
-            label: t(`settings.streamChoiceValue.${value}`),
-          }))}
+          options={[
+            ...STREAM_CHOICES.map((value) => ({
+              value,
+              label: t(`settings.streamChoiceValue.${value}`),
+            })),
+            {
+              value: 'probing',
+              label: t('settings.probing', { value: t(`settings.probingValue.${prefs.probing}`) }),
+            },
+            {
+              value: 'stillWatching',
+              label: t('settings.stillWatching', {
+                value: t(prefs.stillWatching ? 'common.on' : 'common.off'),
+              }),
+            },
+            {
+              value: 'nextAtCredits',
+              label: t('settings.nextAtCredits', {
+                value: t(prefs.nextAtCredits ? 'common.on' : 'common.off'),
+              }),
+            },
+            { value: 'languages', label: t('languages.title') },
+          ]}
           selected={prefs.streamChoice}
           returnFocusKey="settings-stream-choice"
           onSelect={(value) => {
+            if (value === 'probing') {
+              setOpen('probing');
+              return;
+            }
+            if (value === 'stillWatching' || value === 'nextAtCredits') {
+              setPreference(value, !prefs[value]);
+              return;
+            }
+            if (value === 'languages') {
+              setOpen(null);
+              push({ name: 'languages' });
+              return;
+            }
             setPreference('streamChoice', value as Preferences['streamChoice']);
             setOpen(null);
           }}
@@ -302,6 +432,7 @@ function FullSettings() {
       )}
       {open === 'probing' && (
         <Menu
+          cover={{ rows: 4, category: 'Settings & support' }}
           focusKey="settings-probing-menu"
           title={t('settings.probingTitle')}
           options={PROBING.map((value) => ({ value, label: t(`settings.probingValue.${value}`) }))}

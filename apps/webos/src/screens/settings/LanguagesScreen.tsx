@@ -36,8 +36,11 @@ export function LanguagesScreen() {
   const picture = t(`languages.picture.${prefs.maxResolution ?? 'any'}`);
 
   return (
-    <div className={screen.screen}>
-      <h1 className={screen.title}>{t('languages.title')}</h1>
+    <div data-choices="6" className={[screen.screen, screen.gallery].filter(Boolean).join(' ')}>
+      <h1 className={screen.pageCover}>
+        {<small>Settings & support</small>}
+        {t('languages.title')}
+      </h1>
       <p className={screen.lead}>{t('languages.lead')}</p>
       <div className={screen.column}>
         <Button
@@ -86,6 +89,7 @@ export function LanguagesScreen() {
       </p>
       {open === 'audio' && (
         <Menu
+          cover={{ category: 'Settings & support' }}
           focusKey="languages-audio-menu"
           title={t('languages.audioTitle')}
           options={[{ value: 'original', label: t('languages.original') }].concat(
@@ -102,6 +106,7 @@ export function LanguagesScreen() {
       )}
       {open === 'subtitles' && (
         <Menu
+          cover={{ category: 'Settings & support' }}
           focusKey="languages-subtitles-menu"
           title={t('languages.subtitlesTitle')}
           options={[{ value: 'off', label: t('common.off') }].concat(
@@ -118,6 +123,7 @@ export function LanguagesScreen() {
       )}
       {open === 'when' && (
         <Menu
+          cover={{ category: 'Settings & support' }}
           focusKey="languages-when-menu"
           title={t('languages.showSubtitlesTitle')}
           options={(['always', 'foreign'] as const).map((value) => ({
@@ -135,6 +141,7 @@ export function LanguagesScreen() {
       )}
       {open === 'picture' && (
         <Menu
+          cover={{ category: 'Settings & support' }}
           focusKey="languages-picture-menu"
           title={t('languages.highestTitle')}
           options={PICTURE_CHOICES.map((value) => ({

@@ -13,7 +13,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Icon, type IconName, OutlineIcon } from '../ui/icons';
+import { Icon, type IconName, type OutlineName, OutlineIcon } from '../ui/icons';
 import { colors, space, touch, type } from '../ui/theme';
 import { drawsPanelBody } from './panel-body';
 
@@ -29,6 +29,9 @@ export function SidePanel({
   visible,
   title,
   full = false,
+  edge = false,
+  rows = 8,
+  compact = false,
   onClose,
   children,
 }: {
@@ -39,6 +42,10 @@ export function SidePanel({
    * their settings, as the TV's sheet has them.
    */
   full?: boolean;
+  edge?: boolean;
+  /** Nominal number of rows in the floating landscape menu. */
+  rows?: 5 | 6 | 7 | 8;
+  compact?: boolean;
   onClose: () => void;
   /**
    * Builds the panel's body. It is called only while the panel can be seen, so the player's
@@ -48,7 +55,7 @@ export function SidePanel({
 }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   const [slide] = useState(() => new Animated.Value(0));
   // One interpolation for the panel's life, not a new native node on every render.
   const [slideX] = useState(() =>
@@ -72,14 +79,19 @@ export function SidePanel({
     return () => animation.stop();
   }, [visible, slide]);
 
+  const floating = !full && !edge && width >= 700 && height >= 350;
+  const bodyHeight = Math.min(height - 19, Math.round(67 + 38 * rows * Math.max(1, fontScale)));
   const panelWidth = full
     ? width
-    : Math.min((width >= 700 ? 455 : phone.sideSheetW) + insets.right, Math.round(width * 0.62));
+    : Math.min(
+        (width >= 700 ? (edge ? 356 : 455) : phone.sideSheetW) + insets.right,
+        Math.round(width * 0.62),
+      );
   return (
     <Modal
       visible={visible}
       transparent
-      animationType="fade"
+      animationType={Platform.OS === 'web' ? 'none' : 'fade'}
       onRequestClose={onClose}
       onDismiss={gone}
       statusBarTranslucent
@@ -94,14 +106,20 @@ export function SidePanel({
           accessibilityLabel={t('phone.close')}
         />
         <Animated.View
+          testID={edge ? 'player-panel' : 'player-drawer'}
           style={[
             styles.panel,
             full && styles.full,
+            floating && styles.floating,
+            floating && {
+              top: Math.round((height - bodyHeight) / 2),
+              bottom: Math.floor((height - bodyHeight) / 2),
+            },
             {
               width: panelWidth,
-              ...(full ? { paddingLeft: Math.max(insets.left, space.xl) } : {}),
-              paddingRight: Math.max(insets.right, space.xl),
-              paddingTop: Math.max(insets.top, 10),
+              paddingLeft: full ? Math.max(insets.left, space.xl) : edge ? 25 : 19,
+              paddingRight: Math.max(insets.right, edge ? 25 : 20),
+              paddingTop: Math.max(insets.top, edge && height >= 370 ? 12 : 10),
               paddingBottom: Math.max(insets.bottom, 10),
               opacity: slide,
               transform: [{ translateX: slideX }],
@@ -109,7 +127,7 @@ export function SidePanel({
           ]}
           accessibilityViewIsModal
         >
-          <View style={styles.header}>
+          <View style={[styles.header, compact && floating && { height: 37 }]}>
             <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
               {title}
             </Text>
@@ -146,8 +164,11 @@ export function PanelColumn({ title, children }: { title?: string; children: Rea
  */
 export function PanelOption({
   label,
+  compact = false,
   detail,
   icon,
+  outline,
+  opensPanel = false,
   selected = false,
   onPress,
   disabled = false,
@@ -156,8 +177,11 @@ export function PanelOption({
   accessibilityLabel,
 }: {
   label: string;
+  compact?: boolean;
   detail?: string;
   icon?: IconName;
+  outline?: OutlineName;
+  opensPanel?: boolean;
   selected?: boolean;
   onPress: () => void;
   disabled?: boolean;
@@ -174,13 +198,15 @@ export function PanelOption({
       {...(accessibilityLabel ? { accessibilityLabel } : {})}
       style={({ pressed }) => [
         styles.option,
+        compact && { minHeight: 34 },
         selected && styles.optionSelected,
         pressed && !selected && styles.optionPressed,
         (disabled || dim) && styles.optionDisabled,
       ]}
     >
       {icon ? <Icon name={icon} size={18} color={colors.prismTop} /> : null}
-      <View style={styles.optionText}>
+      {outline ? <OutlineIcon name={outline} size={18} color={colors.textSoft} /> : null}
+      <View style={[styles.optionText, opensPanel && styles.inline]}>
         <Text
           style={[styles.optionLabel, selected && styles.optionLabelSelected]}
           numberOfLines={wrap ? undefined : 1}
@@ -188,11 +214,15 @@ export function PanelOption({
           {label}
         </Text>
         {detail ? (
-          <Text style={styles.optionDetail} numberOfLines={wrap ? undefined : 1}>
+          <Text
+            style={[styles.optionDetail, opensPanel && styles.inlineDetail]}
+            numberOfLines={wrap ? undefined : 1}
+          >
             {detail}
           </Text>
         ) : null}
       </View>
+      {opensPanel && !selected && <OutlineIcon name="chevron" color={colors.textMuted} size={16} />}
       {selected ? (
         <OutlineIcon name="check" size={16} color={colors.prismTop} weight={2.8} />
       ) : null}
@@ -202,18 +232,19 @@ export function PanelOption({
 
 const styles = StyleSheet.create({
   root: { flex: 1, flexDirection: 'row' },
+  floating: { right: 28, borderRadius: 16 },
   full: {
     backgroundColor: 'rgba(5, 3, 10, 0.94)',
     borderTopLeftRadius: 0,
     borderBottomLeftRadius: 0,
   },
-  backdrop: { flex: 1, backgroundColor: 'rgba(5, 3, 10, 0.55)' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(5, 3, 10, 0.38)' },
   panel: {
     position: 'absolute',
     top: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(18,16,30,0.975)',
+    backgroundColor: 'rgba(18,16,30,0.955)',
     borderTopLeftRadius: phone.sideSheetRadius,
     borderBottomLeftRadius: phone.sideSheetRadius,
     paddingLeft: space.l,
@@ -244,7 +275,7 @@ const styles = StyleSheet.create({
     minHeight: touch.min,
     paddingHorizontal: space.m,
     backgroundColor: 'rgba(255,255,255,.06)',
-    borderRadius: 10,
+    borderRadius: 9,
     borderWidth: 1,
     borderColor: 'transparent',
     flexDirection: 'row',
@@ -254,6 +285,14 @@ const styles = StyleSheet.create({
   optionSelected: { backgroundColor: colors.selected, borderColor: colors.prismTop },
   optionPressed: { backgroundColor: colors.surface2 },
   optionDisabled: { opacity: 0.45 },
+  inline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    columnGap: space.s,
+  },
+  inlineDetail: { flexShrink: 1 },
   optionText: { flex: 1, paddingVertical: space.xs },
   optionLabel: { ...type.label, fontWeight: '600', color: colors.text },
   optionLabelSelected: { fontWeight: '700', color: colors.prismTop },

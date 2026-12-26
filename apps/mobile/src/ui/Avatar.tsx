@@ -1,7 +1,8 @@
 import type { Profile } from '@bannertv/core';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, Text } from 'react-native';
-import { colors, PROFILE_ART, type } from './theme';
+import Svg, { Ellipse, Path } from 'react-native-svg';
+import { colors, PROFILE_ART } from './theme';
 
 export function Avatar({
   profile,
@@ -24,9 +25,23 @@ export function Avatar({
         { width: size, height: size, borderRadius: round ? size / 2 : size / 4 },
       ]}
     >
-      <Text style={[styles.letter, { fontSize: size * 0.45, lineHeight: size * 0.55 }]}>
-        {profile.name.slice(0, 1).toUpperCase()}
-      </Text>
+      {round ? (
+        <Text style={{ fontSize: size * 0.46, color: colors.onPlay, fontWeight: '700' }}>
+          {Array.from(profile.name)[0]?.toUpperCase()}
+        </Text>
+      ) : (
+        <Svg accessible={false} width={size * 0.64} height={size * 0.64} viewBox="0 0 64 64">
+          <Ellipse cx="14" cy="24" rx="4" ry="7" fill="#26183d" />
+          <Ellipse cx="50" cy="24" rx="4" ry="7" fill="#26183d" />
+          <Path
+            d="M12 41 Q32 61 52 41"
+            fill="none"
+            stroke="#26183d"
+            strokeWidth="4"
+            strokeLinecap="round"
+          />
+        </Svg>
+      )}
     </LinearGradient>
   );
 }
@@ -38,5 +53,4 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
   },
-  letter: { ...type.display, color: colors.onPlay },
 });

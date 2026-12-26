@@ -2893,12 +2893,12 @@ test('Blue opens and closes audio and subtitles, which stay open while the film 
   await press(page, 'ArrowRight', 'player-tracks-style-choices-size-large');
   await page.keyboard.press('Enter');
   await expect.poll(() => sample.evaluate((line) => getComputedStyle(line).fontSize)).toBe('64px');
-  // Style opens a new bottom sheet and the sample sits just above it.
-  await expect(page.locator('[data-focus-key="player-play"]')).toBeHidden();
+  // The sample stays on the visible picture beside the drawer.
+  await expect(page.locator('[data-focus-key="player-play"]')).toBeVisible();
   const styleSheet = (await panel.boundingBox())!;
-  expect(styleSheet.y).toBeGreaterThanOrEqual(470);
+  expect(styleSheet.x).toBeGreaterThan(960);
   const line = (await sample.boundingBox())!;
-  expect(line.y + line.height).toBeLessThanOrEqual(styleSheet.y);
+  expect(line.x + line.width).toBeLessThanOrEqual(styleSheet.x);
   await press(page, 'ArrowDown', 'player-tracks-style-choices-colour-white');
   await press(page, 'ArrowRight', 'player-tracks-style-choices-colour-yellow');
   await page.keyboard.press('Enter');
@@ -2966,6 +2966,39 @@ test('Quality on a paused film opens the other stream paused, with Play ready', 
   await expectFocus(page, 'player-play');
   await expect(play).toHaveText('Play');
   await page.waitForTimeout(1000);
+  expect(
+    await page
+      .locator('video:not([aria-hidden])')
+      .evaluate((element: HTMLVideoElement) => element.paused),
+  ).toBe(true);
+
+  await press(page, 'Enter', 'player-play');
+  await expect.poll(async () => (await video(page)).playing).toBe(true);
+  await expect(play).toHaveText('Pause');
+});
+
+test('LG quality switch lands on the paused frame before Play', async ({ page }) => {
+  await openAsLgTv(page);
+  await playMovie(page);
+  await page.locator('video:not([aria-hidden])').evaluate((el: HTMLVideoElement) => {
+    el.currentTime = 19;
+  });
+  await expect.poll(async () => (await video(page)).time).toBeGreaterThanOrEqual(19);
+  const play = page.locator('[data-focus-key="player-play"]');
+  await press(page, 'Enter', 'player-play');
+  await expect(play).toHaveText('Play');
+
+  await press(page, 'ArrowDown', 'player-tracks-button');
+  await press(page, 'ArrowRight', 'player-quality-button');
+  await press(page, 'Enter', 'player-quality-0');
+  await press(page, 'ArrowDown', 'player-quality-1');
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await video(page)).src).toBe('/movie-720p.webm');
+  await expectFocus(page, 'player-play');
+  await expect(play).toHaveText('Play');
+  await expect.poll(async () => (await video(page)).time).toBeGreaterThanOrEqual(18.9);
+  await page.waitForTimeout(1700);
+  expect((await video(page)).time).toBeLessThan(21);
   expect(
     await page
       .locator('video:not([aria-hidden])')
@@ -3692,15 +3725,11 @@ test('each version says where it is from and how it is doing, and its timing is 
   // The focused one's release name in full, in the box beside.
   await expect(sheet.getByText('Open.Movie.1080p.WEB-DL.x264', { exact: true })).toBeVisible();
 
-  // The subtitle line sits just above the sheet, once it has slid up there (its
-  // move is eased, and a busy runner can measure it on the way).
-  const gapAboveSheet = async () => {
-    const line = (await page.getByText('Hello from the test subtitles').boundingBox())!;
-    const top = (await sheet.boundingBox())!.y;
-    return top - (line.y + line.height);
-  };
-  await expect.poll(gapAboveSheet).toBeGreaterThanOrEqual(0);
-  expect(await gapAboveSheet()).toBeLessThan(120);
+  // The active cue fits beside the right-side drawer.
+  const cue = (await page.getByText('Hello from the test subtitles').boundingBox())!;
+  expect(cue.x).toBeGreaterThanOrEqual(0);
+  expect(cue.x + cue.width).toBeLessThanOrEqual((await sheet.boundingBox())!.x);
+  expect(cue.y + cue.height).toBeLessThan(900);
 
   // A file says Loading… until its first line is ready.
   await press(page, 'ArrowDown', `${OPENSUBTITLES}#en2`);
@@ -4960,7 +4989,7 @@ test('a stream that fails with the sheet open closes it, and the problem box has
   await expectFocus(page, 'player-problem-streams');
 });
 
-test('Settings shows subtitle style in the same sheet, with a sample line above it', async ({
+test('Settings shows subtitle style in the same sheet, with a sample line beside it', async ({
   page,
 }) => {
   await mockAddons(page);
@@ -4974,11 +5003,11 @@ test('Settings shows subtitle style in the same sheet, with a sample line above 
   const dialog = page.getByRole('dialog', { name: 'Subtitle style' });
   await expect(dialog).toBeVisible();
   await expect(page.getByText('This is how subtitles will look.')).toBeVisible();
-  // A sheet from the bottom, with the line just above it.
+  // A right drawer, with the sample on the left.
   const sheet = (await dialog.boundingBox())!;
-  expect(sheet.y).toBeGreaterThanOrEqual(470);
+  expect(sheet.x).toBeGreaterThan(960);
   const line = (await page.getByText('This is how subtitles will look.').boundingBox())!;
-  expect(line.y + line.height).toBeLessThanOrEqual(sheet.y);
+  expect(line.x + line.width).toBeLessThanOrEqual(sheet.x);
   await press(page, 'ArrowDown', 'settings-style-choices-colour-white');
   await press(page, 'ArrowRight', 'settings-style-choices-colour-yellow');
   await page.keyboard.press('Enter');

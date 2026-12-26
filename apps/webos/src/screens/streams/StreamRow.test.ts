@@ -69,7 +69,7 @@ describe('a row in All streams', () => {
       ['Torrentio', text.title, text.badges.join(', '), ...text.notes].filter(Boolean).join('. '),
     );
     expect(html).toContain('data-focus-key="streams-item-3"');
-    expect(html).toContain('style="top:504px"');
+    expect(html).toContain('style="top:370.8px"');
     expect(html).toContain('>Torrentio</div>');
     for (const badge of text.badges) expect(html).toContain(`>${badge}</span>`);
     expect(text.badges.length).toBeGreaterThan(0);

@@ -1,6 +1,13 @@
+div.health {
+  padding-top: var(--bt-heading-y);
+}
+.health h1 {
+  margin: 0 0 9px -1px;
+  width: 1639px;
+  line-height: 57px;
+}
 .columns {
   display: flex;
-  margin-top: 8px;
 }
 
 .column {
@@ -14,8 +21,10 @@
 }
 
 .section {
-  margin-bottom: 28px;
-  box-shadow: inset 0 1px 0 var(--bt-sheet-line);
+  margin-bottom: 16px;
+  background: var(--bt-sheet-box);
+  border-radius: 18px;
+  padding: 12px 16px;
 }
 
 .heading {
@@ -27,19 +36,19 @@
 
 .row {
   display: flex;
-  font: 500 24px/1.3 var(--bt-font);
+  font: 500 23px/1.25 var(--bt-font);
 }
 
 .label {
   flex: none;
-  width: 220px;
+  width: 195px;
   color: var(--bt-text-subtle);
 }
 
 /* A long value after its label, across the column: the label starts its first line. */
 .stacked {
   margin-bottom: 8px;
-  font: 500 24px/1.3 var(--bt-font);
+  font: 500 23px/1.25 var(--bt-font);
   overflow-wrap: break-word;
 }
 
@@ -56,7 +65,7 @@
 /* One play in a line: its day and time, then how it went. */
 .play {
   display: flex;
-  font: 500 24px/1.3 var(--bt-font);
+  font: 500 23px/1.25 var(--bt-font);
 }
 
 .play .label {
@@ -72,7 +81,7 @@
 
 .actions {
   position: absolute;
-  top: 96px;
+  top: 147px;
   right: var(--bt-safe-x);
   display: flex;
 }
@@ -84,4 +93,106 @@
 
 .row:nth-child(even) {
   background: var(--bt-sheet-box);
+}
+
+.health.secondary {
+  left: 668px;
+  width: 968px;
+  padding: 0;
+}
+.health.secondary > h1 {
+  top: 157px;
+  left: -752px;
+  width: 671px;
+  line-height: 1.13;
+  margin: 0;
+}
+.secondary .actions {
+  position: absolute;
+  top: 135px;
+  left: 0;
+  right: 0;
+}
+.secondary .actions > * {
+  flex: 1;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+.secondary .columns {
+  position: absolute;
+  left: 0;
+  top: 232px;
+  width: 968px;
+  display: block;
+}
+.secondary .columns .column,
+.secondary .columns .wide {
+  width: 100%;
+  margin: 0;
+}
+.secondary .columns:not([data-records]) .section {
+  padding: 0;
+  background: none;
+}
+.secondary .columns:not([data-records]) .heading {
+  height: 60.8px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+}
+.secondary .columns:not([data-records]) .stacked {
+  display: flex;
+  align-items: center;
+  min-height: 87.6px;
+  margin-bottom: 12px;
+  padding: 0 28px;
+  background: var(--bt-chip);
+  border-radius: 18px;
+  font-size: 28px;
+}
+.secondary .columns[data-records] .column {
+  position: absolute;
+  left: -722px;
+  top: -32px;
+  width: 606px;
+}
+.secondary .columns[data-records] .stacked {
+  font-size: 21px;
+  line-height: 1.18;
+}
+.secondary .columns[data-records] .play {
+  font-size: 22px;
+  padding: 4px 0;
+}
+
+.secondary .columns[data-records] {
+  top: 292.8px;
+}
+.secondary .columns[data-records] .column {
+  top: -84px;
+}
+.recent > div {
+  justify-content: space-between;
+}
+.secondary .columns[data-records] .play {
+  font-size: 21px;
+  line-height: 1.17;
+  padding: 2px 0;
+}
+
+.recent > div {
+  height: 87.6px;
+  padding: 0 30px;
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+  border-radius: 19px;
+  background: var(--bt-chip);
+  font: 600 29px/1.2 var(--bt-font);
+}
+.recent > div:first-child {
+  background: #37294c;
+}
+.recent span {
+  color: var(--bt-text-muted);
 }

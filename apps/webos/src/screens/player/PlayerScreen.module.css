@@ -238,7 +238,7 @@
 
 .backButton {
   position: absolute;
-  top: 54px;
+  top: 55px;
   left: 72px;
 }
 
@@ -273,8 +273,8 @@
   margin: 0;
   position: absolute;
   top: 0;
-  left: 1168px;
-  width: 318px;
+  left: 1308px;
+  width: 262px;
   text-align: right;
 }
 
@@ -289,7 +289,10 @@
   background: rgba(22, 18, 36, 0.62);
   border-color: rgba(255, 255, 255, 0.22);
   margin: 0 0 6px 8px;
-  max-width: 310px;
+  max-width: 256px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sportHealth {
@@ -352,9 +355,9 @@
 
 .seek {
   position: absolute;
-  top: 351px;
-  left: 62px;
-  width: 1796px;
+  top: 357px;
+  left: 61px;
+  width: 1798px;
   display: flex;
   align-items: center;
   height: 64px;
@@ -369,7 +372,8 @@
 }
 
 .time {
-  width: 130px;
+  min-width: 66px;
+  flex: none;
   font: 600 26px/1.2 var(--bt-font);
   color: var(--bt-text);
   text-align: center;
@@ -379,6 +383,7 @@
 }
 
 .timeLeft {
+  min-width: 90px;
   color: var(--bt-text-muted);
 }
 
@@ -409,17 +414,22 @@
   background: var(--bt-text-muted);
 }
 
-.bar {
+/* Opening the preview must not change where the pointer seeks. */
+.seekTarget {
   position: relative;
   flex: 1;
-  height: 8px;
-  margin: 0 24px;
+  height: 10px;
+  margin: 0 27px;
+}
+.bar {
+  position: relative;
+  height: 100%;
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.25);
 }
 
-.seekFocused .bar {
-  height: 12px;
+.top[data-live='true'] .backButton {
+  top: 60px;
 }
 
 .played {
@@ -475,16 +485,16 @@
 /* Five places 170 px apart, centred on Play and Pause. */
 .transport {
   position: absolute;
-  top: -54px;
-  left: 500px;
-  width: 920px;
+  top: -52px;
+  left: 502px;
+  width: 915px;
   height: 184px;
 }
 
 .transportButton {
   position: absolute;
   top: 0;
-  width: 184px;
+  width: 183px;
   height: 184px;
 }
 
@@ -496,7 +506,7 @@
   justify-content: center;
   width: 98px;
   height: 98px;
-  margin: 18px auto 0;
+  margin: 17px auto 0;
   border-radius: 50%;
   background: rgba(8, 6, 17, 0.42);
   color: var(--bt-text);
@@ -505,8 +515,8 @@
 }
 
 .transportLarge .disc {
-  width: 134px;
-  height: 134px;
+  width: 133px;
+  height: 133px;
   margin-top: 0;
   background: var(--bt-focus-fill);
   color: var(--bt-on-focus);
@@ -588,10 +598,11 @@
 /* The tools, centred under the transport, each saying what is on now. */
 .tools {
   position: absolute;
-  top: 435px;
-  left: 96px;
-  width: 1728px;
-  height: 60px;
+  top: 438px;
+  /* Keep auxiliary actions inside the TV safe area, including long unavailable reasons. */
+  left: var(--bt-safe-x);
+  width: calc(1920px - 2 * var(--bt-safe-x));
+  height: 62px;
   text-align: left;
   white-space: nowrap;
   display: flex;
@@ -602,7 +613,7 @@
 .chip {
   position: relative;
   display: inline-block;
-  height: 60px;
+  height: 62px;
   margin: 0 4px;
   padding: 0 12px;
   box-sizing: border-box;
@@ -695,27 +706,30 @@
 /* Up Next sits over the credits, bottom right, above the controls. */
 .upNext {
   position: absolute;
-  right: var(--bt-safe-x);
-  bottom: 96px;
-  width: 760px;
-  padding: 32px;
-  box-sizing: border-box;
-  border-radius: 27px;
-  background: var(--bt-glass);
+  right: 78px;
+  bottom: 79px;
+  width: 1178px;
+  min-height: 327px;
+  padding: 32px 42px;
+  border-radius: 25px;
+  background: rgba(20, 17, 33, 0.96);
   box-shadow:
     var(--bt-edge),
     0 24px 96px rgba(0, 0, 0, 0.6);
   z-index: 3;
 }
 
-/* With the controls up, the card sits above them, without its picture. */
 .upNextThumb {
+  float: left;
   display: block;
-  width: 696px;
-  height: 260px;
-  margin-bottom: 20px;
-  border-radius: 12px;
+  width: 300px;
+  height: 207px;
+  margin: 28px 33px 10px 0;
+  border-radius: 16px;
   object-fit: cover;
+}
+.upNextText {
+  overflow: hidden;
 }
 
 .upNextLabel {
@@ -734,8 +748,8 @@
 }
 
 .upNextTitle {
-  margin: 8px 0 24px;
-  font: var(--bt-text-title);
+  margin: 8px 0 20px;
+  font: 700 43px/1.15 var(--bt-font);
   color: var(--bt-text);
   white-space: nowrap;
   overflow: hidden;
@@ -759,11 +773,50 @@
 /* Skip intro or Skip recap: one button in Up Next's corner, with no card behind it. */
 .skipCard {
   position: absolute;
-  right: var(--bt-safe-x);
-  bottom: 96px;
-  border-radius: 40px;
-  box-shadow: 0 16px 64px rgba(0, 0, 0, 0.5);
+  right: 84px;
+  top: 316px;
+  width: 762px;
+  height: 448px;
+  background: rgba(19, 17, 32, 0.965);
+  padding: 40px 39.5px;
+  border-radius: 32px;
   z-index: 3;
+}
+.skipCard h2 {
+  height: 99px;
+  font: 700 36px/74px var(--bt-font);
+}
+.skipCard > [role='button'],
+.skipCard button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0 28px;
+  margin: 0 0 12px;
+  height: 82px;
+  font: 600 28px/1 var(--bt-font);
+  border: none;
+  border-radius: 16px;
+  background: var(--bt-chip);
+  color: var(--bt-text);
+}
+.skipCard > [data-focused='true'],
+.skipCard button:hover {
+  background: var(--bt-selected);
+  box-shadow: inset 0 0 0 2px var(--bt-focus);
+  transform: none;
+}
+.skipCard button.skipClose {
+  position: absolute;
+  top: 40px;
+  right: 50px;
+  width: 74px;
+  height: 74px;
+  justify-content: center;
+  border-radius: 50%;
+  padding: 0;
+  font-size: 38px;
 }
 
 .problemTitle {
@@ -786,6 +839,7 @@
 }
 
 .transportLarge.transportFocused .disc {
+  transform: none;
   background: var(--bt-focus-fill);
   color: var(--bt-on-focus);
 }
@@ -833,10 +887,10 @@
   align-items: center;
   justify-content: center;
   position: absolute;
-  top: 52px;
-  left: 1252px;
-  min-width: 174px;
-  height: 64px;
+  top: 70px;
+  left: 1303px;
+  min-width: 166px;
+  height: 65px;
   border: 0;
   border-radius: 32px;
   background: var(--bt-glass);
@@ -850,4 +904,102 @@
 .more:hover {
   background: var(--bt-focus-fill);
   color: var(--bt-on-focus);
+}
+
+.toolsHeading {
+  font: var(--bt-text-heading);
+  margin: 0 0 24px 12px;
+}
+
+.problemActions {
+  display: flex;
+  flex-wrap: wrap;
+}
+.problemActions > div {
+  margin-bottom: 16px;
+}
+[data-overlay='player-still'] .problemTitle {
+  margin-bottom: 8px;
+}
+[data-overlay='player-still'] .problemActions > div:last-child {
+  margin-bottom: 0;
+}
+[data-overlay='player-still'] .problemActions {
+  margin-top: 16px;
+  display: block;
+}
+[data-overlay='player-still'] .problemActions > div {
+  display: block;
+  width: 100%;
+  border-radius: 16px;
+  text-align: left;
+}
+
+.upNextButtons > div {
+  font-size: 26px;
+  padding: 18px 24px;
+  min-width: 0;
+}
+[data-overlay='player-problem'] .problemActions > div {
+  font-size: 24px;
+  padding: 17px 20px;
+  min-width: 0;
+}
+[data-overlay='player-problem'] .problemTitle {
+  font-size: 42px;
+}
+
+.toolEntry {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  font-size: 27px;
+}
+.toolEntry svg {
+  margin-left: -48px;
+  margin-right: 20px;
+}
+.toolStatus {
+  margin-left: auto;
+  max-width: 52%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--bt-text-muted);
+  font-size: 22px;
+}
+
+.bar .hoverTime {
+  bottom: 34px;
+  padding: 0;
+  border: 2px solid var(--bt-focus);
+  background: #100e1d;
+  overflow: hidden;
+  text-align: center;
+  font-size: 22px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+.hoverTime > span {
+  display: block;
+  padding: 5px 12px;
+}
+.scene {
+  display: block;
+  width: 202px;
+  height: 114px;
+  object-fit: cover;
+}
+.scene + span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.92));
+  text-shadow: 0 1px 3px #000;
+}
+
+/* Leave room for the longer elapsed time while inspecting a scene. */
+.bar[data-preview='true'] {
+  margin-left: 13px;
+  margin-right: -1px;
 }

@@ -132,7 +132,7 @@ function PairFromPhone({ onOffer }: { onOffer: (link: string) => void }) {
     );
   }
   return (
-    <section className={styles.fromPhone} aria-live="polite">
+    <section data-testid="pair-phone" className={styles.fromPhone} aria-live="polite">
       <h2 className={styles.heading}>{t('streamHelper.fromPhone')}</h2>
       {body}
     </section>
@@ -182,8 +182,12 @@ function PairWithHelper() {
           : t('streamHelper.checking');
     return (
       <div className={`${screen.column} ${styles.actions}`}>
-        <p className={styles.note}>
+        <p className={screen.slot}>
+          {' '}
           {t('streamHelper.pairedWith', { address: formatHelperAddress(pairing) })}
+        </p>
+        <p className={screen.slot} role="status">
+          {status}
         </p>
         <Button
           block
@@ -200,9 +204,6 @@ function PairWithHelper() {
             void streamHelper.unpair().then(() => setFocus('helper-address'));
           }}
         />
-        <p className={styles.note} role="status">
-          {status}
-        </p>
       </div>
     );
   }
@@ -227,7 +228,11 @@ function PairWithHelper() {
           {t(fromPhone === 'received' ? 'streamHelper.receivedFromPhone' : 'streamHelper.notOffer')}
         </p>
       )}
-      {PAIR_SERVICE ? <h2 className={styles.heading}>{t('streamHelper.orType')}</h2> : null}
+      {PAIR_SERVICE ? (
+        <h2 className={screen.slot} data-testid="pair-manual">
+          {t('streamHelper.orType')}
+        </h2>
+      ) : null}
       <TextField
         focusKey="helper-address"
         label={t('streamHelper.address')}
@@ -270,8 +275,14 @@ export function StreamHelperScreen() {
   const { t } = useTranslation();
   const android = isAndroid();
   return (
-    <div className={screen.screen}>
-      <h1 className={screen.title}>{t('streamHelper.title')}</h1>
+    <div
+      className={[screen.screen, screen.gallery].filter(Boolean).join(' ')}
+      data-choices={android ? undefined : '5'}
+    >
+      <h1 className={screen.pageCover}>
+        {<small>Add-ons & accounts</small>}
+        {t('streamHelper.title')}
+      </h1>
       <p className={screen.lead}>
         {t(android ? 'streamHelper.leadAndroid' : 'streamHelper.leadTv')}
       </p>

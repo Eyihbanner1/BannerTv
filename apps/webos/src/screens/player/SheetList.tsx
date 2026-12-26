@@ -67,6 +67,7 @@ interface SheetRowItemProps {
   /** Stable handlers that take the row's index, so a move redraws only what changed. */
   onRowFocus: (index: number, layout: FocusableComponentLayout) => void;
   onRowPress: (index: number) => void;
+  onArrowPress: ((direction: string) => boolean) | undefined;
 }
 
 /** One row of a sheet: its label and detail, or its own body, and how far in the viewer got. */
@@ -82,6 +83,7 @@ const SheetRowItem = memo(function SheetRowItem({
   progress,
   onRowFocus,
   onRowPress,
+  onArrowPress,
 }: SheetRowItemProps) {
   const style = useMemo<CSSProperties>(
     () =>
@@ -97,6 +99,7 @@ const SheetRowItem = memo(function SheetRowItem({
       className={className}
       focusedClassName={styles.focused}
       style={style}
+      {...(onArrowPress ? { onArrowPress } : {})}
       onPress={() => onRowPress(index)}
       onFocus={(layout) => onRowFocus(index, layout)}
     >
@@ -132,6 +135,7 @@ export function SheetList({
   visible,
   rowHeight = ROW_HEIGHT,
   onListFocus,
+  onArrowPress,
   className,
 }: {
   focusKey: string;
@@ -142,6 +146,7 @@ export function SheetList({
   remember: boolean;
   visible: number;
   onListFocus?: () => void;
+  onArrowPress?: (direction: string) => boolean;
   /** Taller for rows with a body. */
   rowHeight?: number;
   className?: string;
@@ -246,6 +251,7 @@ export function SheetList({
         progress={row.progress}
         onRowFocus={onRowFocus}
         onRowPress={onRowPress}
+        onArrowPress={onArrowPress}
       />,
     );
   }

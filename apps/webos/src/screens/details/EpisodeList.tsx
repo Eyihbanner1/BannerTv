@@ -1,6 +1,6 @@
 import { type TmdbEpisode, tmdbImageUrl } from '@bannertv/core';
 import type { Video } from '@bannertv/protocol';
-import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
+import { FocusContext, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import type { TFunction } from 'i18next';
 import {
   type CSSProperties,
@@ -29,11 +29,14 @@ import { canSlide } from '../../platform/input-mode';
 import { episodeState } from './seasons';
 import styles from './EpisodeList.module.css';
 
-const ITEM_HEIGHT = 168;
-const VISIBLE = 5;
+const ITEM_WIDTH = 435.6;
+const GRID_STEP_X = 582.4;
+const GRID_STEP_Y = 318;
+const VISIBLE = 4;
 const OVERSCAN = 2;
 
 interface EpisodeListProps {
+  grid?: boolean;
   focusKey: string;
   /** Where the list keeps its scroll and last episode, e.g. per title and season. */
   memoryKey: string;
@@ -51,6 +54,8 @@ interface EpisodeListProps {
 }
 
 interface EpisodeItemProps {
+  grid: boolean;
+  last: number;
   t: TFunction;
   /** The list's focus key: the episode's own is the list's, a dash and its index. */
   listKey: string;
@@ -74,6 +79,8 @@ interface EpisodeItemProps {
 
 /** One episode in the list: its still, title, date and overview. */
 const EpisodeItem = memo(function EpisodeItem({
+  grid,
+  last,
   t,
   listKey,
   index,
@@ -102,7 +109,13 @@ const EpisodeItem = memo(function EpisodeItem({
         ? t('details.airs', { date: formatDate(video.released) })
         : formatDate(video.released)
     : '';
-  const style = useMemo<CSSProperties>(() => ({ top: index * ITEM_HEIGHT }), [index]);
+  const style = useMemo<CSSProperties>(
+    () =>
+      grid
+        ? { left: (index % 3) * GRID_STEP_X, top: Math.floor(index / 3) * GRID_STEP_Y }
+        : { left: index * ITEM_WIDTH },
+    [grid, index],
+  );
   return (
     <Pressable
       focusKey={`${listKey}-${index}`}
@@ -110,6 +123,29 @@ const EpisodeItem = memo(function EpisodeItem({
       className={upcoming ? `${styles.episode} ${styles.soon}` : styles.episode}
       focusedClassName={styles.focused}
       style={style}
+      onArrowPress={(direction) => {
+        if (grid) {
+          if (direction === 'left' && index % 3 === 0) {
+            void setFocus('details-grid');
+            return false;
+          }
+          return true;
+        }
+        if (direction === 'left' && index === 0) {
+          void setFocus('details-info');
+          return false;
+        }
+        // Keep the previous Up/Down shortcuts as well as horizontal navigation.
+        if (direction === 'up' && index > 0) {
+          void setFocus(listKey + '-' + (index - 1));
+          return false;
+        }
+        if (direction === 'down' && index < last) {
+          void setFocus(listKey + '-' + (index + 1));
+          return false;
+        }
+        return true;
+      }}
       // Not out yet: no streams can exist, so it says when instead of opening the player.
       onPress={() => (upcoming ? onTell(video.id) : onItemPress(index))}
       onLongPress={onItemLongPress && !upcoming ? () => onItemLongPress(index) : undefined}
@@ -155,6 +191,7 @@ const EpisodeItem = memo(function EpisodeItem({
  * drawn: some anime seasons have hundreds.
  */
 export function EpisodeList({
+  grid = false,
   focusKey,
   memoryKey,
   videos,
@@ -222,8 +259,11 @@ export function EpisodeList({
   // Only whether the list has a hold reaches the episodes, not the caller's latest handler.
   const onItemLongPress = onLongPress ? onItemHold : undefined;
 
-  const first = Math.max(0, anchor - OVERSCAN);
-  const last = Math.min(videos.length, anchor + VISIBLE + OVERSCAN);
+  const offset = grid
+    ? Math.max(0, Math.floor((anchor + 1) / 3) - 1) * 3
+    : Math.min(anchor, Math.max(0, videos.length - VISIBLE));
+  const first = Math.max(0, offset - (grid ? 3 : OVERSCAN));
+  const last = Math.min(videos.length, offset + (grid ? 9 : VISIBLE + OVERSCAN + 1));
   const items = [];
   for (let index = first; index < last; index++) {
     const video = videos[index]!;
@@ -233,6 +273,8 @@ export function EpisodeList({
       <EpisodeItem
         key={index}
         t={t}
+        grid={grid}
+        last={lastIndex}
         listKey={focusKey}
         index={index}
         video={video}
@@ -251,10 +293,14 @@ export function EpisodeList({
 
   return (
     <FocusContext.Provider value={focusKey}>
-      <div ref={ref} className={styles.list}>
+      <div ref={ref} className={grid ? styles.grid : styles.list}>
         <div
           className={styles.track}
-          style={{ transform: `translateY(${-anchor * ITEM_HEIGHT}px)` }}
+          style={{
+            transform: grid
+              ? `translateY(${(-offset / 3) * GRID_STEP_Y}px)`
+              : `translateX(${-offset * ITEM_WIDTH}px)`,
+          }}
         >
           {items}
         </div>

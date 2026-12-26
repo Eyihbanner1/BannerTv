@@ -1,3 +1,4 @@
+import { PageCover } from './ScreenHeader';
 import { activeProfile, profiles } from '@tv/data/profiles';
 import { router } from 'expo-router';
 import { useSyncExternalStore } from 'react';
@@ -9,7 +10,15 @@ import { PrismMark } from './PrismMark';
 import { colors, gutter, touch, type } from './theme';
 
 /** Keep the phone clock and connectivity indicators in the system safe area. */
-export function Masthead({ search = true, padded = true }: { search?: boolean; padded?: boolean }) {
+export function Masthead({
+  search = true,
+  padded = true,
+  staticProfile = false,
+}: {
+  search?: boolean;
+  padded?: boolean;
+  staticProfile?: boolean;
+}) {
   const { t } = useTranslation();
   useSyncExternalStore(profiles.subscribe, profiles.get);
   const viewer = activeProfile();
@@ -31,7 +40,9 @@ export function Masthead({ search = true, padded = true }: { search?: boolean; p
           <OutlineIcon name="search" color={colors.text} size={21} />
         </Pressable>
       )}
-      {viewer ? (
+      {viewer && staticProfile ? (
+        <Avatar profile={viewer} size={32} round />
+      ) : viewer ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('phone.switchProfile')}
@@ -65,3 +76,29 @@ const styles = StyleSheet.create({
   suffix: { color: colors.prismTop },
   target: { width: touch.min, height: touch.min, alignItems: 'center', justifyContent: 'center' },
 });
+
+/** A cover page keeps the tab's search and profile shortcuts. */
+export function CoverMasthead({
+  title,
+  category,
+  src,
+  top = 0,
+  staticProfile = false,
+}: {
+  title: string;
+  category: string;
+  src?: string;
+  top?: number;
+  staticProfile?: boolean;
+}) {
+  return (
+    <View>
+      <View style={{ minHeight: 98, paddingTop: top, justifyContent: 'center' }}>
+        <Masthead staticProfile={staticProfile} />
+      </View>
+      <View style={{ marginHorizontal: 17 }}>
+        <PageCover title={title} category={category} src={src} />
+      </View>
+    </View>
+  );
+}

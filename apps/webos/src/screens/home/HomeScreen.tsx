@@ -101,6 +101,7 @@ interface HomeRowProps {
   /** The row's catalog came back empty; `focused` if focus was in it. */
   onEmpty: (key: string, focused: boolean) => void;
   /** The row's addon failed, or answered again after failing. */
+  collect: (key: string, items: readonly MetaPreview[] | null) => void;
   onFailed: (key: string, failed: boolean) => void;
   onItemFocus: (rowKey: string, item: MetaPreview | undefined, element: HTMLElement) => void;
 }
@@ -126,6 +127,7 @@ const HomeRow = memo(function HomeRow({
   near,
   onEmpty,
   onFailed,
+  collect,
   onItemFocus,
 }: HomeRowProps) {
   const { t } = useTranslation();
@@ -137,6 +139,10 @@ const HomeRow = memo(function HomeRow({
   const state = useQuery(query, near);
   useRowFillMarks(query, state);
   const items = useHomeCatalogItems(row, state.data, taste, keepOrder);
+  useEffect(() => {
+    collect(row.key, state.status === 'success' ? items : null);
+    return () => collect(row.key, null);
+  }, [items, row.key, state.status, collect]);
   const empty = state.status === 'success' && items !== null && items.length === 0;
   const failed = state.status === 'error';
   const onRetry = useCallback(() => query.retry(), [query]);
@@ -201,6 +207,11 @@ export function HomeScreen() {
   const rows = useMemo(() => board.filter((row) => !hidden.has(row.key)), [board, hidden]);
   // The hero starts on the first row whose addon answered: on a new TV whose
   // first addon is down, Cinemeta's row below fills it.
+  const picks = useRef(new Map<string, readonly MetaPreview[]>());
+  const collect = useCallback((key: string, items: readonly MetaPreview[] | null) => {
+    if (items) picks.current.set(key, items);
+    else picks.current.delete(key);
+  }, []);
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
   const heroIndex = rows.findIndex((row) => !failed.has(row.key));
   // Home opens on its first row: it only mounts when the section is opened,
@@ -691,6 +702,7 @@ export function HomeScreen() {
         near={isNear(index)}
         onEmpty={onEmpty}
         onFailed={onFailed}
+        collect={collect}
         onItemFocus={onItemFocus}
       />,
     );
@@ -705,7 +717,16 @@ export function HomeScreen() {
           : styles.home
       }
     >
-      <Hero continueItems={continuing ? continueItems : null} />
+      <Hero
+        onPicks={() => [
+          ...recommendations,
+          ...rows.reduce<MetaPreview[]>((all, r) => {
+            all.push(...(picks.current.get(r.key) ?? []));
+            return all;
+          }, []),
+        ]}
+        continueItems={continuing ? continueItems : null}
+      />
       <div className={styles.rows}>
         <div ref={trackRef} className={styles.track} onBlur={onRowBlur}>
           {continuing && (

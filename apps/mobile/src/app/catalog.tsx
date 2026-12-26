@@ -1,3 +1,4 @@
+import { ScreenNavigation } from '../ui/ScreenNavigation';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { View } from 'react-native';
@@ -13,5 +14,10 @@ export default function Route() {
     if (!route) goBack();
   }, [route]);
   if (!route) return <View style={{ flex: 1 }} />;
-  return <CatalogScreen route={route} />;
+  return (
+    <>
+      <CatalogScreen route={route} />
+      <ScreenNavigation />
+    </>
+  );
 }

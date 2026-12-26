@@ -49,8 +49,13 @@ export function ProfilesScreen() {
     t('pin.locked', { seconds: Math.ceil(pinGuard.waitMs(id) / 1000) });
 
   return (
-    <div className={screen.screen}>
-      <h1 className={screen.title}>{t('profiles.title')}</h1>
+    <div
+      data-choices={state.profiles.length <= 3 ? '6' : undefined}
+      className={`${screen.screen} ${screen.gallery}`}
+    >
+      <h1 className={screen.pageCover}>
+        <small>Profiles &amp; setup</small>Manage profiles
+      </h1>
       <p className={screen.lead}>{t('profiles.lead')}</p>
       <div className={`${screen.column} ${styles.list}`}>
         {state.profiles.map((profile) => (

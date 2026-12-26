@@ -474,3 +474,29 @@ test('in a BannerTV account, switching an addon off and removing one say they re
   await pressBack(page);
   await expectFocusLabel(page, 'Remove OpenSubtitles v3');
 });
+
+test('Check source previews capabilities without installing or retaining a stale result', async ({
+  page,
+}) => {
+  await mockAddons(page);
+  await page.goto(APP_URL);
+  await expectFocus(page, FIRST_ROW + '-tile-0');
+  await openSection(page, 'addons');
+  await press(page, 'ArrowUp', 'addons-add');
+  await press(page, 'Enter', 'install-field');
+  const field = page.getByLabel('Addon address', { exact: true }).last();
+  const before = await readKv(page, 'addons');
+  await field.fill(EXTRA_ADDON_URL);
+  await expect(field).toHaveValue(EXTRA_ADDON_URL);
+  await press(page, 'ArrowDown', 'install-check');
+  await press(page, 'Enter', 'install-check');
+  await expect(page.getByTestId('install-catalogues')).toContainText('Supported');
+  await expect(page.getByText('Not provided', { exact: true })).toBeVisible();
+  await field.fill('different');
+  await expect(page.getByTestId('install-catalogues')).toContainText('Not checked');
+  await settle(page);
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Move Open Shorts up' })).toHaveCount(0);
+  expect(await readKv(page, 'addons')).toEqual(before);
+});

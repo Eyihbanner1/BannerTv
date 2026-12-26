@@ -23,8 +23,13 @@
 
 .title {
   flex: none;
-  margin-right: 44px;
+  margin-right: 0;
+  margin-left: -1px;
+  width: 1639px;
+  padding-right: 68px;
   font: var(--bt-text-title);
+  line-height: 65px;
+  margin-bottom: -11px;
   letter-spacing: -1px;
 }
 
@@ -123,4 +128,34 @@
   max-width: 1100px;
   padding: 16px 0 0 var(--bt-content-inset);
   color: var(--bt-text-muted);
+}
+
+.continuing {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 702px;
+}
+
+.title[data-compact='true'] {
+  line-height: 57px;
+  margin-bottom: -3px;
+}
+
+.screen[data-calendar] {
+  left: 668px;
+  width: 968px;
+  --bt-safe-x: 0px;
+  --bt-content-inset: 0px;
+}
+.screen[data-calendar] .libraryHeader {
+  width: 100%;
+  padding-right: 0;
+}
+.screen[data-calendar] .libraryHeader .title {
+  width: 100%;
+}
+.screen[data-calendar] .message {
+  width: auto;
+  max-width: 100%;
 }

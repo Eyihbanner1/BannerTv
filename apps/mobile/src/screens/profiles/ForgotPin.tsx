@@ -101,6 +101,7 @@ export function ForgotPin({
         onCancel={onClose}
       />
       <ConfirmSheet
+        recovery
         visible={how === 'reset'}
         title={t('forgotPin.resetTitle')}
         message={t('forgotPin.resetMessage', { name: profile.name })}
@@ -116,6 +117,7 @@ export function ForgotPin({
         onCancel={onClose}
       />
       <Sheet
+        page={{ category: 'Profiles' }}
         visible={how === 'account-code'}
         title={t('forgotPin.codeTitle', { name: profile.name })}
         onClose={onClose}

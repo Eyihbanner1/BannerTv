@@ -1093,6 +1093,16 @@ test('odd items stay text, inside their tiles', async ({ page }) => {
   // A 5,000-letter name stays inside its tile, and nothing of it shows beyond.
   const long = page.locator('[data-focus-key^="sports-row-"][aria-label^="QQQQ"]');
   await expect(long).toHaveCount(1);
+  // Move the row into the visible area below the featured fixture before hit testing.
+  for (
+    let n = 0;
+    n < 5 && !(await long.evaluate((el) => el.getBoundingClientRect().bottom <= 1080));
+    n++
+  ) {
+    await page.keyboard.press('ArrowDown');
+    await page.waitForTimeout(250);
+  }
+  await expect(long).toBeInViewport();
   const tile = await long.evaluate((element) => {
     const box = element.getBoundingClientRect();
     const name = element.querySelector('span + span') ?? element;

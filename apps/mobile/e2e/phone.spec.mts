@@ -935,3 +935,25 @@ test('an addon switched off in Addons leaves Home, and comes back when switched 
   await expect(page.getByText('Trending shorts')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('Check source reports catalogues and streams before an add-on is installed', async ({
+  page,
+}) => {
+  await mockAddons(page);
+  await openApp(page);
+  await page.getByRole('tab', { name: 'Settings' }).click();
+  await page.getByText('Addons', { exact: true }).click();
+  await page.getByRole('button', { name: 'Add an addon' }).last().click();
+  const field = page.getByLabel('Addon address');
+  const before = await readKv(page, 'addons');
+  await field.fill(EXTRA_ADDON_URL);
+  await page.getByTestId('install-check').click();
+  await expect(page.getByTestId('install-catalogues')).toContainText('Supported');
+  await expect(page.getByText('Not provided', { exact: true })).toBeVisible();
+  await field.fill('different');
+  await expect(page.getByTestId('install-catalogues')).toContainText('Not checked');
+  await page.keyboard.press('Escape');
+  await expect(field).toHaveCount(0);
+  await expect(page.getByRole('switch', { name: 'Use Open Shorts' })).toHaveCount(0);
+  expect(await readKv(page, 'addons')).toEqual(before);
+});

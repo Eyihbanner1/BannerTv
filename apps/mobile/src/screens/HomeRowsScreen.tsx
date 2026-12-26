@@ -18,7 +18,7 @@ import { FlatList, Pressable, StyleSheet, Switch, Text, View } from 'react-nativ
 import { phoneOwnLines } from '../data/home-lines';
 import { Icon } from '../ui/icons';
 import { Message } from '../ui/Message';
-import { ScreenHeader } from '../ui/ScreenHeader';
+import { PageCover, ScreenHeader } from '../ui/ScreenHeader';
 import { colors, radius, space, type } from '../ui/theme';
 
 const OWN_NAMES: Record<string, string> = {
@@ -66,7 +66,7 @@ export function HomeRowsScreen() {
     const setShown = (shown: boolean) =>
       void homeLayout.update((current) => setLineHidden(board, current, id, !shown));
     return (
-      <View style={styles.line}>
+      <View testID="home-choice" style={styles.line}>
         <View style={styles.text}>
           <Text style={[styles.name, line.hidden && styles.hiddenName]} numberOfLines={1}>
             {name}
@@ -118,15 +118,24 @@ export function HomeRowsScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title={t('homeRows.title')} />
+      <ScreenHeader covered title={t('homeRows.title')} />
       <FlatList
         data={lines}
         keyExtractor={(line) => line.id}
         renderItem={renderLine}
         contentContainerStyle={styles.list}
-        ListHeaderComponent={<Text style={styles.lead}>{t('homeRows.lead')}</Text>}
+        ListHeaderComponent={
+          <>
+            <PageCover title={t('homeRows.title')} category="Settings & support" />
+            <View style={{ height: 10 }} />
+          </>
+        }
         ListFooterComponent={
-          ready && board.length === 0 ? <Message lead={t('homeRows.none')} /> : undefined
+          ready && board.length === 0 ? (
+            <Message lead={t('homeRows.none')} />
+          ) : (
+            <Text style={styles.lead}>{t('homeRows.lead')}</Text>
+          )
         }
       />
     </View>
@@ -135,7 +144,7 @@ export function HomeRowsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  list: { paddingHorizontal: space.l, paddingBottom: space.xxl * 2, gap: space.s },
+  list: { paddingHorizontal: 17, paddingBottom: space.xxl * 2, gap: 7 },
   lead: { ...type.body, color: colors.textMuted, paddingBottom: space.s },
   line: {
     flexDirection: 'row',
@@ -143,8 +152,9 @@ const styles = StyleSheet.create({
     gap: space.s,
     backgroundColor: colors.surface1,
     borderRadius: radius.l,
-    paddingVertical: space.m,
-    paddingHorizontal: space.l,
+    minHeight: 54,
+    paddingVertical: 3,
+    paddingHorizontal: 12,
     borderColor: colors.line,
     borderWidth: 1,
   },

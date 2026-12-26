@@ -13,8 +13,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { reportTyping } from '../runtime/whereabouts';
-import { Button } from '../ui/Button';
-import { ScreenHeader } from '../ui/ScreenHeader';
+import { Button, PageActions } from '../ui/Button';
+import { PageCover, ScreenHeader } from '../ui/ScreenHeader';
 import { colors, radius, space, type } from '../ui/theme';
 
 /** "Check again" is offered at most this often, as on the TV. */
@@ -86,55 +86,59 @@ export function SubdlScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title={t('subdl.title')} />
+      <ScreenHeader covered title={t('subdl.title')} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.lead}>{t('subdl.lead')}</Text>
-        <View style={styles.card}>
-          <Text style={styles.lead}>{t('phone.subdlGetKey')}</Text>
-          <Button
-            label={t('phone.subdlOpenSite')}
-            onPress={() => void Linking.openURL(SUBDL_KEY_PAGE).catch(() => undefined)}
-          />
-        </View>
-        <View style={styles.card} accessibilityLiveRegion="polite">
-          {record ? <Text style={styles.lead}>{t('subdl.saved')}</Text> : null}
-          <TextInput
-            value={text}
-            onChangeText={setText}
-            placeholder={t('subdl.placeholder')}
-            placeholderTextColor={colors.textSubtle}
-            secureTextEntry
-            autoCapitalize="none"
-            autoCorrect={false}
-            textContentType="password"
-            style={styles.input}
-            onFocus={() => reportTyping(true)}
-            onBlur={() => reportTyping(false)}
-            onSubmitEditing={save}
-            returnKeyType="done"
-            accessibilityLabel={t('subdl.key')}
-          />
-          <Button kind="primary" label={t('subdl.save')} onPress={save} busy={busy} />
-          {notice === 'unreachable' && record ? (
-            <Button label={t('subdl.checkAgain')} onPress={checkAgain} />
-          ) : null}
-          {status ? (
-            <Text style={problem ? styles.problem : styles.status} testID="subdl-status">
-              {t(`subdl.${status}`)}
-            </Text>
-          ) : null}
-          {record ? (
+        <PageCover title={t('subdl.title')} />
+        <PageActions>
+          <View style={{ gap: 7 }}>
             <Button
-              kind="danger"
-              label={t('subdl.remove')}
-              onPress={() => {
-                removeSubdlKey();
-                setNotice('removed');
-              }}
+              label={t('phone.subdlOpenSite')}
+              onPress={() => void Linking.openURL(SUBDL_KEY_PAGE).catch(() => undefined)}
             />
-          ) : null}
-        </View>
-        <Text style={styles.small}>{t('subdl.private')}</Text>
+            <View style={styles.card} accessibilityLiveRegion="polite">
+              {record ? <Text style={styles.lead}>{t('subdl.saved')}</Text> : null}
+              <TextInput
+                testID="subdl-input"
+                value={text}
+                onChangeText={setText}
+                placeholder={t('subdl.placeholder')}
+                placeholderTextColor={colors.textSubtle}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                textContentType="password"
+                style={styles.input}
+                onFocus={() => reportTyping(true)}
+                onBlur={() => reportTyping(false)}
+                onSubmitEditing={save}
+                returnKeyType="done"
+                accessibilityLabel={t('subdl.key')}
+              />
+              <Button kind="primary" label={t('subdl.save')} onPress={save} busy={busy} />
+              {notice === 'unreachable' && record ? (
+                <Button label={t('subdl.checkAgain')} onPress={checkAgain} />
+              ) : null}
+              {status ? (
+                <Text style={problem ? styles.problem : styles.status} testID="subdl-status">
+                  {t(`subdl.${status}`)}
+                </Text>
+              ) : null}
+              {record ? (
+                <Button
+                  kind="danger"
+                  label={t('subdl.remove')}
+                  onPress={() => {
+                    removeSubdlKey();
+                    setNotice('removed');
+                  }}
+                />
+              ) : null}
+            </View>
+            <Text style={styles.small}>{t('subdl.private')}</Text>
+          </View>
+        </PageActions>
+        <Text style={styles.lead}>{t('subdl.lead')}</Text>
+        <Text style={styles.lead}>{t('phone.subdlGetKey')}</Text>
       </ScrollView>
     </View>
   );
@@ -142,17 +146,10 @@ export function SubdlScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.l, gap: space.l, paddingBottom: space.xxl * 2 },
+  content: { paddingHorizontal: 17, gap: 17, paddingBottom: space.xxl * 2 },
   lead: { ...type.body, color: colors.textMuted },
   small: { ...type.small, color: colors.textSubtle },
-  card: {
-    backgroundColor: colors.surface1,
-    borderRadius: radius.xl,
-    padding: space.l,
-    gap: space.s,
-    borderColor: colors.line,
-    borderWidth: 1,
-  },
+  card: { gap: 7 },
   input: {
     ...type.body,
     color: colors.text,
@@ -162,7 +159,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.m,
     borderColor: colors.line,
     borderWidth: 1,
-    minHeight: 50,
+    minHeight: 54,
   },
   status: { ...type.body, color: colors.text },
   problem: { ...type.body, color: colors.danger },

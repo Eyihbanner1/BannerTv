@@ -1,3 +1,4 @@
+import { rateTitle, loadSignals } from '@tv/data/recommendation-signals';
 import { phone } from '@brand/tokens/design';
 import { kidsDetailsAllowed, tmdbImageUrl } from '@bannertv/core';
 import type { MetaDetail, MetaPreview, Video } from '@bannertv/protocol';
@@ -28,7 +29,8 @@ import {
   type StartReader,
   startReader,
 } from '@tv/screens/details/seasons';
-import { useIsFocused } from 'expo-router';
+import { Avatar } from '../ui/Avatar';
+import { router, useIsFocused } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { memo, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -52,7 +54,7 @@ import { Sheet, SheetOption } from '../ui/Sheet';
 import { readWatchHandoff, type WatchHandoff } from '@bannertv/protocol';
 import { PhoneWatchSheet } from './PhoneWatchSheet';
 import { CastList, GenreLinks } from './TitleLinks';
-import { colors, gutter, radius, space, touch, type } from '../ui/theme';
+import { colors, radius, space, touch, type } from '../ui/theme';
 import { Row, type RowItem } from '../ui/Row';
 import { phoneArt } from '../ui/Tile';
 
@@ -206,6 +208,7 @@ function seasonLabel(t: ReturnType<typeof useTranslation>['t'], season: Season):
 }
 
 const EpisodeRow = memo(function EpisodeRow({
+  fullList = false,
   video,
   index,
   extra,
@@ -213,6 +216,7 @@ const EpisodeRow = memo(function EpisodeRow({
   onPlay,
   onHold,
 }: {
+  fullList?: boolean;
   video: Video;
   index: number;
   extra?: { name?: string; overview?: string; stillPath?: string };
@@ -247,13 +251,18 @@ const EpisodeRow = memo(function EpisodeRow({
       accessibilityLabel={[title, date, state.kind === 'watched' ? t('details.watched') : '']
         .filter(Boolean)
         .join(', ')}
-      style={({ pressed }) => [styles.episode, pressed && styles.pressed, upcoming && styles.dim]}
+      style={({ pressed }) => [
+        styles.episode,
+        fullList && styles.listEpisode,
+        pressed && styles.pressed,
+        upcoming && styles.dim,
+      ]}
     >
-      <View>
+      <View testID={fullList ? 'episode-still' : undefined} style={fullList && styles.listStill}>
         <Artwork
           src={thumbnail}
           seed={video.id}
-          style={styles.still}
+          style={fullList ? styles.listStill : styles.still}
           fallback={<Icon name="play" size={28} color={colors.textMuted} />}
         />
         {state.kind === 'watched' ? (
@@ -267,7 +276,7 @@ const EpisodeRow = memo(function EpisodeRow({
           </View>
         ) : null}
       </View>
-      <View style={styles.episodeText}>
+      <View style={[styles.episodeText, fullList && styles.listCopy]}>
         <Text style={styles.episodeTitle} numberOfLines={2}>
           {title}
         </Text>
@@ -363,6 +372,9 @@ export function TitleScreen({
   );
   const seasonExtras = useQuery(seasonQuery).data;
   // The episode long-pressed, while its sheet shows what marking it offers.
+  const [tools, showTools] = useState(false);
+  const [episodes, showEpisodes] = useState(false);
+  const [rating, showRating] = useState(false);
   const [held, setHeld] = useState<Video | null>(null);
   const [handoff, setHandoff] = useState<WatchHandoff | null>(null);
   const handoffFor = (videoId: string | null) =>
@@ -418,11 +430,28 @@ export function TitleScreen({
     </Text>
   );
   const trailer = item.trailers[0];
-  const heroHeight = Math.max(phone.backdropH, Math.round((width * 9) / 16) + insets.top);
+  const heroHeight = Math.max(
+    phone.backdropH,
+    Math.min(445, Math.round(width * 1.075)),
+    Math.round((width * 9) / 16) + insets.top,
+  );
 
+  const viewer = activeProfile();
+  const credits = (
+    <>
+      {' '}
+      <GenreLinks item={item} type={titleType} />
+      <CastList people={extra?.cast} names={meta?.cast ?? []} />
+      {meta && meta.directors.length > 0 ? (
+        <Text style={styles.facts}>
+          {t('details.directors', { names: meta.directors.join(', ') })}
+        </Text>
+      ) : null}
+    </>
+  );
   const header = (
     <View>
-      <View style={{ height: heroHeight }}>
+      <View testID="title-art" style={{ height: heroHeight }}>
         <Artwork
           src={backdropSrc}
           retrySrc={backdrop}
@@ -439,12 +468,42 @@ export function TitleScreen({
           onPress={goBack}
           accessibilityRole="button"
           accessibilityLabel={t('common.back')}
-          style={[styles.back, { top: insets.top + space.s }]}
+          style={[styles.back, { top: Math.max(37, insets.top + space.s) }]}
         >
           <OutlineIcon name="back" size={22} weight={2.4} />
         </Pressable>
+        <View style={[styles.titleTools, { top: Math.max(35, insets.top + space.s) }]}>
+          {!kids && kidsAllowed && primaryVideoId !== null && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Title actions"
+              onPress={() => showTools(true)}
+              style={styles.moreDoor}
+            >
+              <Text style={styles.moreText}>··· More</Text>
+            </Pressable>
+          )}
+          <Pressable
+            style={styles.headerIcon}
+            accessibilityRole="button"
+            accessibilityLabel={t('phone.tabs.search')}
+            onPress={() => router.navigate('/search')}
+          >
+            <OutlineIcon name="search" size={22} />
+          </Pressable>
+          {viewer && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('phone.switchProfile')}
+              style={styles.headerIcon}
+              onPress={() => router.push('/profiles')}
+            >
+              <Avatar profile={viewer} size={33} round />
+            </Pressable>
+          )}
+        </View>
       </View>
-      <View style={styles.body}>
+      <View style={[styles.body, { marginTop: -Math.min(201, heroHeight * 0.48) }]}>
         {logoSrc ? (
           <View accessible accessibilityRole="header" accessibilityLabel={item.name}>
             <Artwork
@@ -469,7 +528,10 @@ export function TitleScreen({
         ) : null}
         {item.description ? (
           <Pressable onPress={() => setExpanded((open) => !open)} accessibilityRole="button">
-            <Text style={styles.description} numberOfLines={expanded ? undefined : 3}>
+            <Text
+              style={[styles.description, hasEpisodes && styles.seriesBlurb]}
+              numberOfLines={expanded ? undefined : 3}
+            >
               {item.description}
             </Text>
           </Pressable>
@@ -480,7 +542,7 @@ export function TitleScreen({
         ) : null}
 
         <View style={styles.actions}>
-          <View style={styles.primaryRow}>
+          <View testID="title-actions" style={styles.primaryRow}>
             {watchVideoId !== null ? (
               <Button
                 kind="play"
@@ -508,13 +570,18 @@ export function TitleScreen({
                 style={styles.main}
               />
             ) : null}
-            {watchVideoId !== null ? (
+            {primaryVideoId !== null && kidsAllowed ? (
               <ActionTile
                 icon="layers"
                 label={compactActions ? t('phone.sources') : t('details.allStreams')}
                 accessibilityLabel={t('details.allStreams')}
                 onPress={() =>
-                  openStreams({ type: titleType, metaId: id, videoId: watchVideoId, preview: item })
+                  openStreams({
+                    type: titleType,
+                    metaId: id,
+                    videoId: primaryVideoId,
+                    preview: item,
+                  })
                 }
               />
             ) : null}
@@ -562,6 +629,15 @@ export function TitleScreen({
                 onPress={() => markFilm(route, item, meta, watchVideoId, !isWatched(watchVideoId))}
               />
             ) : null}
+            {!kids && !item.sport && (isMovie || titleType === 'series') && (
+              <Button
+                label="Rate"
+                kind="quiet"
+                onPress={() => {
+                  void loadSignals().then(() => showRating(true));
+                }}
+              />
+            )}
             {trailer && kidsAllowed ? (
               <ActionTile
                 icon="movie"
@@ -579,14 +655,41 @@ export function TitleScreen({
           </View>
         ) : null}
 
-        <GenreLinks item={item} type={titleType} />
-        <CastList people={extra?.cast} names={meta?.cast ?? []} />
-        {meta && meta.directors.length > 0 ? (
-          <Text style={styles.facts}>
-            {t('details.directors', { names: meta.directors.join(', ') })}
-          </Text>
-        ) : null}
-
+        <Sheet
+          page={{ category: 'Titles & sources', src: backdropSrc ?? item.poster }}
+          visible={rating && !kids}
+          title="Rate this title"
+          onClose={() => showRating(false)}
+        >
+          <SheetOption
+            label="Like"
+            onPress={() => {
+              rateTitle(item, 'like');
+              showRating(false);
+            }}
+          />
+          <SheetOption
+            label="Dislike"
+            onPress={() => {
+              rateTitle(item, 'dislike');
+              showRating(false);
+            }}
+          />
+          <SheetOption
+            label="Clear rating"
+            onPress={() => {
+              rateTitle(item, undefined);
+              showRating(false);
+            }}
+          />
+        </Sheet>
+        {!hasEpisodes && credits}
+        {hasEpisodes && kidsAllowed && season && (
+          <View style={styles.episodeHead}>
+            <Text style={styles.sectionTitle}>Episodes</Text>
+            <Button kind="quiet" label="All episodes" onPress={() => showEpisodes(true)} />
+          </View>
+        )}
         {hasEpisodes && kidsAllowed && seasons.length > 1 ? (
           // Out to the screen's edges, and opening on the season the viewer is up to.
           <ChipRow bleed selected={shownIndex} style={styles.seasons}>
@@ -631,7 +734,10 @@ export function TitleScreen({
         ListHeaderComponent={header}
         ListFooterComponent={
           kidsAllowed ? (
-            <SimilarRow item={item.genres.length ? item : (preview ?? item)} />
+            <>
+              {hasEpisodes && <View style={styles.body}>{credits}</View>}
+              <SimilarRow item={item.genres.length ? item : (preview ?? item)} />
+            </>
           ) : undefined
         }
         renderItem={({ item: video, index }) => (
@@ -650,8 +756,136 @@ export function TitleScreen({
         initialNumToRender={8}
         windowSize={9}
       />
+      <Sheet
+        visible={tools && !kids && kidsAllowed}
+        page={{ category: 'Titles & sources', src: backdropSrc ?? item.poster }}
+        title="Title actions"
+        onClose={() => showTools(false)}
+      >
+        {primaryVideoId !== null && (
+          <>
+            <SheetOption
+              label={
+                resumeAt === undefined
+                  ? 'Play'
+                  : t('details.resumeFrom', { time: formatTime(resumeAt) })
+              }
+              onPress={() => {
+                showTools(false);
+                play(primaryVideoId);
+              }}
+            />
+            <SheetOption
+              label="Start over"
+              onPress={() => {
+                showTools(false);
+                play(primaryVideoId, 0);
+              }}
+            />
+            <SheetOption
+              label="Streams"
+              onPress={() => {
+                showTools(false);
+                openStreams({
+                  type: titleType,
+                  metaId: id,
+                  videoId: primaryVideoId,
+                  preview: item,
+                });
+              }}
+            />
+          </>
+        )}
+        <SheetOption
+          label={saved ? t('library.remove') : t('library.add')}
+          onPress={() => {
+            showTools(false);
+            void (saved ? library.remove(item.id) : library.add(meta ?? item));
+          }}
+        />
+        {trailer && (
+          <SheetOption
+            label={t('details.trailer')}
+            onPress={() => {
+              showTools(false);
+              void playTrailer(trailer);
+            }}
+          />
+        )}
+        {watchVideoId !== null && (
+          <SheetOption
+            label={isWatched(watchVideoId) ? 'Mark unwatched' : 'Mark as watched'}
+            onPress={() => {
+              showTools(false);
+              markFilm(route, item, meta, watchVideoId, !isWatched(watchVideoId));
+            }}
+          />
+        )}
+        {!item.sport && (isMovie || titleType === 'series') && (
+          <SheetOption
+            label="Rate this title"
+            onPress={() => {
+              showTools(false);
+              void loadSignals().then(() => showRating(true));
+            }}
+          />
+        )}
+        {primaryHandoff && (
+          <SheetOption
+            label="Watch on TV"
+            onPress={() => {
+              showTools(false);
+              setHandoff(primaryHandoff);
+            }}
+          />
+        )}
+      </Sheet>
+      <Sheet
+        visible={episodes && kidsAllowed && !!season}
+        page={{}}
+        title={'Episodes · ' + item.name}
+        onClose={() => showEpisodes(false)}
+      >
+        {episodes && season && (
+          <>
+            <View style={styles.listSeasons}>
+              <ChipRow selected={shownIndex}>
+                {seasons.map((s, i) => (
+                  <Chip
+                    key={i}
+                    label={seasonLabel(t, s)}
+                    on={i === shownIndex}
+                    onPress={() => {
+                      shownSeason.set(id, i);
+                      setSeasonIndex(i);
+                    }}
+                  />
+                ))}
+              </ChipRow>
+            </View>
+            {season.videos.map((v, i) => (
+              <EpisodeRow
+                fullList
+                key={v.id}
+                video={v}
+                index={i}
+                now={now}
+                onPlay={(target) => {
+                  showEpisodes(false);
+                  play(target.id);
+                }}
+                onHold={(target) => {
+                  showEpisodes(false);
+                  setHeld(target);
+                }}
+              />
+            ))}
+          </>
+        )}
+      </Sheet>
       {handoff && <PhoneWatchSheet offer={handoff} onClose={() => setHandoff(null)} />}
       <Sheet
+        page={{ category: 'Titles & sources', src: backdropSrc ?? item.poster }}
         visible={offer !== null}
         {...(held
           ? { title: held.title || t('details.untitledEpisode', { number: held.episode ?? 1 }) }
@@ -691,6 +925,25 @@ export function TitleScreen({
 }
 
 const styles = StyleSheet.create({
+  titleTools: {
+    position: 'absolute',
+    right: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 1,
+  },
+  headerIcon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  moreDoor: {
+    minWidth: 73,
+    paddingHorizontal: 10,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
+    backgroundColor: colors.glass,
+  },
+  moreText: { ...type.label, color: colors.text },
+  episodeHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   screen: { flex: 1, backgroundColor: colors.bg },
   centre: { alignItems: 'center', justifyContent: 'center' },
   back: {
@@ -705,7 +958,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     borderWidth: 1,
   },
-  body: { paddingHorizontal: gutter, gap: space.s, marginTop: -58 },
+  body: { paddingHorizontal: 20, gap: space.s },
   logo: { width: 205, height: 61, justifyContent: 'center' },
   name: { ...type.display, color: colors.text },
   factsRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.m },
@@ -724,7 +977,7 @@ const styles = StyleSheet.create({
   notice: { ...type.body, color: colors.text },
   actions: { gap: space.s },
   primaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, alignItems: 'stretch' },
-  main: { flexGrow: 1, minHeight: touch.min, borderRadius: 10, paddingHorizontal: 12 },
+  main: { flexGrow: 1, minHeight: 44, borderRadius: 10, paddingHorizontal: 12 },
   compact: { width: touch.min, flexGrow: 0, paddingHorizontal: 0 },
   handoff: { minHeight: touch.min, paddingHorizontal: space.s, alignSelf: 'flex-start' },
   actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
@@ -737,7 +990,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexGrow: 1,
     maxWidth: '100%',
-    minHeight: touch.min,
+    minHeight: 44,
     paddingVertical: space.s,
     borderRadius: radius.l,
     backgroundColor: 'rgba(255,255,255,.1)',
@@ -760,27 +1013,28 @@ const styles = StyleSheet.create({
   description: {
     ...type.meta,
     fontSize: 15,
-    lineHeight: 20,
     color: colors.textSoft,
-    marginBottom: space.s,
+    marginBottom: 0,
+    lineHeight: 17.33,
   },
-  seasons: { marginTop: space.l },
+  seriesBlurb: { minHeight: 74 },
+  seasons: { marginTop: 0 },
   sectionTitle: { ...type.heading, color: colors.text, marginTop: space.l },
   episode: {
     flexDirection: 'row',
     gap: space.m,
-    paddingHorizontal: 8,
-    paddingVertical: space.s,
-    marginHorizontal: gutter,
-    marginVertical: 4,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    marginHorizontal: 20,
+    marginVertical: 5,
     borderRadius: radius.l,
     backgroundColor: colors.surface1,
   },
   pressed: { backgroundColor: colors.raised },
   dim: { opacity: 0.55 },
   still: {
-    width: 128,
-    height: 72,
+    width: 126,
+    height: 68,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
@@ -807,6 +1061,23 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   fill: { height: 3, backgroundColor: colors.prismTop },
+  // The full episode page has a wider gutter between rows than the inline list.
+  // Real synopses and larger text can grow the row without stretching the still.
+  listSeasons: { marginTop: 10, marginBottom: 6 },
+  listEpisode: {
+    marginHorizontal: 18,
+    marginVertical: 8,
+    alignItems: 'center',
+    backgroundColor: 'transparent',
+  },
+  listStill: {
+    width: 125,
+    aspectRatio: 1.87,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  listCopy: { justifyContent: 'center' },
   episodeText: { flex: 1, gap: 2 },
   episodeTitle: { ...type.label, color: colors.text },
   episodeDate: { ...type.small, color: colors.textSubtle },

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { Icon, type IconName, OutlineIcon } from './icons';
 import { colors, space, touch, type } from './theme';
@@ -6,6 +6,13 @@ import { colors, space, touch, type } from './theme';
 /** `play` is the light fill the design keeps for Play and Resume; `primary` is the brand violet. */
 type Kind = 'play' | 'primary' | 'secondary' | 'quiet' | 'danger';
 
+// Opt in only inside a cover's action column. Preserve native semantics,
+// disabled/busy state and all original handlers, including secondary controls.
+const InPageActions = createContext(false);
+export const usePageActions = () => useContext(InPageActions);
+export function PageActions({ children }: { children: ReactNode }) {
+  return <InPageActions.Provider value={true}>{children}</InPageActions.Provider>;
+}
 export function Button({
   label,
   onPress,
@@ -27,10 +34,12 @@ export function Button({
   style?: ViewStyle;
   accessibilityLabel?: string;
 }) {
+  const page = usePageActions();
   const textColour =
-    kind === 'danger' ? colors.danger : kind === 'play' ? colors.onPlay : colors.text;
+    kind === 'danger' ? colors.danger : kind === 'play' && !page ? colors.onPlay : colors.text;
   return (
     <Pressable
+      testID={page ? 'cover-action' : undefined}
       onPress={onPress}
       disabled={disabled || busy}
       accessibilityRole="button"
@@ -51,6 +60,9 @@ export function Button({
               : styles.pressed),
         (disabled || busy) && styles.disabled,
         style,
+        page && styles.coverRow,
+        page && kind === 'primary' && styles.chosen,
+        page && pressed && styles.rowPressed,
       ]}
     >
       {busy ? (
@@ -86,13 +98,16 @@ export function ListRow({
   right?: ReactNode;
   disabled?: boolean;
 }) {
+  const page = usePageActions();
   return (
     <Pressable
+      testID={page ? 'cover-action' : undefined}
       onPress={onPress}
       disabled={disabled || !onPress}
       accessibilityRole={onPress ? 'button' : undefined}
       style={({ pressed }) => [
         styles.row,
+        page && styles.coverRow,
         pressed && styles.rowPressed,
         disabled && styles.disabled,
       ]}
@@ -140,6 +155,16 @@ const styles = StyleSheet.create({
     gap: space.m,
     backgroundColor: colors.sheet,
   },
+  coverRow: {
+    borderRadius: 10,
+    minHeight: 54,
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+    borderWidth: 0,
+    backgroundColor: 'rgba(255,255,255,.05)',
+    justifyContent: 'flex-start',
+  },
+  chosen: { backgroundColor: '#37294c' },
   rowPressed: { backgroundColor: colors.selected },
   // The title keeps close to half the row, and a long value ("As high as the phone shows")
   // takes two lines beside it: with large text it squeezed the title to a letter a line.

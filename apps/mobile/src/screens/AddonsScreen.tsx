@@ -4,6 +4,7 @@ import {
   installIdOf,
   type SportsSetting,
 } from '@bannertv/core';
+import { support, useSourceCheck } from '@tv/screens/addons/use-source-check';
 import { addonBaseUrl } from '@bannertv/protocol';
 import {
   addonHealth,
@@ -83,6 +84,7 @@ function AddonCard({
   const summary = [types.join(t('common.listSeparator')), gives.join(t('common.listSeparator'))]
     .filter(Boolean)
     .join(' · ');
+  const [actions, openActions] = useState(false);
   const [from, to] = fallbackArt(manifest.id);
   const [checking, setChecking] = useState(false);
   // An addon switched off is asked nothing, so how it last answered is no news.
@@ -115,9 +117,77 @@ function AddonCard({
           )}
         </View>
         <View style={[styles.cardText, off && styles.dim]}>
-          <Text style={styles.name} numberOfLines={2}>
-            {manifest.name}
-          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={'Manage ' + manifest.name}
+            onPress={() => openActions(true)}
+          >
+            <Text style={[styles.name, { paddingRight: 30 }]} numberOfLines={2}>
+              {manifest.name}
+            </Text>
+            <Text accessibilityElementsHidden style={styles.dots}>
+              ···
+            </Text>
+          </Pressable>
+          <Sheet
+            visible={actions}
+            title="Add-on settings"
+            page={{ category: manifest.name, src: manifest.logo }}
+            onClose={() => openActions(false)}
+          >
+            <SheetOption
+              label={t('addons.up')}
+              disabled={index === 0}
+              onPress={() => {
+                openActions(false);
+                allAddons.move(addon.transportUrl, -1);
+              }}
+            />
+            <SheetOption
+              label={t('addons.down')}
+              disabled={index >= count - 1}
+              onPress={() => {
+                openActions(false);
+                allAddons.move(addon.transportUrl, 1);
+              }}
+            />
+            {manifest.behaviorHints.configurable && (
+              <SheetOption
+                label={t('addons.settings')}
+                onPress={() => {
+                  openActions(false);
+                  onSettings(addon);
+                }}
+              />
+            )}
+            {onSports && (
+              <SheetOption
+                label="Sports source"
+                onPress={() => {
+                  openActions(false);
+                  onSports(addon);
+                }}
+              />
+            )}
+            {!off && (
+              <SheetOption
+                label={t('addonState.checkNow')}
+                disabled={checking}
+                onPress={() => {
+                  openActions(false);
+                  check();
+                }}
+              />
+            )}
+            <SheetOption
+              label={t('addons.remove')}
+              detail="Confirm"
+              onPress={() => {
+                openActions(false);
+                remove();
+              }}
+            />
+          </Sheet>
           <Text style={styles.small}>
             {[
               t('addons.version', { version: manifest.version }),
@@ -232,6 +302,7 @@ export function AddonsScreen({ startAdding = false }: { startAdding?: boolean })
   const { off } = useSyncExternalStore(addonSwitches.subscribe, addonSwitches.get);
   const [adding, setAdding] = useState<Adding | null>(startAdding ? { kind: 'new' } : null);
   const [link, setLink] = useState('');
+  const { preview, check } = useSourceCheck(link);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | undefined>();
   const [notice, setNotice] = useState<string | undefined>();
@@ -370,6 +441,7 @@ export function AddonsScreen({ startAdding = false }: { startAdding?: boolean })
         )}
       />
       <Sheet
+        page={{ category: 'Add-ons & accounts' }}
         visible={adding !== null}
         title={
           adding?.kind === 'settings'
@@ -382,16 +454,8 @@ export function AddonsScreen({ startAdding = false }: { startAdding?: boolean })
         scroll={false}
       >
         <View style={styles.form}>
-          <Text style={styles.lead}>
-            {adding?.kind === 'settings'
-              ? t('phone.configureLead')
-              : offeredName
-                ? t('phone.addonLink.lead')
-                : offered !== undefined && !problem
-                  ? t('addons.installing')
-                  : t('phone.addonUrlHint')}
-          </Text>
           <TextInput
+            testID="manifest-input"
             value={link}
             onChangeText={setLink}
             placeholder={t('addons.addressPlaceholder')}
@@ -406,6 +470,47 @@ export function AddonsScreen({ startAdding = false }: { startAdding?: boolean })
             returnKeyType="go"
             accessibilityLabel={t('addons.addressLabel')}
           />
+          {adding?.kind === 'new' && (
+            <>
+              <Pressable
+                testID="install-check"
+                accessibilityRole="button"
+                disabled={busy || preview?.pending}
+                style={({ pressed }) => [styles.preview, pressed && { opacity: 0.6 }]}
+                onPress={() => {
+                  setProblem(undefined);
+                  void check();
+                }}
+              >
+                <Text style={styles.previewLabel}>
+                  {preview?.pending ? 'Checking…' : 'Check source'}
+                </Text>
+              </Pressable>
+              <View style={styles.preview} testID="install-catalogues">
+                <Text style={styles.previewLabel}>Catalogues</Text>
+                <Text style={styles.noteValue}>{support(preview?.catalogues)}</Text>
+              </View>
+              <View style={styles.preview}>
+                <Text style={styles.previewLabel}>Streams</Text>
+                <Text style={styles.noteValue}>{support(preview?.streams)}</Text>
+              </View>
+              {!problem && preview?.issue && <Text style={styles.problem}>{preview.issue}</Text>}
+              {preview?.name && (
+                <Text numberOfLines={1} style={styles.lead}>
+                  {preview.name}
+                </Text>
+              )}
+            </>
+          )}
+          <Text style={styles.lead}>
+            {adding?.kind === 'settings'
+              ? t('phone.configureLead')
+              : offeredName
+                ? t('phone.addonLink.lead')
+                : offered !== undefined && !problem
+                  ? t('addons.installing')
+                  : t('phone.addonUrlHint')}
+          </Text>
           {problem ? <Text style={styles.problem}>{problem}</Text> : null}
           <View style={styles.formButtons}>
             <Button label={t('phone.paste')} onPress={() => void paste()} style={styles.grow} />
@@ -457,14 +562,15 @@ export function AddonsScreen({ startAdding = false }: { startAdding?: boolean })
 }
 
 const styles = StyleSheet.create({
+  dots: { position: 'absolute', right: 0, top: 0, fontSize: 18, color: colors.textMuted },
   screen: { flex: 1, backgroundColor: colors.bg },
   list: { paddingHorizontal: space.l, paddingBottom: space.xxl * 2, gap: space.m },
   header: { gap: space.m, paddingBottom: space.s },
   lead: { ...type.body, color: colors.textMuted },
   card: {
     backgroundColor: colors.surface1,
-    borderRadius: radius.xl,
-    padding: space.l,
+    borderRadius: radius.l,
+    padding: space.m,
     gap: space.s,
     borderColor: colors.line,
     borderWidth: 1,
@@ -523,7 +629,18 @@ const styles = StyleSheet.create({
     backgroundColor: colors.selected,
   },
   disabled: { opacity: 0.35 },
-  form: { padding: space.l, gap: space.m },
+  form: { paddingHorizontal: 17, gap: 7 },
+  preview: {
+    minHeight: 54,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: colors.surface1,
+    borderRadius: 11,
+  },
+  previewLabel: { ...type.label, color: colors.text },
+  noteValue: { ...type.small, color: colors.textMuted },
   input: {
     ...type.body,
     color: colors.text,
@@ -533,7 +650,7 @@ const styles = StyleSheet.create({
     paddingVertical: space.m,
     borderColor: colors.line,
     borderWidth: 1,
-    minHeight: 50,
+    minHeight: 54,
   },
   problem: { ...type.body, color: colors.danger },
   formButtons: { flexDirection: 'row', gap: space.m },

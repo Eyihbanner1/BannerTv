@@ -29,7 +29,7 @@
   right: 0;
   width: 708px;
   height: 1080px;
-  padding: var(--bt-safe-y) 56px;
+  padding: var(--bt-safe-y) 62px;
   border-radius: 0;
 }
 
@@ -87,4 +87,86 @@
     transform: none;
     opacity: 1;
   }
+}
+
+/* Keep the active picture in view beside extended player choices. */
+.drawer {
+  top: 50%;
+  right: 84px;
+  transform: translateY(-50%);
+  width: 762px;
+  padding: 40px 39.5px;
+  border-radius: 32px;
+  background: rgba(19, 17, 32, 0.965);
+  max-height: 984px;
+}
+
+.center[data-overlay='player-problem'] {
+  left: 574px;
+  top: 539.5px;
+  transform: translateY(-50%);
+  width: 772px;
+  min-height: 411px;
+  padding: 41px 48px;
+  background: rgba(19, 17, 32, 0.96);
+}
+
+.choices {
+  top: 54px;
+  right: 92px;
+  width: 900px;
+  height: 972px;
+  padding: 32px 36px;
+  border-radius: 30px;
+  background: rgba(20, 17, 33, 0.97);
+}
+.choices > h2 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 18px;
+}
+
+.dismiss {
+  position: absolute;
+  top: 38px;
+  right: 42px;
+  z-index: 2;
+  width: 60px;
+  height: 60px;
+  color: var(--bt-text);
+  background: var(--bt-chip);
+  border: none;
+  border-radius: 50%;
+  font: 400 36px/60px var(--bt-font);
+}
+.dismiss:hover {
+  background: var(--bt-focus-fill);
+  color: var(--bt-on-focus);
+}
+
+.gallery {
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  padding: 120px 132px 0;
+  background: radial-gradient(ellipse at 75% 0%, #2d203e, #0a0812 65%);
+}
+
+.drawer[data-overlay='player-still'] {
+  min-height: 354px;
+}
+
+.gallery[data-overlay='home-picks'] .dismiss,
+.gallery[data-overlay$='-gallery'] .dismiss {
+  right: 324px;
+  top: 47px;
+}
+
+/* The list reserves its own trailing row gap. Count it as drawer padding. */
+.drawer[data-overlay='player-sources'],
+.drawer[data-overlay='player-episodes'],
+.drawer[data-overlay='player-tracks'] {
+  padding-bottom: 26px;
 }

@@ -91,6 +91,7 @@ export function StreamFilterMenu({
     ];
     return (
       <Menu
+        cover={{ rows: 6, category: 'Titles & sources' }}
         key="main"
         focusKey={focusKey}
         title={t('streams.filter.title')}
@@ -146,6 +147,7 @@ export function StreamFilterMenu({
   }
   return (
     <Menu
+      cover={{ rows: 6, category: 'Titles & sources' }}
       key={level}
       focusKey={`${focusKey}-${level}`}
       title={title}

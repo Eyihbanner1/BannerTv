@@ -23,7 +23,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { allowReminders, canNotify } from '../../data/match-reminders';
 import { eventPlay, goBack, openPlayer, openStreams } from '../../nav/routes';
 import { Artwork } from '../../ui/Artwork';
-import { Button } from '../../ui/Button';
+import { PageActions, Button } from '../../ui/Button';
 import { Icon } from '../../ui/icons';
 import { colors, space, type } from '../../ui/theme';
 import { FollowButtons } from './FollowButtons';
@@ -172,7 +172,28 @@ export function EventScreen({ event: opened }: { event: SportEvent }) {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: space.xxl }}>
-      <View style={{ height: Math.round((width * 9) / 16) }}>
+      <View style={{ height: Math.max(98, insets.top + 64) }}>
+        <Pressable
+          onPress={goBack}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.back')}
+          style={[styles.back, { top: Math.max(35, insets.top + space.s) }]}
+          hitSlop={8}
+        >
+          <Icon name="back" />
+        </Pressable>
+      </View>
+      <View
+        testID="page-cover"
+        style={{
+          minHeight: Math.max(187, width * 0.42),
+          marginHorizontal: 17,
+          borderRadius: 18,
+          overflow: 'hidden',
+          justifyContent: 'flex-end',
+          padding: 20,
+        }}
+      >
         <Artwork src={background} seed={event.key} style={StyleSheet.absoluteFill} />
         <LinearGradient
           colors={['rgba(10,8,18,0.32)', 'rgba(10,8,18,0)', colors.bg]}
@@ -180,68 +201,62 @@ export function EventScreen({ event: opened }: { event: SportEvent }) {
           locations={[0, 0.3, 1]}
           style={StyleSheet.absoluteFill}
         />
-        <Pressable
-          onPress={goBack}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.back')}
-          style={[styles.back, { top: insets.top + space.s }]}
-          hitSlop={8}
-        >
-          <Icon name="back" />
-        </Pressable>
-      </View>
-      <View style={styles.body}>
         <TeamBadges event={event} />
         {competition ? <Text style={styles.competition}>{competition}</Text> : null}
         <Text style={styles.name} accessibilityRole="header">
           {name}
         </Text>
+      </View>
+      <View style={styles.body}>
+        <PageActions>
+          {primary ? (
+            <View style={styles.actions}>
+              <Button
+                kind="primary"
+                icon="play"
+                label={t('details.watch')}
+                onPress={() => watch(false)}
+                style={styles.wide}
+              />
+              <Button
+                icon="layers"
+                label={t('details.allStreams')}
+                onPress={() => watch(true)}
+                style={styles.wide}
+              />
+              {canNotify && remind.offered ? (
+                <Button
+                  icon={remind.reminder ? 'check' : 'bell'}
+                  label={t(remind.reminder ? 'sportsRemind.on' : 'sportsRemind.remind')}
+                  onPress={remind.toggle}
+                  style={styles.wide}
+                />
+              ) : null}
+              {remind.reminder ? (
+                <Text style={styles.facts} accessibilityLiveRegion="polite">
+                  {t('phone.reminders.note', { time: localClock(remindAt(remind.reminder)) })}
+                </Text>
+              ) : null}
+              {remind.full || denied ? (
+                <Text style={styles.facts} accessibilityLiveRegion="polite">
+                  {remind.full
+                    ? t('sportsRemind.full', { count: MAX_REMINDERS })
+                    : t('phone.reminders.denied')}
+                </Text>
+              ) : null}
+            </View>
+          ) : (
+            <Text style={styles.facts}>{t('sports.addonGone')}</Text>
+          )}
+          <FollowButtons event={event} />
+        </PageActions>
         <Text style={live ? styles.live : styles.when}>{whenText(t, event, state, view.now)}</Text>
         {addonNames.length > 0 ? (
           <Text style={styles.facts}>
             {t('sports.listedBy', { names: addonNames.join(t('common.listSeparator')) })}
           </Text>
         ) : null}
-        {primary ? (
-          <View style={styles.actions}>
-            <Button
-              kind="primary"
-              icon="play"
-              label={t('details.watch')}
-              onPress={() => watch(false)}
-              style={styles.wide}
-            />
-            <Button
-              icon="layers"
-              label={t('details.allStreams')}
-              onPress={() => watch(true)}
-              style={styles.wide}
-            />
-            {canNotify && remind.offered ? (
-              <Button
-                icon={remind.reminder ? 'check' : 'bell'}
-                label={t(remind.reminder ? 'sportsRemind.on' : 'sportsRemind.remind')}
-                onPress={remind.toggle}
-                style={styles.wide}
-              />
-            ) : null}
-            {remind.reminder ? (
-              <Text style={styles.facts} accessibilityLiveRegion="polite">
-                {t('phone.reminders.note', { time: localClock(remindAt(remind.reminder)) })}
-              </Text>
-            ) : null}
-            {remind.full || denied ? (
-              <Text style={styles.facts} accessibilityLiveRegion="polite">
-                {remind.full
-                  ? t('sportsRemind.full', { count: MAX_REMINDERS })
-                  : t('phone.reminders.denied')}
-              </Text>
-            ) : null}
-          </View>
-        ) : (
-          <Text style={styles.facts}>{t('sports.addonGone')}</Text>
-        )}
-        <FollowButtons event={event} />
+
         {meta?.description ? <Text style={styles.description}>{meta.description}</Text> : null}
       </View>
     </ScrollView>
@@ -262,7 +277,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     borderWidth: 1,
   },
-  body: { paddingHorizontal: space.l, gap: space.s, marginTop: -space.xl },
+  body: { paddingHorizontal: 17, gap: 7, marginTop: 17 },
   badges: { flexDirection: 'row', gap: space.l, marginBottom: space.s },
   badge: { width: 56, height: 56 },
   competition: { ...type.label, color: colors.prismTop },
@@ -279,7 +294,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   facts: { ...type.small, color: colors.textSubtle },
-  actions: { gap: space.s, marginTop: space.m, marginBottom: space.s },
+  actions: { gap: 7 },
   wide: { alignSelf: 'stretch' },
   description: { ...type.body, color: colors.textMuted, marginTop: space.s },
 });

@@ -13,6 +13,8 @@ export type PlayerIconName =
   | 'episodes'
   | 'info'
   | 'live'
+  | 'speed'
+  | 'sleep'
   | 'back';
 
 const LINE = {
@@ -127,6 +129,13 @@ const GLYPHS: Record<PlayerIconName, ReactNode> = {
       <path d="M5.4 5.4a9.3 9.3 0 0 0 0 13.2M18.6 5.4a9.3 9.3 0 0 1 0 13.2" {...LINE} />
     </>
   ),
+  speed: (
+    <>
+      <path d="M3 18a10 10 0 1 1 18 0H3ZM12 14l4-5" {...LINE} />
+      <circle cx="12" cy="14" r="1.5" fill="currentColor" />
+    </>
+  ),
+  sleep: <path d="M19 16A9 9 0 0 1 8 4a9 9 0 1 0 11 12Z" {...LINE} />,
   back: (
     <>
       <path d="M9.2 14 4.4 9.2l4.8-4.8" {...LINE} />

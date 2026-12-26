@@ -10,9 +10,9 @@
 .art {
   position: absolute;
   top: 0;
-  left: calc(0px - var(--bt-rail-collapsed));
-  width: 1920px;
-  height: 100%;
+  right: 0;
+  width: 1536px;
+  height: 936px;
   overflow: hidden;
 }
 
@@ -40,15 +40,15 @@
 .info {
   position: absolute;
   top: 0;
-  left: 0;
-  width: 900px;
-  padding: 96px 0 0 var(--bt-content-inset);
+  left: -96px;
+  width: 1210px;
+  padding: 155px 0 0 var(--bt-content-inset);
 }
 
 .wide {
   width: 1240px;
-  left: -92px;
-  padding-top: 135px;
+  left: -96px;
+  padding-top: 132px;
 }
 
 .logoBox {
@@ -215,17 +215,9 @@
 /* Seasons and episodes, on a dark glass panel to the right. */
 .panel {
   position: absolute;
-  top: 54px;
-  right: var(--bt-safe-x);
-  width: 744px;
-  height: 972px;
-  padding: 24px 16px 0;
-  border-radius: 30px;
-  background: var(--bt-glass);
-  overflow: hidden;
-  box-shadow:
-    var(--bt-edge),
-    0 24px 56px rgba(0, 0, 0, 0.36);
+  top: 686px;
+  left: -71.4px;
+  width: 1718px;
 }
 
 .panel > .note {
@@ -233,9 +225,8 @@
 }
 
 .seasons {
-  position: relative;
-  height: 80px;
-  margin: 0 8px 16px;
+  height: 76px;
+  margin-left: 300px;
   overflow: hidden;
 }
 
@@ -276,7 +267,7 @@
    244px: MORE_BESIDE_EPISODES), so none is cut by their panel; a film's runs to
    the edge. */
 .more {
-  width: 764px;
+  width: 1660px;
   margin: 48px 0 0 calc(-1 * var(--bt-content-inset));
 }
 
@@ -329,12 +320,238 @@
   height: 196px;
 }
 .wide .face {
-  width: 136px;
-  height: 136px;
+  width: 143px;
+  height: 143px;
 }
 .wide .person {
-  width: 166px;
+  width: 235px;
 }
 .wide .personName {
   font-size: 24px;
+}
+
+.strip,
+.expanded {
+  padding-top: 0;
+  min-height: 76px;
+}
+.strip {
+  padding-top: 76px;
+}
+.strip .seasons {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+}
+.expanded {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 10;
+  width: 1920px;
+  height: 1080px;
+  padding: 338px 102px 0;
+  background: radial-gradient(ellipse at 72% 0%, #2d203e, #0a0812 64%);
+}
+.expanded .seasons {
+  margin-bottom: 14px;
+}
+.gridSwitch {
+  position: absolute;
+  left: 0;
+  top: 8px;
+  padding: 12px 24px;
+  font: var(--bt-text-body);
+  border-radius: 18px;
+  border-bottom: 3px solid var(--bt-accent);
+}
+.expanded .gridSwitch {
+  left: 102px;
+  top: 243px;
+}
+.seriesTitle {
+  position: absolute;
+  left: 102px;
+  top: 162px;
+  max-width: 1550px;
+  font: var(--bt-text-title);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.expanded .seasons {
+  position: absolute;
+  top: 238px;
+  left: 102px;
+  right: 102px;
+}
+.info:not(.wide) .logoBox {
+  height: 148px;
+  margin-bottom: 16px;
+}
+.info:not(.wide) .logo {
+  max-height: 146px;
+}
+.info .description {
+  max-width: 910px;
+  line-height: 1.25;
+  font-size: 27px;
+  -webkit-line-clamp: 2;
+  margin-top: 14px;
+}
+.info .credits {
+  margin-top: 5px;
+  font-size: 21px;
+}
+.info .actions {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  margin-top: 20px;
+}
+.info .actions > [role='button'] {
+  min-width: 0;
+  font-size: 25px;
+  padding: 16px 20px;
+}
+.info .ready {
+  margin-top: 12px;
+  font-size: 22px;
+}
+.info:not(.wide) .cast,
+.info:not(.wide) .more {
+  margin-top: 660px;
+}
+.info:not(.wide) .cast + .more {
+  margin-top: 28px;
+}
+.info .genres {
+  margin-top: 4px;
+}
+.info .note {
+  margin-top: 8px;
+}
+
+span.face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: var(--bt-text-heading);
+  background: linear-gradient(150deg, #3d2c57, #1e1832);
+}
+.character {
+  display: block;
+  color: var(--bt-text-muted);
+  font: 500 20px/1.35 var(--bt-font);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.info .twoLines {
+  width: 100%;
+  flex-wrap: wrap;
+}
+.twoLines .lineBreak {
+  flex: 0 0 100%;
+  height: 14px;
+  margin-right: 0;
+}
+.twoLines .lineBreak ~ [role='button'] {
+  padding: 9px 18px;
+  font-size: 23px;
+}
+
+.wide .cast::before {
+  content: attr(aria-label);
+  display: block;
+  width: fit-content;
+  font: var(--bt-text-body);
+  border-bottom: 3px solid var(--bt-focus);
+  padding-bottom: 7px;
+  margin-bottom: 9px;
+}
+.wide .cast {
+  margin-top: 24px;
+}
+.wide .personSlot {
+  margin-right: 40px;
+}
+
+.moreDoor {
+  position: absolute;
+  top: 43px;
+  right: 378px;
+  z-index: 3;
+}
+.moreDoor [role='button'] {
+  padding: 12px 26px;
+  font-size: 26px;
+  border-radius: 32px;
+  background: rgba(26, 22, 39, 0.82);
+}
+.moreDoor [data-focused='true'] {
+  color: var(--bt-on-focus);
+  background: var(--bt-focus);
+}
+
+.info .actions {
+  width: 984px;
+  max-width: 100%;
+  min-width: max-content;
+  min-height: 74px;
+}
+.info:not(.wide) .actions {
+  margin-top: 43px;
+}
+.info.wide .actions {
+  margin-top: 16px;
+}
+.info .actions > [role='button'] {
+  min-height: 74px;
+}
+.info .actions > [data-focus-key='details-watch'],
+.info .actions > [data-focus-key='details-start'] {
+  min-width: 187px;
+}
+.info .actions > [data-focus-key='details-streams'] {
+  min-width: 218px;
+}
+.info .actions > [data-focused='true'] {
+  transform: none;
+}
+.info .twoLines .lineBreak ~ [role='button'] {
+  min-height: 48px;
+}
+.wide .cast {
+  margin-top: 54px;
+}
+.wide .cast::before {
+  margin-bottom: 25px;
+}
+.moreDoor [role='button'] {
+  min-width: 166px;
+  min-height: 65px;
+  padding: 10px 20px;
+}
+
+.info .actions > [role='button'] {
+  margin-right: 20.5px;
+}
+.info .actions > [data-focus-key='details-start'] {
+  min-width: 210px;
+}
+.info.wide .actions > [role='button'][data-focus-key='details-streams'] {
+  min-width: 218px;
+}
+.wide .cast {
+  margin-top: 116px;
+}
+
+.wide .ready + .cast {
+  margin-top: 75px;
+}
+.info.wide .actions > [data-focus-key='details-watch'] {
+  margin-right: 20px;
 }

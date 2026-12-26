@@ -348,6 +348,8 @@
     "pause": "Pause",
     "audioAndSubtitles": "Audio & subtitles",
     "moreTools": "More",
+    "toolsTitle": "Player tools",
+    "playbackQuality": "Playback quality",
     "quality": "Quality",
     "otherQuality": "Other",
     "sources": "Sources",
@@ -671,6 +673,7 @@
     }
   },
   "streams": {
+    "chooseStream": "Choose a stream",
     "title": "All streams",
     "cached": "Cached",
     "tested": "Tested: plays",

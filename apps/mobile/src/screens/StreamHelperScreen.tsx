@@ -24,8 +24,8 @@ import {
   helperView,
 } from '../data/stream-helper-view';
 import { reportTyping } from '../runtime/whereabouts';
-import { Button, ListRow } from '../ui/Button';
-import { ScreenHeader } from '../ui/ScreenHeader';
+import { PageActions, Button, ListRow } from '../ui/Button';
+import { PageCover, ScreenHeader } from '../ui/ScreenHeader';
 import { colors, radius, space, type } from '../ui/theme';
 
 /**
@@ -115,58 +115,62 @@ export function StreamHelperScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title={t('streamHelper.title')} />
+      <ScreenHeader covered title={t('streamHelper.title')} />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.lead}>{t('streamHelper.leadAndroid')}</Text>
-
-        <View style={styles.group}>
-          <ListRow
-            title={switchTitle}
-            onPress={() => void turn(!on)}
-            right={
-              <Switch
-                value={on}
-                onValueChange={(next) => void turn(next)}
-                trackColor={{ true: colors.action, false: colors.surface3 }}
-                thumbColor={colors.text}
-                accessibilityLabel={switchTitle}
-              />
-            }
-          />
-        </View>
-        <Text style={styles.small}>
-          {t(view.on ? 'streamHelper.onNote' : 'streamHelper.offNote')}
-        </Text>
-        {view.on && notificationsOff ? (
-          <Text style={styles.note}>{t('phone.streamHelperNotificationsOff')}</Text>
-        ) : null}
-
-        {view.pairing && state.address && state.port ? (
-          <PairWithTv helper={{ host: state.address, port: state.port, code: view.pairing.code }} />
-        ) : null}
-        {view.pairing ? (
-          <View style={styles.card} accessibilityLiveRegion="polite">
-            <Text style={styles.overline}>{t('phone.helperPair.orType')}</Text>
-            <Text style={styles.lead}>{t('streamHelper.typeOnTv')}</Text>
-            <Text style={styles.label}>{t('streamHelper.address')}</Text>
-            <Text style={styles.address} selectable>
-              {view.pairing.address}
-            </Text>
-            <Text style={styles.label}>{t('streamHelper.code')}</Text>
-            <Text style={styles.code} selectable>
-              {view.pairing.code}
-            </Text>
+        <PageCover title={t('streamHelper.title')} />
+        <PageActions>
+          <View style={styles.group}>
+            <ListRow
+              title={switchTitle}
+              onPress={() => void turn(!on)}
+              right={
+                <Switch
+                  value={on}
+                  onValueChange={(next) => void turn(next)}
+                  trackColor={{ true: colors.action, false: colors.surface3 }}
+                  thumbColor={colors.text}
+                  accessibilityLabel={switchTitle}
+                />
+              }
+            />
           </View>
-        ) : view.noWifi ? (
-          <Text style={styles.note}>{t('streamHelper.noWifi')}</Text>
-        ) : null}
+          {view.pairing && state.address && state.port ? (
+            <PairWithTv
+              helper={{ host: state.address, port: state.port, code: view.pairing.code }}
+            />
+          ) : null}
+          <Text style={styles.lead}>{t('streamHelper.leadAndroid')}</Text>
+          <Text style={styles.small}>
+            {t(view.on ? 'streamHelper.onNote' : 'streamHelper.offNote')}
+          </Text>
+          {view.on && notificationsOff ? (
+            <Text style={styles.note}>{t('phone.streamHelperNotificationsOff')}</Text>
+          ) : null}
 
-        {view.paired > 0 ? (
-          <Button
-            label={t('streamHelper.forget', { count: view.paired })}
-            onPress={() => command('forget')}
-          />
-        ) : null}
+          {view.pairing ? (
+            <View style={styles.card} accessibilityLiveRegion="polite">
+              <Text style={styles.overline}>{t('phone.helperPair.orType')}</Text>
+              <Text style={styles.lead}>{t('streamHelper.typeOnTv')}</Text>
+              <Text style={styles.label}>{t('streamHelper.address')}</Text>
+              <Text style={styles.address} selectable>
+                {view.pairing.address}
+              </Text>
+              <Text style={styles.label}>{t('streamHelper.code')}</Text>
+              <Text style={styles.code} selectable>
+                {view.pairing.code}
+              </Text>
+            </View>
+          ) : view.noWifi ? (
+            <Text style={styles.note}>{t('streamHelper.noWifi')}</Text>
+          ) : null}
+
+          {view.paired > 0 ? (
+            <Button
+              label={t('streamHelper.forget', { count: view.paired })}
+              onPress={() => command('forget')}
+            />
+          ) : null}
+        </PageActions>
       </ScrollView>
     </View>
   );
@@ -198,9 +202,10 @@ function PairWithTv({ helper }: { helper: HelperToSend }) {
   };
 
   return (
-    <View style={styles.card} accessibilityLiveRegion="polite">
-      <Text style={styles.overline}>{t('phone.helperPair.title')}</Text>
-      <Text style={styles.lead}>{t('phone.helperPair.lead')}</Text>
+    <View style={styles.form} accessibilityLiveRegion="polite">
+      <View style={styles.pairTitle} testID="helper-pair-title">
+        <Text style={styles.overline}>{t('phone.helperPair.title')}</Text>
+      </View>
       <TextInput
         value={typed}
         onChangeText={(next) => {
@@ -226,6 +231,7 @@ function PairWithTv({ helper }: { helper: HelperToSend }) {
         disabled={typed.trim() === ''}
         busy={busy}
       />
+      <Text style={styles.lead}>{t('phone.helperPair.lead')}</Text>
       {result ? (
         <Text style={result === 'sent' ? styles.lead : styles.problem}>
           {t(SENT_MESSAGES[result])}
@@ -237,7 +243,7 @@ function PairWithTv({ helper }: { helper: HelperToSend }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: space.l, gap: space.l, paddingBottom: space.xxl * 2 },
+  content: { paddingHorizontal: 17, gap: 17, paddingBottom: space.xxl * 2 },
   alone: { padding: space.l },
   lead: { ...type.body, color: colors.textMuted },
   small: { ...type.small, color: colors.textSubtle, marginTop: -space.s },
@@ -259,18 +265,25 @@ const styles = StyleSheet.create({
   },
   label: { ...type.overline, color: colors.accent, marginTop: space.s },
   overline: { ...type.overline, color: colors.text },
+  form: { gap: 7, marginTop: 7 - 17 },
+  pairTitle: {
+    minHeight: 54,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+    backgroundColor: colors.surface1,
+    borderRadius: 10,
+  },
   input: {
     ...type.title,
     color: colors.text,
     backgroundColor: colors.control,
     borderRadius: radius.l,
     paddingHorizontal: space.l,
-    paddingVertical: space.m,
-    marginVertical: space.s,
+    paddingVertical: 8,
     letterSpacing: 2,
     borderColor: colors.line,
     borderWidth: 1,
-    minHeight: 50,
+    minHeight: 54,
   },
   problem: { ...type.body, color: colors.danger },
   address: { ...type.title, color: colors.text },

@@ -44,6 +44,8 @@ export function SleepRow({
   const value = sleepLeftValue(t, timer, episode, now);
   return (
     <PanelOption
+      opensPanel
+      outline="moon"
       label={label}
       detail={value}
       accessibilityLabel={`${label}, ${value}`}

@@ -6,7 +6,7 @@ import { streamRowText } from '../../player/describe';
 import styles from './StreamsScreen.module.css';
 
 /** Each row's height in the list, gap included. */
-export const STREAM_ROW_HEIGHT = 168;
+export const STREAM_ROW_HEIGHT = 123.6;
 
 interface StreamRowProps {
   t: TFunction;
@@ -38,7 +38,10 @@ export const StreamRow = memo(function StreamRow({
     heavy,
     languages: otherLanguages(entry.facts),
   });
-  const style = useMemo<CSSProperties>(() => ({ top: index * STREAM_ROW_HEIGHT }), [index]);
+  const style = useMemo<CSSProperties>(
+    () => ({ top: Math.round(index * STREAM_ROW_HEIGHT * 10) / 10 }),
+    [index],
+  );
   return (
     <Pressable
       focusKey={`streams-item-${index}`}

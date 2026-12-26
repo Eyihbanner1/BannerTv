@@ -4,7 +4,7 @@ import { type MaxResolution, preferences, setPreference } from '@tv/data/prefere
 import { useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Switch, Text, View } from 'react-native';
-import { ListRow } from '../ui/Button';
+import { ListRow, usePageActions } from '../ui/Button';
 import { Sheet, SheetOption } from '../ui/Sheet';
 import { colors, radius, space, type } from '../ui/theme';
 
@@ -17,6 +17,7 @@ type Open = 'audio' | 'subtitles' | 'when' | 'picture' | null;
  * highest picture, HDR, and whether a choice in the player is for every title.
  */
 export function LanguagesSection() {
+  const page = usePageActions();
   const { t } = useTranslation();
   const prefs = useSyncExternalStore(preferences.subscribe, preferences.get);
   const [open, setOpen] = useState<Open>(null);
@@ -46,10 +47,12 @@ export function LanguagesSection() {
 
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle} accessibilityRole="header">
-        {t('languages.title')}
-      </Text>
-      <View style={styles.sectionBody}>
+      {!page && (
+        <Text style={styles.sectionTitle} accessibilityRole="header">
+          {t('languages.title')}
+        </Text>
+      )}
+      <View style={page ? { gap: 7 } : styles.sectionBody}>
         <ListRow title={t('languages.audioTitle')} value={audio} onPress={() => setOpen('audio')} />
         <ListRow
           title={t('languages.subtitlesTitle')}
@@ -77,7 +80,12 @@ export function LanguagesSection() {
         {t(prefs.learnLanguages ? 'languages.learnOn' : 'languages.learnOff')}
       </Text>
 
-      <Sheet visible={open === 'audio'} title={t('languages.audioTitle')} onClose={close}>
+      <Sheet
+        page={{ category: 'Settings & support' }}
+        visible={open === 'audio'}
+        title={t('languages.audioTitle')}
+        onClose={close}
+      >
         {[null, ...languageChoices(prefs.audioLanguage)].map((code) => (
           <SheetOption
             key={code ?? 'original'}
@@ -90,7 +98,12 @@ export function LanguagesSection() {
           />
         ))}
       </Sheet>
-      <Sheet visible={open === 'subtitles'} title={t('languages.subtitlesTitle')} onClose={close}>
+      <Sheet
+        page={{ category: 'Settings & support' }}
+        visible={open === 'subtitles'}
+        title={t('languages.subtitlesTitle')}
+        onClose={close}
+      >
         {[null, ...languageChoices(prefs.subtitleLanguage)].map((code) => (
           <SheetOption
             key={code ?? 'off'}
@@ -103,7 +116,12 @@ export function LanguagesSection() {
           />
         ))}
       </Sheet>
-      <Sheet visible={open === 'when'} title={t('languages.showSubtitlesTitle')} onClose={close}>
+      <Sheet
+        page={{ category: 'Settings & support' }}
+        visible={open === 'when'}
+        title={t('languages.showSubtitlesTitle')}
+        onClose={close}
+      >
         {(['always', 'foreign'] as const).map((value) => (
           <SheetOption
             key={value}
@@ -116,7 +134,12 @@ export function LanguagesSection() {
           />
         ))}
       </Sheet>
-      <Sheet visible={open === 'picture'} title={t('languages.highestTitle')} onClose={close}>
+      <Sheet
+        page={{ category: 'Settings & support' }}
+        visible={open === 'picture'}
+        title={t('languages.highestTitle')}
+        onClose={close}
+      >
         {PICTURE_CHOICES.map((value) => (
           <SheetOption
             key={value}

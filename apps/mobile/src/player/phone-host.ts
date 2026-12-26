@@ -100,6 +100,7 @@ let firstError: string | undefined;
 /** Whether the page has chosen subtitles for this stream; until then none show. */
 let textChosen = false;
 let startChecked = false;
+let pausedStartPending = false;
 let audioTracks: AudioTrack[] = [];
 let textTracks: SubtitleTrack[] = [];
 /** The speed the page asked for. Media3 keeps it from one stream to the next. */
@@ -155,8 +156,36 @@ function emitState(): void {
   });
 }
 
+// A paused replacement may never emit readyToPlay. The first duration
+// from the new source is enough to apply its start once, before Play.
+function landPausedStart(current: VideoPlayer): void {
+  if (!pausedStartPending || wantPlay || ended || current.isLive || openedStartAt <= 0) return;
+  const duration = durationValue(current);
+  if (duration === null || duration <= 0) return;
+  pausedStartPending = false;
+  startChecked = true;
+  if (Math.abs(position(current) - openedStartAt) > 0.5) current.currentTime = openedStartAt;
+}
+
+/** Sample a paused decoder before replacing its source. A seek can finish between time events. */
+export function syncPausedPosition(): void {
+  if (
+    !player ||
+    !hasMedia ||
+    wantPlay ||
+    player.playing ||
+    ended ||
+    pausedStartPending ||
+    player.isLive
+  )
+    return;
+  // Ignore transient empty readings. The session already handles an explicit jump to zero.
+  if ((durationValue(player) ?? 0) > 0 && position(player) > 0) emitTime();
+}
+
 function emitTime(): void {
   if (!player || !hasMedia) return;
+  landPausedStart(player);
   const at = position(player);
   const duration = durationValue(player);
   noteClock(player, at, duration);
@@ -235,6 +264,7 @@ function onEnd(): void {
 function onPlayingChange({ isPlaying }: PlayingChangeEventPayload): void {
   if (!hasMedia) return;
   if (isPlaying) {
+    pausedStartPending = false;
     // A media button (Bluetooth headphones, a headset, the car) or the notification resumed the
     // player: Media3's playWhenReady is true again, so the page shows Pause, not Play.
     wantPlay = true;
@@ -270,6 +300,9 @@ function onSourceLoad(): void {
     });
     return;
   }
+  // This event belongs to the new source even on Android devices where
+  // time reports stop while paused. Web playback uses the time event.
+  if (Platform.OS !== 'web') landPausedStart(player);
   if (!textChosen) player.subtitleTrack = null;
   // The track playing, or else the first the phone can play: the picture's shape is the same
   // at every quality of a stream.
@@ -380,6 +413,7 @@ function open(url: string, startAt: number, type: ContentType): void {
   readyOnce = false;
   nativeStatus = 'idle';
   startChecked = false;
+  pausedStartPending = startAt > 0;
   current.replace(videoSource(url, type, openedHeaders), true);
   if (startAt > 0 && isFinite(startAt)) current.currentTime = startAt;
   if (wantPlay) current.play();
@@ -466,6 +500,10 @@ function handle(json: string): void {
     case 'seek': {
       if (!isFinite(command.position)) return;
       const target = Math.max(0, command.position);
+      // A deliberate seek, including Start over, supersedes the opening position.
+      startChecked = true;
+      pausedStartPending = false;
+      openedStartAt = target;
       ended = false;
       current.currentTime = target;
       emit({ type: 'player', event: 'seeked', load: loadId, position: target });

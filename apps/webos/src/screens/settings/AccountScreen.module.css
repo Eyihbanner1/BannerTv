@@ -102,3 +102,87 @@
   font: var(--bt-text-body);
   color: var(--bt-text-muted);
 }
+
+.disclosure {
+  order: 5;
+  margin-top: 12px;
+  font: 500 23px/1.35 var(--bt-font);
+  color: var(--bt-text-muted);
+}
+.join .actions {
+  width: 100%;
+  margin: 12px 0;
+}
+.join .actions > [role='button'] {
+  height: 87.6px;
+  min-height: 0;
+  border-radius: 19px;
+}
+.join > [data-focus-key] {
+  min-height: 87.6px;
+  height: 87.6px;
+  margin: 0;
+}
+
+[data-recovery] .codePanel {
+  margin: 0 0 12px;
+  padding: 0 24px;
+  min-height: 187.2px;
+}
+[data-recovery] .heading {
+  font-size: 26px;
+  margin: 8px 0 0;
+}
+[data-recovery] .code {
+  margin: 6px 0;
+  font-size: 47px;
+  letter-spacing: 4px;
+}
+[data-recovery] .group {
+  margin-right: 24px;
+}
+[data-recovery] .help {
+  margin: 0;
+  font-size: 23px;
+}
+[data-review] .option {
+  display: block;
+  width: 100%;
+  margin: 0;
+}
+[data-review] .option > [role='button'] {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 87.6px;
+  margin: 0 0 12px;
+  border-radius: 19px;
+  transform: none;
+  font-size: 29px;
+  padding: 0 30px;
+}
+[data-review] .option > [data-focused='true'] {
+  background: #37294c;
+  box-shadow: inset 0 0 0 3px var(--bt-focus);
+}
+[data-review] .plan {
+  position: absolute;
+  top: 200px;
+  left: -54px;
+  width: 600px;
+  font-size: 21px;
+  line-height: 1.25;
+}
+[data-review] .option + .option .plan {
+  top: 508px;
+}
+[data-review] .plan:before {
+  display: block;
+  margin: 0 0 8px -24px;
+  font-weight: 700;
+  color: var(--bt-text);
+  content: 'Bring this screen’s profiles';
+}
+[data-review] .option + .option .plan:before {
+  content: 'Use account profiles';
+}

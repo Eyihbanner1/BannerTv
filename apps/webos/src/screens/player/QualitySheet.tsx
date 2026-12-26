@@ -1,6 +1,7 @@
 import { languageName, type QualityChoice, type StreamEntry } from '@bannertv/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Pressable } from '../../components/Pressable';
 import { Overlay } from '../../components/Overlay';
 import { addonNames } from '../../data/addons';
 import { resolutionLabel, streamBadges, streamTitle } from '../../player/describe';
@@ -10,23 +11,19 @@ import styles from './QualitySheet.module.css';
 
 const SHEET = 'player-quality';
 /** Two lines a row: the resolution, then what else is known of its stream. */
-const ROW_HEIGHT = 100;
+const ROW_HEIGHT = 120;
 const VISIBLE = 4;
 
 /** A choice's value: its resolution, or "other" for a stream that does not say. */
 export const qualityValue = (choice: QualityChoice) => choice.resolution ?? 'other';
 
-/**
- * Quality in a sheet that rises from the bottom, as Audio & subtitles does, so
- * the picture and its subtitles stay in sight above it. A row for each
- * resolution with the stream it would play: its HDR, sound and size on a
- * second line, and in a box beside the list its addon and release in full.
- */
+/** Each resolution keeps the stream facts and release name available on focus. */
 export function QualitySheet({
   choices,
   current,
   playing,
   returnFocusKey,
+  onSources,
   onPick,
   onBack,
   onClose,
@@ -36,6 +33,7 @@ export function QualitySheet({
   current: string;
   playing: StreamEntry | null;
   returnFocusKey: () => string;
+  onSources?: () => void;
   onPick: (choice: QualityChoice) => void;
   onBack: () => void;
   onClose: () => void;
@@ -96,19 +94,33 @@ export function QualitySheet({
         onBack();
         return true;
       }}
-      placement="bottom"
+      placement="side"
     >
-      <div className={styles.view}>
-        <h2 className={styles.heading}>{t('player.quality')}</h2>
+      <div
+        className={styles.view}
+        style={{ marginTop: Math.max(56, 164 - Math.max(0, Math.min(4, choices.length) - 2) * 54) }}
+      >
+        <h2 className={styles.heading}>{t('player.playbackQuality')}</h2>
         <SheetList
           focusKey={`${SHEET}-list`}
           rows={rows}
           preferred={first}
           remember={false}
-          visible={VISIBLE}
+          visible={Math.min(choices.length, VISIBLE)}
           rowHeight={ROW_HEIGHT}
           className={styles.list}
         />
+        {onSources && (
+          <Pressable
+            focusKey="quality-sources"
+            label={t('player.sources')}
+            onPress={onSources}
+            className={styles.sources}
+            focusedClassName={styles.sourcesFocus}
+          >
+            More sources
+          </Pressable>
+        )}
         {shown && detail && (
           <SheetDetail
             className={styles.box}

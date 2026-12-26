@@ -87,12 +87,12 @@ export const FALLBACK_ART: ReadonlyArray<readonly [string, string]> = [
 
 /** The six profile colours, as gradients. */
 export const PROFILE_ART: ReadonlyArray<readonly [string, string]> = [
-  ['#7B4DFF', '#C9B5FF'],
-  ['#2B7FB8', '#7FD3FF'],
-  ['#B8327F', '#FF8AC4'],
-  ['#2E9E6A', '#8AF0BE'],
-  ['#C86A1E', '#FFC07A'],
-  ['#4B23C8', '#A98BFF'],
+  ['#c4afff', '#9160ff'],
+  ['#8deedb', '#2bbeb5'],
+  ['#ffd5a1', '#ff956b'],
+  ['#ffe68f', '#f9b753'],
+  ['#9cd7ff', '#678dff'],
+  ['#ffc0db', '#f868aa'],
 ];
 
 export function fallbackArt(seed: string): readonly [string, string] {

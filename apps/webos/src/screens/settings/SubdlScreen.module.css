@@ -4,7 +4,8 @@
   align-items: flex-start;
 }
 
-.actions {
+.body .actions {
+  width: 528px;
   flex: none;
   display: flex;
   flex-direction: column;
@@ -79,4 +80,42 @@
   margin-top: 4px;
   font: 600 22px/1.4 var(--bt-font);
   color: var(--bt-accent);
+}
+
+.body {
+  display: block;
+}
+.body .actions {
+  width: 100%;
+}
+.body .actions > [data-focus-key] {
+  height: 87.6px;
+  min-height: 0;
+  margin: 0 0 12px;
+}
+.body .side {
+  position: absolute;
+  top: 198px;
+  left: -50px;
+  width: 596px;
+  text-align: center;
+  border-left: 0;
+  margin: 0;
+  padding: 0 14px;
+}
+.body .side .qrBox {
+  display: inline-block;
+}
+.body .side .phoneHelp {
+  font-size: 22px;
+}
+.body .actions .status {
+  margin: 0;
+}
+.body .actions .note {
+  margin: 0 0 12px;
+}
+.body [data-testid='get-key'] {
+  font-size: 23px;
+  line-height: 1.2;
 }
