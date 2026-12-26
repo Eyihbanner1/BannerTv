@@ -158,6 +158,7 @@ test("an addon's settings can be changed on a phone", async ({ page }) => {
   await press(page, 'ArrowUp', 'addons-add');
   await press(page, 'Enter', 'install-field');
   await page.locator('input[aria-label="Addon address"]').fill(EXTRA_ADDON_URL);
+  await press(page, 'ArrowDown', 'install-check');
   await pressTo(page, 'ArrowDown', 'Add');
   await page.keyboard.press('Enter');
   await expectFocusLabel(page, 'Move Open Shorts up');
@@ -217,6 +218,7 @@ test('a settings address too long for a QR code is left out of it', async ({ pag
   await press(page, 'ArrowUp', 'addons-add');
   await press(page, 'Enter', 'install-field');
   await page.locator('input[aria-label="Addon address"]').fill(LONG_ADDON_URL);
+  await press(page, 'ArrowDown', 'install-check');
   await pressTo(page, 'ArrowDown', 'Add');
   await page.keyboard.press('Enter');
   await expectFocusLabel(page, 'Move Open Shorts up');
@@ -370,6 +372,7 @@ test('an addon switched off leaves Home but keeps its settings, until it is swit
   await press(page, 'ArrowUp', 'addons-add');
   await press(page, 'Enter', 'install-field');
   await page.locator('input[aria-label="Addon address"]').fill(EXTRA_ADDON_URL);
+  await press(page, 'ArrowDown', 'install-check');
   await pressTo(page, 'ArrowDown', 'Add');
   await page.keyboard.press('Enter');
   await expectFocusLabel(page, 'Move Open Shorts up');

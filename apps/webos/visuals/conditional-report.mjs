@@ -463,3 +463,5 @@ if (aligned !== 42 || new Set(rows.map((row) => row.id)).size !== 42) {
   console.error(rows.filter((r) => !r.aligned));
   process.exitCode = 1;
 }
+import console from 'node:console';
+import process from 'node:process';
