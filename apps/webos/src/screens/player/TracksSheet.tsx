@@ -421,7 +421,7 @@ export function TracksSheet(props: TracksSheetProps) {
           <Pane focusKey={`${SHEET}-columns`} preferred={languageFocus} className={styles.columns}>
             <div className={`${styles.column} ${styles.audio}`}>
               <h2 className={styles.heading}>{t('player.audio')}</h2>
-              {audioRows.length > 0 ? (
+              {audioRows.length > 0 && (
                 <SheetList
                   focusKey={`${SHEET}-audio-list`}
                   rows={audioRows}
@@ -432,8 +432,6 @@ export function TracksSheet(props: TracksSheetProps) {
                   remember={false}
                   visible={VISIBLE}
                 />
-              ) : (
-                <Note>{t('player.noAudioChoice')}</Note>
               )}
             </div>
             <div className={`${styles.column} ${styles.languages}`}>

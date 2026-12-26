@@ -2856,16 +2856,20 @@ test('Blue opens and closes audio and subtitles, which stay open while the film 
   await expect(panel).toBeVisible();
   await expect(focused).toHaveAttribute('data-focus-key', /^player-tracks-/);
 
-  // So it does with the Magic Remote pointer resting over it, coming from the
-  // picture above. The controls make way for it, and come back after.
+  // Move from the picture into the drawer. Playback stays visible behind it,
+  // and the pointer must not take focus away from the track choices.
   const box = (await panel.boundingBox())!;
-  expect(box.y).toBeGreaterThanOrEqual(470);
-  await page.mouse.move(300, box.y - 40);
-  await page.mouse.move(300, box.y + 220, { steps: 3 });
+  expect(box.x).toBeGreaterThanOrEqual(960);
+  expect(box.x + box.width).toBe(1920);
+  expect(box.y).toBe(0);
+  expect(box.height).toBe(1080);
+  await page.mouse.move(box.x - 40, 320);
+  await page.mouse.move(box.x + 190, 320, { steps: 3 });
   await page.waitForTimeout(6000);
   expect(await panel.isVisible()).toBe(true);
   expect(await focusedKey(page)).toMatch(/^player-tracks-/);
-  await expect(page.locator('[data-focus-key="player-play"]')).toBeHidden();
+  await expect(page.locator('[data-focus-key="player-play"]')).toBeVisible();
+  await expect(focused).toBeInViewport({ ratio: 1 });
   await page.evaluate(() =>
     document.dispatchEvent(new CustomEvent('cursorStateChange', { detail: { visibility: false } })),
   );
@@ -2889,9 +2893,12 @@ test('Blue opens and closes audio and subtitles, which stay open while the film 
   await press(page, 'ArrowRight', 'player-tracks-style-choices-size-large');
   await page.keyboard.press('Enter');
   await expect.poll(() => sample.evaluate((line) => getComputedStyle(line).fontSize)).toBe('64px');
-  // The line sits just above the sheet.
+  // Style opens a new bottom sheet and the sample sits just above it.
+  await expect(page.locator('[data-focus-key="player-play"]')).toBeHidden();
+  const styleSheet = (await panel.boundingBox())!;
+  expect(styleSheet.y).toBeGreaterThanOrEqual(470);
   const line = (await sample.boundingBox())!;
-  expect(line.y + line.height).toBeLessThanOrEqual(box.y);
+  expect(line.y + line.height).toBeLessThanOrEqual(styleSheet.y);
   await press(page, 'ArrowDown', 'player-tracks-style-choices-colour-white');
   await press(page, 'ArrowRight', 'player-tracks-style-choices-colour-yellow');
   await page.keyboard.press('Enter');
@@ -4738,10 +4745,14 @@ test('rows keep their places as more subtitles arrive, and every row answers the
   await pressBack(page);
   await expectFocus(page, 'player-tracks-versions');
 
-  // The pointer: over a row it takes focus, and a click picks it. Passing over the other
-  // columns on its way changes nothing that shows. (A click this soon after OK would be
-  // taken as the same press of the Magic Remote.)
+  // Back returns to Settings. Switch tabs before pointing at a language.
+  // Wait out the Magic Remote click paired with the previous OK.
   await page.waitForTimeout(500);
+  const drawer = page.getByRole('dialog', { name: 'Audio & subtitles' });
+  const subtitles = drawer.getByRole('button', { name: 'Subtitles', exact: true });
+  await subtitles.click();
+  await expect(subtitles).toHaveAttribute('aria-pressed', 'true');
+  await expect(english).toBeInViewport({ ratio: 1 });
   const target = (await english.boundingBox())!;
   await page.mouse.move(1500, 300);
   await page.mouse.move(target.x + 100, target.y + 30, { steps: 8 });
@@ -4761,8 +4772,9 @@ test('rows keep their places as more subtitles arrive, and every row answers the
   // Back answers it too, and so do the settings and a choice inside one.
   const back = (await page.locator('[data-focus-key="player-tracks-back"]').boundingBox())!;
   await page.mouse.click(back.x + 60, back.y + 26);
+  await drawer.getByRole('button', { name: 'Settings', exact: true }).click();
   const styleRow = page.locator('[data-focus-key="player-tracks-style"]');
-  await expect(styleRow).toBeVisible();
+  await expect(styleRow).toBeInViewport({ ratio: 1 });
   const style = (await styleRow.boundingBox())!;
   await page.mouse.move(style.x + 60, style.y + 40, { steps: 3 });
   await expectFocus(page, 'player-tracks-style');
@@ -4851,10 +4863,13 @@ test('a long list lands on the version showing however far it was moved, and no 
     await page.locator('[data-focus-key*="://"], [data-focus-key*="subs.example"]').count(),
   ).toBe(0);
 
-  // With no other audio, its column says so, and Left from the languages stays among them.
+  // With no other audio, the drawer explains the disabled tab. Left stays in languages.
   await pressBack(page);
   await press(page, 'ArrowLeft', 'player-tracks-lang-en');
-  await expect(page.getByText('This stream has no other audio to choose from.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Audio', exact: true })).toBeDisabled();
+  await expect(page.getByText('This stream has no other audio to choose from.')).toBeInViewport({
+    ratio: 1,
+  });
   await page.keyboard.press('ArrowLeft');
   await page.waitForTimeout(200);
   await expectFocus(page, 'player-tracks-lang-en');
