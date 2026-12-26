@@ -5006,11 +5006,15 @@ test('Settings shows subtitle style in the same sheet, with a sample line beside
   const dialog = page.getByRole('dialog', { name: 'Subtitle style' });
   await expect(dialog).toBeVisible();
   await expect(page.getByText('This is how subtitles will look.')).toBeVisible();
-  // A right drawer, with the sample on the left.
-  const sheet = (await dialog.boundingBox())!;
-  expect(sheet.x).toBeGreaterThan(960);
+  // The dialog spans the screen. Its controls stay to the right of the live sample.
+  const chips = dialog.locator('[data-focus-key^="settings-style-choices-"]:visible');
+  const left = await chips.evaluateAll((elements) =>
+    Math.min(...elements.map((el) => el.getBoundingClientRect().left)),
+  );
+  expect(left).toBeGreaterThan(960);
+  expect(left).toBeLessThan(1920);
   const line = (await page.getByText('This is how subtitles will look.').boundingBox())!;
-  expect(line.x + line.width).toBeLessThanOrEqual(sheet.x);
+  expect(line.x + line.width).toBeLessThanOrEqual(left);
   await press(page, 'ArrowDown', 'settings-style-choices-colour-white');
   await press(page, 'ArrowRight', 'settings-style-choices-colour-yellow');
   await page.keyboard.press('Enter');

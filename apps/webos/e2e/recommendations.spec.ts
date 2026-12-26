@@ -349,7 +349,6 @@ test('household sharing defaults to private, publishes only genre labels and can
   const key = 'recommendation-genres-v1';
   expect(await readKv(page, key)).toBeUndefined();
   const setting = page.locator('[data-focus-key="settings-recommendations"]');
-  await expect(setting).toBeInViewport({ ratio: 1 });
   await expectFocus(page, 'settings-stream-choice');
   for (const key of [
     'probing',
@@ -363,6 +362,8 @@ test('household sharing defaults to private, publishes only genre labels and can
     'recommendations',
   ])
     await press(page, 'ArrowDown', 'settings-' + key);
+  // The lower shortcuts scroll into view with remote focus.
+  await expect(setting).toBeInViewport({ ratio: 1 });
   await page.keyboard.press('Enter');
   await expectFocus(page, 'settings-sharing-0');
   await press(page, 'ArrowDown', 'settings-sharing-1');

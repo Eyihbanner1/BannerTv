@@ -52,6 +52,14 @@ div.health {
   overflow-wrap: break-word;
 }
 
+/* Long subtitle timing reports can span several lines per entry. Keep the
+   complete report above the bottom safe area, even when the hash times out. */
+.health[data-report='device'] .stacked {
+  font-size: 21px;
+  line-height: 1.15;
+  margin-bottom: 5px;
+}
+
 .stacked .label {
   display: inline;
   width: auto;
