@@ -139,24 +139,50 @@ function folded(text: string): string {
   return wordsOf(text).join(' ');
 }
 
-/** Pick from titles that can actually appear for the current text. The first
- * keeps its full affinity. Further picks favour a different genre or theme. */
+interface TitleChoice {
+  name: string;
+  key: string;
+  family: string;
+  type: 'movie' | 'series';
+  year?: string;
+  score: number;
+  tags: string[];
+}
+
+// Group sequels and spin-offs by their first two significant words. This
+// only defers repeats: a narrow query can still find several instalments.
+function titleFamily(name: string): string {
+  return keyOf(
+    wordsOf(name)
+      .filter((w) => !/^(the|a|an|and|\d+)$/.test(w))
+      .slice(0, 2),
+  );
+}
+
 function titleChoices(
   items: readonly MetaPreview[],
   taste: WatchTaste,
   eligible: (name: string) => boolean,
+  remote: MultiAnswer['titles'],
   max: number,
-): string[] {
-  if (max <= 0 || !items.length) return [];
-  const candidates = [];
+) {
+  const candidates: TitleChoice[] = [];
+  const blocked = new Set<string>();
   for (const item of items) {
     if (item.sport || (item.type !== 'movie' && item.type !== 'series')) continue;
     const id = titleKey(item);
-    if (taste.seen.has(id) || !eligible(item.name)) continue;
+    const key = keyOf(wordsOf(item.name));
     const feedback = taste.feedback?.get(id);
-    if ((feedback?.ignored ?? 0) >= 3 && feedback?.reaction !== 'like') continue;
-    const score = recommendationScore(item, taste);
-    if (score <= 0) continue;
+    if (
+      taste.seen.has(id) ||
+      feedback?.reaction === 'dislike' ||
+      ((feedback?.ignored ?? 0) >= 3 && feedback?.reaction !== 'like')
+    ) {
+      // Remote suggestions only have names, so don't reintroduce the same query.
+      blocked.add(key);
+      continue;
+    }
+    if (!eligible(item.name)) continue;
     const detail = enrichedTitle(item, id, taste.metadata);
     const tags = new Set(detail.genres.map(recommendationGenreKey).filter(Boolean));
     features(detail).forEach((_, tag) => {
@@ -164,25 +190,39 @@ function titleChoices(
     });
     candidates.push({
       name: item.name,
-      key: keyOf(wordsOf(item.name)),
-      score,
+      key,
+      type: item.type,
+      family: titleFamily(item.name),
+      score: recommendationScore(item, taste),
       tags: Array.from(tags),
     });
   }
 
-  const chosen = new Map<string, string>();
+  const chosen = new Set<string>();
   const covered = new Set<string>();
+  const types = new Set<string>();
+  const families = new Set<string>();
+  const select = (choice: TitleChoice) => {
+    chosen.add(choice.key);
+    types.add(choice.type);
+    families.add(choice.family);
+    for (const tag of choice.tags) covered.add(tag);
+  };
+  const strong: string[] = [];
   while (chosen.size < max) {
     let best;
     let high = 0;
     for (const candidate of candidates) {
-      if (chosen.has(candidate.key)) continue;
+      if (
+        candidate.score <= 0 ||
+        blocked.has(candidate.key) ||
+        chosen.has(candidate.key) ||
+        families.has(candidate.family)
+      )
+        continue;
       const { tags } = candidate;
       const shared = tags.filter((tag) => covered.has(tag)).length;
-      // Reserve extra slots for titles that add a genre or theme.
       if (chosen.size >= 2 && shared === tags.length) continue;
-      // Unknown genres don't count as evidence of variety. Cap the discount
-      // so a weak match cannot win solely because its tags are different.
       const overlap = !tags.length && covered.size ? 3 : shared;
       const score = candidate.score / (1 + Math.min(3, overlap) * 1.5);
       if (score > high) {
@@ -191,10 +231,40 @@ function titleChoices(
       }
     }
     if (!best) break;
-    chosen.set(best.key, best.name);
-    for (const tag of best.tags) covered.add(tag);
+    select(best);
+    strong.push(best.name);
   }
-  return Array.from(chosen.values());
+
+  // Metadata may be sparse or still loading. Use matching titles we already
+  // have, preferring a new family, then a different format and fresh tags.
+  const pool: TitleChoice[] = [];
+  for (const title of remote) {
+    const key = keyOf(wordsOf(title.name));
+    if (!blocked.has(key) && eligible(title.name)) {
+      pool.push({ ...title, key, family: titleFamily(title.name), tags: [], score: 0 });
+    }
+  }
+  pool.push(...candidates);
+  const extra: TitleChoice[] = [];
+  while (chosen.size < max) {
+    let best;
+    let high = -1;
+    for (const candidate of pool) {
+      if (blocked.has(candidate.key) || chosen.has(candidate.key)) continue;
+      const rank =
+        (families.has(candidate.family) ? 0 : 4) +
+        (types.has(candidate.type) ? 0 : 2) +
+        (candidate.tags.some((tag) => !covered.has(tag)) ? 1 : 0);
+      if (rank > high) {
+        high = rank;
+        best = candidate;
+      }
+    }
+    if (!best) break;
+    select(best);
+    extra.push(best);
+  }
+  return { strong, extra, blocked };
 }
 
 /**
@@ -223,17 +293,21 @@ export function suggestions(text: string, sources: SuggestionSources = {}): Sugg
   const recent = (sources.recent ?? []).filter(begins);
   const taste = sources.kids ? undefined : sources.taste;
   let titles: string[] = [];
+  let choices: ReturnType<typeof titleChoices> | undefined;
   if (taste) {
     if (recent[0]) add(recent[0], recent[0], 'recent');
-    titles = titleChoices(
+    choices = titleChoices(
       sources.candidates ?? [],
       taste,
       (name) => begins(name) && !seen.has(keyOf(wordsOf(name))),
+      sources.remote?.titles ?? [],
       max - found.length,
     );
+    titles = choices.strong;
     const limit = Math.min(max, found.length + 2);
     // Leave room for a title when several actors or genre names also match.
-    const hintLimit = titles.length ? Math.min(limit, found.length + 1) : limit;
+    const hintLimit =
+      titles.length || choices.extra.length ? Math.min(limit, found.length + 1) : limit;
     const offer = (name: string, kind: Suggestion['kind']) => {
       if (found.length < hintLimit && begins(name)) add(name, name, kind);
     };
@@ -260,13 +334,20 @@ export function suggestions(text: string, sources: SuggestionSources = {}): Sugg
       if (found.length < limit && begins(title)) add(title, title, 'title');
     }
   }
-  for (const term of recent) add(term, term, 'recent');
-  if (!sources.kids && sources.remote) {
-    const { people, titles } = sources.remote;
-    for (const person of people.slice(0, 2)) add(person.name, person.name, 'person');
-    for (const title of titles.slice(0, 3)) {
+  const mix = choices && (titles.length || choices.extra.length) ? choices : undefined;
+  if (!mix) for (const term of recent) add(term, term, 'recent');
+  const addTitle = (title: MultiAnswer['titles'][number]) => {
+    if (!choices?.blocked.has(keyOf(wordsOf(title.name)))) {
       add(title.year ? `${title.name} (${title.year})` : title.name, title.name, 'title');
     }
+  };
+  if (!sources.kids && sources.remote) {
+    const { people, titles } = sources.remote;
+    for (const person of people.slice(0, 2)) {
+      if (mix && found.filter((x) => x.kind === 'person').length >= 2) break;
+      add(person.name, person.name, 'person');
+    }
+    if (!mix) for (const title of titles.slice(0, 3)) addTitle(title);
   }
   for (const entry of vocabulary()) {
     if (entry.kind === 'new') continue;
@@ -282,5 +363,15 @@ export function suggestions(text: string, sources: SuggestionSources = {}): Sugg
   }
   for (const name of sources.known ?? []) if (begins(name)) add(name, name, 'known');
   for (const title of titles.slice(2)) add(title, title, 'title');
+  if (mix) {
+    for (const title of mix.extra) addTitle(title);
+    for (const term of recent) add(term, term, 'recent');
+    // In a thin pool, lift the people cap and keep the usual spelling suggestions.
+    for (const person of taste?.people ?? []) if (begins(person)) add(person, person, 'person');
+    for (const person of sources.remote?.people ?? []) {
+      if (begins(person.name)) add(person.name, person.name, 'person');
+    }
+    for (const title of sources.remote?.titles.slice(0, 3) ?? []) addTitle(title);
+  }
   return found;
 }

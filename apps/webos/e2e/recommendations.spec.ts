@@ -31,6 +31,7 @@ async function mockCinema(
   options: {
     rich?: boolean;
     varied?: boolean;
+    sparseSearch?: boolean;
     credits?: string[];
     waitForCredit?: Promise<void>;
     saved?: boolean;
@@ -118,6 +119,20 @@ async function mockCinema(
       body = {
         metas: catalogue.filter((t) => t.type === type && (!genre || t.genres.includes(genre))),
       };
+      const query = new URLSearchParams(extra).get('search');
+      if (options.sparseSearch && query) {
+        const term = query.toLowerCase() === 'love' ? 'Love' : 'Tom';
+        const suffixes =
+          type === 'movie' ? ['Story', 'Story 2', 'Abroad', 'Again'] : ['Stories', 'Tonight'];
+        body = {
+          metas: suffixes.map((suffix, i) => ({
+            id: 'open:' + term + type + i,
+            name: term + ' ' + suffix,
+            type,
+            genres: [],
+          })),
+        };
+      }
     } else if (resource === 'meta') {
       const title = catalogue.find((t) => t.type === type && t.id === id);
       if (options.credits && id) {
@@ -423,6 +438,31 @@ test('Search suggests a favourite actor and promotes related films below the exa
     );
   }
   await expect(page.locator('[data-focus-key^="search-suggest-"]').first()).toHaveText(river.name);
+});
+
+test('Search fills four visible choices across sparse movie and series results', async ({
+  page,
+}) => {
+  const credits: string[] = [];
+  await mockCinema(page, { credits, sparseSearch: true });
+  await page.goto(APP_URL);
+  await expect.poll(() => credits.includes(river.id)).toBe(true);
+  await expectFocus(page, 'home-0-movie-picks-tile-0');
+  await openSection(page, 'search');
+  await expectFocus(page, 'search-field');
+  await page.keyboard.press('Enter');
+  const choices = page.locator('[data-focus-key^="search-suggest-"]');
+  for (const term of ['Love', 'Tom']) {
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type(term.toLowerCase());
+    await expect(choices).toHaveCount(4);
+    await expect(choices.filter({ hasText: term + ' Tonight' })).toBeVisible();
+    await expect(choices.filter({ hasText: term + ' Abroad' })).toBeVisible();
+    await expect(choices.filter({ hasText: term + ' Story 2' })).toHaveCount(0);
+    if (term === 'Love') await expect(choices.first()).toHaveText('Romance');
+    await expect(choices.nth(3)).toBeVisible();
+    expect(new Set(await choices.allTextContents()).size).toBe(4);
+  }
 });
 
 test('the remote can choose a different genre in the second visible Search suggestion', async ({

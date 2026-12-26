@@ -256,6 +256,7 @@ test('words read only by forgiving a typo put the addons’ titles first', async
     .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-row-key')));
   expect(order.indexOf(MOVIE_RESULTS)).toBeLessThan(order.indexOf(COMEDY_FILMS));
   await page.keyboard.press('Escape');
+  await press(page, 'ArrowDown', 'search-suggest-comdynight');
   await press(page, 'ArrowDown', `${MOVIE_RESULTS}-tile-0`);
   await expect(page.locator(`[data-focus-key="${MOVIE_RESULTS}-tile-0"]`)).toHaveAttribute(
     'aria-label',
@@ -302,6 +303,7 @@ test('Top results puts the best match from every addon first, once', async ({ pa
   await expect(page.locator(`[data-row-key="${MOVIE_RESULTS}"]`)).toBeVisible();
   await expect(page.locator('[data-row-key="search-res-0-series-top"]')).toBeVisible();
   await page.keyboard.press('Escape');
+  await press(page, 'ArrowDown', 'search-suggest-sintelstory');
   await press(page, 'ArrowDown', 'search-res-top-tile-0');
   await expect(page.locator('[data-focus-key="search-res-top-tile-0"]')).toHaveAttribute(
     'aria-label',
