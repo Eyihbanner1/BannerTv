@@ -129,9 +129,9 @@
   color: var(--bt-text-subtle);
 }
 
-/* The versions, and the focused one's file in a box beside them. */
+/* The focused version’s file appears below the list. */
 .versionList {
-  width: 1040px;
+  width: 100%;
 }
 
 .versionTop {
@@ -146,16 +146,17 @@
   font-size: 30px;
 }
 
-.box {
-  top: 64px;
-  left: 1088px;
-  width: 640px;
-  height: 388px;
+.compactView .box {
+  position: relative;
+  width: 100%;
+  margin-top: 10px;
+  max-height: 332px;
+  padding: 16px 24px;
 }
 
 /* The lines to match, the width of the sheet. */
 .wide {
-  width: 1728px;
+  width: 100%;
 }
 
 /* Timing: the offset (88px), its steps (88px), the drift fix (88px), then the note. */
@@ -325,4 +326,42 @@
   border-radius: 30px;
   color: var(--bt-text);
   font-size: 24px;
+}
+
+.view {
+  height: 824px;
+}
+.compactView {
+  position: relative;
+}
+.view .aside,
+.compactView .aside {
+  max-width: 320px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.steps,
+.timing {
+  height: auto;
+  white-space: normal;
+  padding: 8px 0;
+}
+.step,
+.resetStep {
+  min-width: 98px;
+  margin: 6px 10px 6px 0;
+  padding: 0 15px;
+  border-radius: 16px;
+  font-size: 24px;
+}
+.rowLabel {
+  display: block;
+  line-height: 48px;
+  padding-left: 0;
+}
+.kept {
+  font-size: 22px;
+  line-height: 1.35;
+  padding: 12px 0 0;
 }

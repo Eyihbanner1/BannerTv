@@ -120,3 +120,64 @@
 .muted {
   color: var(--bt-text-subtle);
 }
+
+.screen .controls {
+  left: 668px;
+  top: 193.2px;
+  width: 968px;
+}
+.controls > [role='button'] {
+  width: 100%;
+  height: 87.6px;
+  margin-bottom: 12px;
+  border-radius: 16px;
+  padding: 10px 25px;
+  transform: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.screen .title {
+  position: absolute;
+  top: 157px;
+  left: -84px;
+  width: 671px;
+  height: 857px;
+  border-radius: 28px;
+  background: linear-gradient(130deg, #332447, #120f20);
+  padding: 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.title small {
+  font: 700 23px/1.3 var(--bt-font);
+  color: #ddcaff;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+.screen .stage {
+  top: 183px;
+  left: -60px;
+  width: 623px;
+}
+.stage .video:not(.fullscreen) {
+  width: 623px;
+  height: 350px;
+  border-radius: 14px;
+}
+.stage .panel {
+  font-size: 19px;
+  margin-right: 8px;
+  min-width: 0;
+}
+.stage .chips {
+  margin-top: 9px;
+}
+.stage .chip {
+  font-size: 20px;
+}

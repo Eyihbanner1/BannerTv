@@ -400,6 +400,8 @@ test('an unreachable relay and a code that has run out each offer a new code, an
   await expect(page.getByTestId('subdl-page-qr')).toHaveCount(0);
   await press(page, 'ArrowRight', 'subdl-phone-retry');
   await expectFocusLabel(page, 'Try again');
+  await press(page, 'ArrowLeft', 'subdl-key');
+  await press(page, 'ArrowRight', 'subdl-phone-retry');
   await press(page, 'Enter', 'subdl-key');
   const first = await readPhoneQr(page);
   expect(relay.opened).toEqual(['subdl-key', 'subdl-key']);

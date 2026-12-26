@@ -99,6 +99,7 @@ export function ForgotPin({ profile, returnFocusKey, onCleared, onClose }: Forgo
   if (how === 'reset') {
     return (
       <ConfirmDialog
+        recovery
         focusKey="forgot-pin-reset"
         title={t('forgotPin.resetTitle')}
         message={t('forgotPin.resetMessage', { name: profile.name })}

@@ -1,4 +1,4 @@
-import { pause, resume } from '@noriginmedia/norigin-spatial-navigation';
+import { pause, resume, setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -134,6 +134,10 @@ export function LabScreen() {
   const [fullscreen, setFullscreen] = useState(false);
 
   useScreenFocus('lab-start-mode');
+  const [choosing, setChoosing] = useState(false);
+  useEffect(() => {
+    if (choosing) void setFocus('lab-source-0');
+  }, [choosing]);
   useEffect(() => () => stopEmbedded.current(), []);
 
   const note = useCallback((line: string) => {
@@ -314,39 +318,61 @@ export function LabScreen() {
 
   return (
     <div className={styles.screen}>
-      <h1 className={styles.title}>{t('settings.lab')}</h1>
+      <h1 className={styles.title}>
+        <small>Settings &amp; support</small>
+        {t('settings.lab')}
+      </h1>
 
       <div className={styles.controls}>
         <Button
           block
           focusKey="lab-start-mode"
           label={startLabel}
+          onArrowPress={(direction) => {
+            if (choosing || direction !== 'down') return true;
+            setChoosing(true);
+            return false;
+          }}
           onPress={() =>
             setStartMode(START_MODES[(START_MODES.indexOf(startMode) + 1) % START_MODES.length]!)
           }
         />
-        {LAB_SOURCES.map((source, index) => (
-          <Pressable
-            key={source.url}
-            focusKey={`lab-source-${index}`}
-            label={source.label}
-            className={
-              source === current ? `${styles.source} ${styles.sourceActive}` : styles.source
-            }
-            focusedClassName={styles.sourceFocused}
-            onPress={() => play(source)}
-          >
-            <span className={styles.sourceLabel}>{source.label}</span>
-            {source.note && <span className={styles.sourceNote}>{source.note}</span>}
-          </Pressable>
-        ))}
+        {!choosing && (
+          <Button
+            block
+            focusKey="lab-choose"
+            label="Choose test stream"
+            onPress={() => setChoosing(true)}
+          />
+        )}
+        {choosing &&
+          LAB_SOURCES.map((source, index) => (
+            <Pressable
+              key={source.url}
+              focusKey={`lab-source-${index}`}
+              label={source.label}
+              className={
+                source === current ? `${styles.source} ${styles.sourceActive}` : styles.source
+              }
+              focusedClassName={styles.sourceFocused}
+              onPress={() => play(source)}
+            >
+              <span className={styles.sourceLabel}>{source.label}</span>
+              {source.note && <span className={styles.sourceNote}>{source.note}</span>}
+            </Pressable>
+          ))}
+        {!choosing && (
+          <Button block focusKey="lab-player" label={t('lab.inPlayer')} onPress={openInPlayer} />
+        )}
         <Button
           block
           focusKey="lab-fullscreen"
           label={t('lab.fullscreen')}
           onPress={enterFullscreen}
         />
-        <Button block focusKey="lab-player" label={t('lab.inPlayer')} onPress={openInPlayer} />
+        {choosing && (
+          <Button block focusKey="lab-player" label={t('lab.inPlayer')} onPress={openInPlayer} />
+        )}
         <Button block focusKey="lab-embedded" label={t('lab.embedded')} onPress={testEmbedded} />
       </div>
 

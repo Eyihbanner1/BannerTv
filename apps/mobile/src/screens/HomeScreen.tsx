@@ -1,3 +1,8 @@
+import { useWatchRecommendations } from '@tv/data/watch-recommendations';
+import { useReleasesEnabled } from '@tv/data/releases';
+import { useTmdbOn } from '@tv/data/tmdb';
+import { directions, tonight, type Direction } from '@tv/data/tonight';
+import { Artwork } from '../ui/Artwork';
 import { useIsFocused } from 'expo-router';
 import {
   type BoardRow,
@@ -19,7 +24,15 @@ import { activeProfile, activeProfileId, isKidsProfile } from '@tv/data/profiles
 import { noteFirstPage, sportsFeed, sportsState } from '@tv/data/sports';
 import { accountState } from '@tv/data/sync';
 import { useQuery } from '@tv/data/use-query';
-import { memo, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import {
+  useRef,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -37,6 +50,7 @@ import { OutlineIcon } from '../ui/icons';
 import { Message } from '../ui/Message';
 import { PrismMark } from '../ui/PrismMark';
 import { Row, type RowItem } from '../ui/Row';
+import { Tile } from '../ui/Tile';
 import { Sheet, SheetOption } from '../ui/Sheet';
 import { colors, gutter, space, touch, type } from '../ui/theme';
 import { usePullRefresh } from '../ui/use-pull-refresh';
@@ -51,7 +65,7 @@ const NO_CONTINUE: readonly ContinueItem[] = [];
 /** How often the line beside Continue watching is worked out again, so "just now" moves on. */
 const SYNCED_TICK_MS = 30_000;
 
-function playContinue(item: ContinueItem): void {
+export function playContinue(item: ContinueItem): void {
   const preview = item.preview;
   if (isKidsProfile()) {
     openTitle(preview);
@@ -66,7 +80,7 @@ function playContinue(item: ContinueItem): void {
   });
 }
 
-function continueNote(t: ReturnType<typeof useTranslation>['t'], item: ContinueItem) {
+export function continueNote(t: ReturnType<typeof useTranslation>['t'], item: ContinueItem) {
   if (item.season !== undefined && item.episode !== undefined) {
     const numbers = { season: item.season, episode: item.episode };
     if (item.newEpisode) return t('browsing.newEpisodeNote', numbers);
@@ -79,12 +93,14 @@ function continueNote(t: ReturnType<typeof useTranslation>['t'], item: ContinueI
 const HomeRow = memo(function HomeRow({
   row,
   enabled,
+  collect,
   onFirst,
   onEmpty,
   onFailed,
 }: {
   row: BoardRow;
   enabled: boolean;
+  collect: (key: string, items: readonly MetaPreview[] | null) => void;
   onFirst: (key: string, item: MetaPreview) => void;
   onEmpty: (key: string) => void;
   onFailed: (key: string, failed: boolean) => void;
@@ -114,6 +130,10 @@ const HomeRow = memo(function HomeRow({
   useEffect(() => {
     if (items?.[0]) onFirst(row.key, items[0]);
   }, [items, onFirst, row.key]);
+  useEffect(() => {
+    collect(row.key, state.status === 'success' ? items : null);
+    return () => collect(row.key, null);
+  }, [items, state.status, row.key, collect]);
   useEffect(() => onFailed(row.key, failed), [failed, onFailed, row.key]);
 
   const rowItems = useMemo<RowItem[] | null>(
@@ -231,6 +251,18 @@ export function HomeScreen() {
   const places = useOwnLinePlaces(collection.addons, ready, own, sports.homeLeaveOut);
   const continueShown = places.has(CONTINUE_LINE);
   // The Continue Watching title long-pressed, while its sheet shows.
+  const [menu, openMenu] = useState<'sections' | 'picks' | 'filters' | null>(null);
+  const [direction, changeDirection] = useState<Direction>('For you');
+  const [at, move] = useState(0);
+  const [pool, snapshotRows] = useState<readonly MetaPreview[]>([]);
+  const loadedRows = useRef(new Map<string, readonly MetaPreview[]>());
+  const collect = useCallback((key: string, items: readonly MetaPreview[] | null) => {
+    if (items) loadedRows.current.set(key, items);
+    else loadedRows.current.delete(key);
+  }, []);
+  const releases = useReleasesEnabled();
+  const metadata = useTmdbOn();
+  const [expanded, setExpanded] = useState(false);
   const [held, setHeld] = useState<MetaPreview | null>(null);
   useSyncExternalStore(library.subscribe, library.version);
   const [empty, setEmpty] = useState<ReadonlySet<string>>(() => new Set(emptyRows));
@@ -321,6 +353,18 @@ export function HomeScreen() {
 
   const profile = activeProfile();
   const kids = isKidsProfile();
+  const recommended = useWatchRecommendations(
+    board,
+    !kids && isFocused && (menu === 'picks' || menu === 'filters'),
+    collection.addons,
+    sports.homeLeaveOut,
+  );
+  const picks = menu === 'picks' && !kids ? tonight([...recommended, ...pool], direction) : [];
+  const featured = picks[at % picks.length];
+  const go = (next: () => void) => {
+    openMenu(null);
+    next();
+  };
   const noRows = ready && board !== null && rows.length === 0 && continueRow.length === 0;
   const allHidden =
     board !== null &&
@@ -345,17 +389,24 @@ export function HomeScreen() {
             { paddingTop: Math.max(insets.top + 5, 31) },
           ]}
         >
-          <PrismMark size={narrow ? 24 : 27} />
-          <Text
-            style={[styles.wordmark, narrow && styles.smallWordmark]}
-            accessibilityRole="header"
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            maxFontSizeMultiplier={narrow ? 1 : 1.2}
+          <Pressable
+            style={styles.brand}
+            accessibilityRole="button"
+            accessibilityLabel="All sections"
+            onPress={() => openMenu('sections')}
           >
-            {t('phone.appName').slice(0, -2)}
-            <Text style={styles.wordmarkTv}>{t('phone.appName').slice(-2)}</Text>
-          </Text>
+            <PrismMark size={narrow ? 24 : 27} />
+            <Text
+              style={[styles.wordmark, narrow && styles.smallWordmark]}
+              accessibilityRole="header"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              maxFontSizeMultiplier={narrow ? 1 : 1.2}
+            >
+              {t('phone.appName').slice(0, -2)}
+              <Text style={styles.wordmarkTv}>{t('phone.appName').slice(-2)}</Text>
+            </Text>
+          </Pressable>
           <View style={styles.spacer} />
           {!kids && (
             <Pressable
@@ -395,6 +446,8 @@ export function HomeScreen() {
           <Row
             title={t('home.continueWatching')}
             tag={<SyncedCaption />}
+            seeAllLabel={t('home.seeAll')}
+            onSeeAll={() => setExpanded(true)}
             shape="landscape"
             items={continueRow.map((item) => {
               const note = continueNote(t, item);
@@ -473,6 +526,7 @@ export function HomeScreen() {
             <HomeRow
               row={line.row}
               enabled={index <= loadUpTo}
+              collect={collect}
               onFirst={onFirst}
               onEmpty={onEmpty}
               onFailed={onFailed}
@@ -488,6 +542,164 @@ export function HomeScreen() {
         windowSize={7}
       />
       <Sheet
+        page={{
+          brand: true,
+          ...(profile ? { onProfile: () => go(() => router.push('/profiles')) } : {}),
+        }}
+        visible={menu === 'sections'}
+        title={profile?.name ?? 'BannerTV'}
+        onClose={() => openMenu(null)}
+      >
+        <SheetOption label="Home" selected onPress={() => openMenu(null)} />
+        <SheetOption label="Search" onPress={() => go(() => router.navigate('/search'))} />
+        <SheetOption label="Discover" onPress={() => go(openBrowse)} />
+        {!kids && (
+          <SheetOption
+            label="Tonight’s picks"
+            onPress={() => {
+              move(0);
+              changeDirection('For you');
+              snapshotRows(rows.flatMap((row) => loadedRows.current.get(row.key) ?? []));
+              openMenu('picks');
+            }}
+          />
+        )}
+        {!kids && releases && metadata && (
+          <SheetOption
+            label="New &amp; Upcoming"
+            onPress={() =>
+              go(() => router.push({ pathname: '/browse', params: { section: 'upcoming' } }))
+            }
+          />
+        )}
+        {!kids && sportShown && (
+          <SheetOption label="Sports" onPress={() => go(() => router.navigate('/sports'))} />
+        )}
+        <SheetOption label="Library" onPress={() => go(() => router.navigate('/library'))} />
+        {!kids && <SheetOption label="Add-ons" onPress={() => go(() => router.push('/addons'))} />}
+        <SheetOption label="Settings" onPress={() => go(() => router.navigate('/settings'))} />
+      </Sheet>
+      <Sheet
+        visible={!kids && menu === 'picks'}
+        page={{ brand: true }}
+        title="Tonight’s picks"
+        onClose={() => openMenu(null)}
+      >
+        <View style={styles.pickRow}>
+          <Button label={direction} onPress={() => openMenu('filters')} />
+          {picks.length > 1 && (
+            <Button
+              label="Shuffle"
+              kind="quiet"
+              onPress={() =>
+                move((at + 1 + Math.floor(Math.random() * (picks.length - 1))) % picks.length)
+              }
+            />
+          )}
+        </View>
+        {featured ? (
+          <>
+            <Artwork
+              style={styles.featured}
+              seed={featured.id}
+              src={featured.background ?? featured.poster}
+            />
+            <Text style={styles.pickTitle}>{featured.name}</Text>
+            <Text style={styles.pickFacts}>
+              {[featured.releaseInfo, featured.runtime, ...featured.genres]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+            <View style={styles.pickRow}>
+              {featured.type === 'movie' && (
+                <Button
+                  label="Play"
+                  kind="play"
+                  onPress={() =>
+                    go(() =>
+                      openPlayer({
+                        type: featured.type,
+                        metaId: featured.id,
+                        videoId: featured.id,
+                        preview: featured,
+                      }),
+                    )
+                  }
+                />
+              )}
+              <Button label="More info" onPress={() => go(() => openTitle(featured))} />
+            </View>
+            <Text style={styles.moreLabel}>More to explore</Text>
+            <View style={styles.continueGrid}>
+              {picks
+                .filter((x) => x !== featured)
+                .slice(0, 6)
+                .map((x) => (
+                  <Tile
+                    key={x.type + x.id}
+                    item={x}
+                    shape="poster"
+                    width={(width - 2 * gutter - 2 * space.s) / 3}
+                    onPress={() => go(() => openTitle(x))}
+                  />
+                ))}
+            </View>
+          </>
+        ) : (
+          <Text style={styles.pickFacts}>
+            No matches in the loaded Home rows. Try another filter.
+          </Text>
+        )}
+      </Sheet>
+      <Sheet
+        visible={!kids && menu === 'filters'}
+        page={{ category: 'Home & discovery', src: pool[0]?.background }}
+        title="For you"
+        onClose={() => openMenu('picks')}
+      >
+        {directions.map((d) => (
+          <SheetOption
+            key={d}
+            label={d}
+            selected={d === direction}
+            onPress={() => {
+              move(0);
+              changeDirection(d);
+              openMenu('picks');
+            }}
+          />
+        ))}
+      </Sheet>
+      <Sheet
+        page={{ brand: true }}
+        visible={expanded && continueRow.length > 0}
+        title={t('home.continueWatching')}
+        onClose={() => setExpanded(false)}
+      >
+        <View style={styles.continueGrid}>
+          {expanded &&
+            continueRow.map((item) => (
+              <Tile
+                key={item.videoId}
+                item={item.preview}
+                shape="landscape"
+                width={(width - 2 * gutter - space.s) / 2}
+                {...(item.progress !== undefined ? { progress: item.progress } : {})}
+                {...(continueNote(t, item) ? { note: continueNote(t, item)! } : {})}
+                onPress={() => {
+                  setExpanded(false);
+                  playContinue(item);
+                }}
+                onLongPress={() => {
+                  setExpanded(false);
+                  setHeld(item.preview);
+                }}
+              />
+            ))}
+        </View>
+      </Sheet>
+      <Sheet
+        page={{ category: 'Home & discovery', src: held?.background ?? held?.poster }}
         visible={held !== null}
         {...(held ? { title: held.name } : {})}
         onClose={() => setHeld(null)}
@@ -511,6 +723,29 @@ export function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  moreLabel: {
+    ...type.heading,
+    color: colors.text,
+    paddingHorizontal: gutter,
+    marginVertical: space.m,
+  },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, flexShrink: 1 },
+  pickTitle: { marginHorizontal: gutter, ...type.title, color: colors.text, marginTop: space.m },
+  pickFacts: {
+    marginHorizontal: gutter,
+    ...type.meta,
+    color: colors.textMuted,
+    marginVertical: space.s,
+  },
+  pickRow: {
+    marginHorizontal: gutter,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space.s,
+    marginVertical: space.m,
+  },
+  featured: { alignSelf: 'center', width: '91%', aspectRatio: 1.85, borderRadius: 16 },
+  continueGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, paddingHorizontal: gutter },
   screen: { flex: 1, backgroundColor: colors.bg },
   topBar: {
     flexDirection: 'row',

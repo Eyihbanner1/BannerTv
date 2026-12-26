@@ -1,4 +1,5 @@
 import type { ContinueItem } from '@bannertv/core';
+import { isKidsProfile } from '@tv/data/profiles';
 import type { MetaPreview } from '@bannertv/protocol';
 import { metaFacts } from '@tv/data/describe';
 import { library } from '@tv/data/library';
@@ -13,7 +14,7 @@ import { openPlayer } from '../nav/routes';
 import { Artwork } from './Artwork';
 import { Button } from './Button';
 import { Icon, OutlineIcon } from './icons';
-import { colors, gutter, radius, space, touch, type } from './theme';
+import { colors, gutter, radius, space, type } from './theme';
 import { phoneArt } from './Tile';
 
 /** The top bar floats over this artwork. Keep the title and controls in normal
@@ -40,7 +41,7 @@ export function Hero({
   const card = [
     styles.card,
     {
-      minHeight: Math.max(24, insets.top) + Math.min(424, Math.max(324, width * 0.91)),
+      minHeight: Math.max(24, insets.top) + Math.min(424, Math.max(324, width * 0.91 + 40)),
       paddingTop: insets.top + 96,
     },
   ];
@@ -64,7 +65,7 @@ export function Hero({
     onDetails(item);
   };
   return (
-    <View style={card}>
+    <View testID="home-hero" style={card}>
       <Pressable
         onPress={details}
         accessibilityRole="button"
@@ -112,7 +113,7 @@ export function Hero({
           </Text>
         ) : null}
       </View>
-      <View style={styles.buttons}>
+      <View testID="hero-actions" style={[styles.buttons, isKidsProfile() && styles.familyActions]}>
         {play && (
           <Button
             label={resume?.startAt ? t('home.resume') : t('phone.play')}
@@ -166,7 +167,8 @@ export function Hero({
 const styles = StyleSheet.create({
   card: {
     paddingHorizontal: gutter,
-    paddingBottom: space.s,
+    paddingBottom: space.s + 40,
+    marginBottom: -40,
     backgroundColor: colors.bg,
     overflow: 'hidden',
     alignItems: 'center',
@@ -177,23 +179,31 @@ const styles = StyleSheet.create({
   name: { ...type.display, color: colors.text, textAlign: 'center' },
   logo: { width: '72%', maxWidth: 218, height: 61, justifyContent: 'center' },
   facts: { ...type.meta, color: colors.textSoft, textAlign: 'center' },
+  familyActions: { marginBottom: 1 },
   buttons: {
     flexDirection: 'row',
     gap: 10,
     width: '100%',
-    maxWidth: 308,
+    maxWidth: 304,
     justifyContent: 'center',
   },
-  button: { flex: 1, maxWidth: 154, borderRadius: radius.m, paddingHorizontal: space.s },
+  button: {
+    flex: 1,
+    maxWidth: 154,
+    minHeight: 44,
+    borderRadius: radius.m,
+    paddingHorizontal: space.s,
+  },
   secondary: {
     flex: 1,
+    minHeight: 44,
     borderRadius: radius.m,
     paddingHorizontal: space.s,
     backgroundColor: 'rgba(255,255,255,.14)',
   },
   list: {
-    width: touch.min,
-    height: touch.min,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.m,

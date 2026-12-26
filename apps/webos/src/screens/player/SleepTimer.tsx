@@ -1,3 +1,4 @@
+import { choiceArrows } from './choice-arrows';
 import { SLEEP_CHOICES, type SleepChoice, type SleepTimer } from '@bannertv/core';
 import { FocusContext, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { useEffect } from 'react';
@@ -62,6 +63,7 @@ export function SleepChoices({
           return (
             <Pressable
               key={choice}
+              onArrowPress={choiceArrows}
               focusKey={`${focusKey}-${choice}`}
               label={chosen ? `${name}. ${t('player.sleep.chosen')}` : name}
               className={chosen ? `${styles.step} ${styles.chosen}` : styles.step}

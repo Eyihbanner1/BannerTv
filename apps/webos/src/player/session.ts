@@ -17,7 +17,14 @@ import {
   type QualityReference,
   type StreamEntry,
 } from '@bannertv/core';
-import { bandwidth, progress, releaseMemory, scorecard, sourceMemory } from '../data/playback';
+import {
+  bandwidth,
+  progress,
+  rememberFirstFrame,
+  releaseMemory,
+  scorecard,
+  sourceMemory,
+} from '../data/playback';
 import { pushAccountSoon } from '../data/sync';
 import { tuning } from '../platform/tuning';
 import { chooseEngine, createEngine, type EngineName, fallbackEngine } from './engines/choose';
@@ -931,6 +938,21 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
     video.currentTime = second;
   }
 
+  // A replacement decoder may start paused. In that case it never crosses
+  // the playing-to-paused boundary, so there is no pause event to end loading.
+  // Native media reports metadata and the phone bridge reports a duration.
+  const readyWhilePaused = () => {
+    if (
+      engine &&
+      pausedByViewer &&
+      !startedPlaying &&
+      video.paused &&
+      video.readyState >= HAVE_METADATA &&
+      state.get().status === 'loading'
+    ) {
+      patch({ status: 'paused' });
+    }
+  };
   const handlers: Array<[keyof HTMLMediaElementEventMap, () => void]> = [
     [
       'play',
@@ -957,6 +979,7 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
         clearTimeout(metadataTimer);
         metadataTimer = undefined;
         playMark(finder, 'metadata');
+        readyWhilePaused();
       },
     ],
     [
@@ -973,7 +996,10 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
         clearTimers();
         if (!startedPlaying) playMark(finder, 'first-frame');
         startedPlaying = true;
-        if (firstPictureAt === undefined) firstPictureAt = Date.now();
+        if (firstPictureAt === undefined) {
+          firstPictureAt = Date.now();
+          if (options.scorecard !== false) rememberFirstFrame(openedAt, engine.name);
+        }
         const buffered = endBuffering();
         patch({
           status: 'playing',
@@ -1128,6 +1154,7 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
       () => {
         checkLive();
         patch({ duration: durationNow() });
+        readyWhilePaused();
         judgeLength(attempt);
       },
     ],
@@ -1384,6 +1411,9 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
           // Give each engine its own window from the moment it asks for the stream.
           if (!pausedByViewer) armMetadata(current);
           const loading = created.load(url, at);
+          // Some bridges have already requested autoplay before the video
+          // element can report a play event. Send the pause to this load too.
+          if (pausedByViewer && current === attempt && created.name === 'android') video.pause();
           // Named with what its load knows at once: a video file whose own tracks are to be read
           // holds the subtitle choice from the start, not from when the stream tells its length.
           patch({

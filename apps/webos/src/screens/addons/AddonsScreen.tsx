@@ -81,6 +81,7 @@ function AddonCard(props: AddonCardProps) {
   const { health, checking, onCheck, off, onSwitch } = props;
   const { t } = useTranslation();
   const { manifest } = addon;
+  const [actions, openActions] = useState(false);
   const id = addonFocusId(addon.transportUrl);
   const types = manifest.types.map((type) => typeLabel(t, type));
   const gives = RESOURCE_LABELS.filter(([resource]) =>
@@ -99,6 +100,43 @@ function AddonCard(props: AddonCardProps) {
       className={off ? `${styles.card} ${styles.off}` : styles.card}
       style={{ top: Math.floor(index / 2) * CARD_STEP, left: (index % 2) * 816 }}
     >
+      {actions && (
+        <Menu
+          title="Add-on settings"
+          focusKey={id + '-options'}
+          returnFocusKey={id + '-switch'}
+          selected={undefined}
+          cover={{ rows: 7, category: manifest.name, src: manifest.logo }}
+          options={[
+            ...(index > 0 ? [{ value: 'up', label: t('addons.up') }] : []),
+            ...(index < count - 1 ? [{ value: 'down', label: t('addons.down') }] : []),
+            ...(onSettings ? [{ value: 'settings', label: t('addons.settings') }] : []),
+            ...(onSports
+              ? [
+                  {
+                    value: 'sport',
+                    label: 'Sports source',
+                    detail: t(`addons.sportsValue.${sportsSetting(addon)}`),
+                  },
+                ]
+              : []),
+            { value: 'switch', label: off ? 'Turn on' : 'Turn off' },
+            ...(!off && !checking ? [{ value: 'check', label: t('addonState.checkNow') }] : []),
+            { value: 'remove', label: t('addons.remove'), detail: 'Confirm' },
+          ]}
+          onClose={() => openActions(false)}
+          onSelect={(v) => {
+            openActions(false);
+            if (v === 'up') onMove(-1);
+            if (v === 'down') onMove(1);
+            if (v === 'settings') onSettings?.();
+            if (v === 'sport') onSports?.();
+            if (v === 'check') onCheck();
+            if (v === 'switch') onSwitch();
+            if (v === 'remove') onRemove();
+          }}
+        />
+      )}
       <div className={styles.logo} style={{ backgroundImage: fallbackArt(index, 135) }}>
         <Artwork
           key={manifest.logo}
@@ -109,7 +147,15 @@ function AddonCard(props: AddonCardProps) {
       </div>
       <div className={styles.text}>
         <p className={styles.name}>
-          {manifest.name}
+          <button
+            className={styles.manage}
+            type="button"
+            tabIndex={-1}
+            aria-label={'Manage ' + manifest.name}
+            onClick={() => openActions(true)}
+          >
+            {manifest.name}
+          </button>
           <span className={styles.version}>
             {t('addons.version', { version: manifest.version })}
           </span>
@@ -135,6 +181,7 @@ function AddonCard(props: AddonCardProps) {
             name: manifest.name,
           })}
           onFocus={onFocus}
+          onLongPress={() => openActions(true)}
           onPress={onSwitch}
         >
           {t(off ? 'common.off' : 'common.on')}

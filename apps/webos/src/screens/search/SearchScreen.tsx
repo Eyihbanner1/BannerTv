@@ -1,3 +1,5 @@
+import { CoverRail } from '../../components/CoverRail';
+import page from '../Screen.module.css';
 import {
   canPersonalizeCatalog,
   rankBrowseTitles,
@@ -12,7 +14,7 @@ import {
   type Suggestion,
 } from '@bannertv/core';
 import type { MetaPreview } from '@bannertv/protocol';
-import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
+import { doesFocusableExist, setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import {
   memo,
   useCallback,
@@ -43,6 +45,7 @@ import {
   plannedQuery,
   plannedTitle,
   type RemoteRow,
+  remoteRowType,
   remoteTitle,
   remoteTitles,
   type SearchHelp,
@@ -159,6 +162,7 @@ const ResultRow = memo(function ResultRow({
       title={typeLabel(t, catalog.type)}
       tag={tag}
       shape="poster"
+      visible={4}
       items={failed ? [] : items}
       error={failed ? describeAddonError(t, error, addon.manifest.name) : undefined}
       onRetry={onRetry}
@@ -223,6 +227,7 @@ const PlannedResultRow = memo(function PlannedResultRow({
       title={plannedTitle(t, row)}
       tag={row.source.addon.manifest.name}
       shape="poster"
+      visible={4}
       items={items}
       onItemFocus={onFocus}
       onItemPress={onItemPress}
@@ -280,6 +285,7 @@ const RemoteResultRow = memo(function RemoteResultRow({
       title={remoteTitle(t, row, state.data)}
       tag={TMDB_TAG}
       shape="poster"
+      visible={4}
       items={items}
       onItemFocus={onFocus}
       onItemPress={onItemPress}
@@ -655,56 +661,113 @@ function Results({ term, text, sources, discover, sportsSources, onPick }: Resul
     />
   ));
 
+  // Jump to existing rows without repeating a search or changing its ranking.
+  // The input stays immediately above the shelves in the focus order.
+  function firstOf(type: 'movie' | 'series') {
+    const addonIndex = sources.findIndex(
+      (source, index) => source.catalog.type === type && !!results[index]?.length,
+    );
+    const addon = sources[addonIndex];
+    const fromAddon = addon ? RESULT_PREFIX + addon.key : undefined;
+    const local = planned.find((row) => row.type === type && (counts[row.key] ?? 0) > 0);
+    const service = named
+      .concat(remote)
+      .find((row) => remoteRowType(row) === type && (counts[remoteCount(row)] ?? 0) > 0);
+    const fromPlan = service
+      ? REMOTE_PREFIX + service.key
+      : local
+        ? PLANNED_PREFIX + local.key
+        : undefined;
+    return plannedLast ? (fromAddon ?? fromPlan) : (fromPlan ?? fromAddon);
+  }
+  const movie = firstOf('movie');
+  const series = firstOf('series');
+  const targets = [
+    {
+      key: 'top',
+      label: t('search.topResults'),
+      row: top.status === 'shown' ? TOP_KEY : (movie ?? series),
+    },
+    { key: 'movie', label: t('library.films'), row: movie },
+    { key: 'series', label: t('library.series'), row: series },
+  ];
   return (
-    <div className={styles.results}>
-      {allFailed && <p className={styles.message}>{t('search.noAnswer')}</p>}
-      {nothing && <p className={styles.message}>{t('search.nothingFound', { term })}</p>}
-      <div ref={trackRef} className={styles.track}>
-        {sportsSources && (
-          <SportsResults
-            term={term}
-            sources={sportsSources}
-            onFocusRow={onItemFocus}
-            onContent={setSportsContent}
-            onLayout={onSportsLayout}
-            onLeave={onSportsLeave}
-          />
+    <>
+      <div className={styles.shortcuts}>
+        {targets.map(({ key, label, row }) =>
+          row ? (
+            <Pressable
+              key={key}
+              focusKey={'search-jump-' + key}
+              label={label}
+              className={styles.shortcut}
+              focusedClassName={styles.jumpFocus}
+              onPress={() => {
+                void setFocus(doesFocusableExist(row) ? row : SEARCH_FIELD);
+              }}
+            >
+              {label}
+              <span aria-hidden="true">›</span>
+            </Pressable>
+          ) : (
+            <div key={key} className={styles.shortcut} data-testid={'search-empty-' + key}>
+              {label}
+              <span>{smart.settled ? '—' : '…'}</span>
+            </div>
+          ),
         )}
-        <Suggestions items={suggestions} onPick={onPick} onFocus={onHelpFocus} />
-        {allFailed ? (
-          <Help
-            allFailed
-            someFailed
-            help={NO_HELP}
-            onPick={onPick}
-            onRetry={onRetry}
-            onFocus={onHelpFocus}
-          />
-        ) : nothing && help !== undefined ? (
-          <Help
-            allFailed={false}
-            someFailed={someFailed}
-            help={help}
-            onPick={onPick}
-            onRetry={onRetry}
-            onFocus={onHelpFocus}
-          />
-        ) : null}
-        {named.map(tmdbRow)}
-        {top.status === 'shown' && (
-          <Row
-            focusKey={TOP_KEY}
-            title={t('search.topResults')}
-            shape="poster"
-            items={top.items}
-            onItemFocus={onTopFocus}
-            onItemPress={onItemPress}
-          />
-        )}
-        {plannedLast ? addonRows : plannedRows}
-        {plannedLast ? plannedRows : addonRows}
       </div>
-    </div>
+      <div className={styles.results}>
+        {allFailed && <p className={styles.message}>{t('search.noAnswer')}</p>}
+        {nothing && <p className={styles.message}>{t('search.nothingFound', { term })}</p>}
+        <div ref={trackRef} className={styles.track}>
+          {sportsSources && (
+            <SportsResults
+              term={term}
+              sources={sportsSources}
+              onFocusRow={onItemFocus}
+              onContent={setSportsContent}
+              onLayout={onSportsLayout}
+              onLeave={onSportsLeave}
+            />
+          )}
+          <Suggestions items={suggestions} onPick={onPick} onFocus={onHelpFocus} />
+          {allFailed ? (
+            <Help
+              allFailed
+              someFailed
+              help={NO_HELP}
+              onPick={onPick}
+              onRetry={onRetry}
+              onFocus={onHelpFocus}
+            />
+          ) : nothing && help !== undefined ? (
+            <Help
+              allFailed={false}
+              someFailed={someFailed}
+              help={help}
+              onPick={onPick}
+              onRetry={onRetry}
+              onFocus={onHelpFocus}
+            />
+          ) : null}
+          {named.map(tmdbRow)}
+          {top.status === 'shown' && (
+            <Row
+              focusKey={TOP_KEY}
+              title={t('search.topResults')}
+              shape="poster"
+              visible={4}
+              items={top.items}
+              onItemFocus={onTopFocus}
+              onItemPress={onItemPress}
+            />
+          )}
+          {plannedLast ? addonRows : plannedRows}
+          {plannedLast ? plannedRows : addonRows}
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -943,7 +1006,16 @@ export function SearchScreen() {
   }
 
   return (
-    <div className={browsing ? [styles.screen, styles.landing].join(' ') : styles.screen}>
+    <div
+      className={browsing ? [styles.screen, styles.landing].join(' ') : styles.screen}
+      data-results={(!!term && !browsing) || undefined}
+    >
+      {!!term && !browsing && (
+        <div className={page.sideCover}>
+          <CoverRail />
+          <small>Home &amp; discovery</small>Search results
+        </div>
+      )}
       <div className={styles.header}>
         <h1 className={styles.title}>{t('rail.search')}</h1>
         <div className={styles.field}>

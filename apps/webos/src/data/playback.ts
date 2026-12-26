@@ -64,6 +64,15 @@ export const speedMemory = createSpeedMemory({ storage: storage.kv });
  * Numbers only, never a link or a title. Shared by profiles, kept on this screen only.
  */
 export const scorecard = createPlayScorecard({ storage: storage.kv });
+// Only the current app session can identify the first-frame engine.
+// Never infer it for an older play, or store stream or profile details.
+let firstFrame: { at: number; name: string } | undefined;
+export function rememberFirstFrame(at: number, name: string) {
+  firstFrame = { at, name };
+}
+export function firstFrameEngine(at: number) {
+  return firstFrame?.at === at ? firstFrame.name : undefined;
+}
 
 export function startPlaybackData(): void {
   void progress.load();

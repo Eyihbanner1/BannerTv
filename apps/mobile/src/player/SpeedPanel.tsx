@@ -26,6 +26,8 @@ export function SpeedRow({
   const value = speedName(t, chosenSpeed(rate));
   return (
     <PanelOption
+      opensPanel
+      outline="speed"
       label={label}
       detail={value}
       accessibilityLabel={`${label}, ${value}`}

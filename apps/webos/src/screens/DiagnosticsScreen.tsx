@@ -1,9 +1,11 @@
+import { doesFocusableExist, setFocus } from '@noriginmedia/norigin-spatial-navigation';
+import { CoverRail } from '../components/CoverRail';
 import { SPEED_KINDS, type SpeedResults } from '@bannertv/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useScreenFocus } from '../app/use-screen-focus';
 import { Button } from '../components/Button';
-import { scorecard, speedMemory } from '../data/playback';
+import { firstFrameEngine, scorecard, speedMemory } from '../data/playback';
 import { checkSkipTimings } from '../data/skips';
 import { trials } from '../data/trials';
 import {
@@ -98,6 +100,7 @@ export function DiagnosticsScreen() {
   const [sections, setSections] = useState<DiagnosticSection[] | null>(null);
   // The device report, or how the plays on this screen went (the playback scorecard).
   const [page, setPage] = useState<'device' | 'plays' | 'health' | 'trials'>('device');
+  const [offset, more] = useState(0);
   const [revision, setRevision] = useState(0);
   const [played, setPlayed] = useState<DiagnosticSection[] | null>(null);
   // Whether this screen reads IntroDB's skip timings, filled in once both
@@ -142,11 +145,32 @@ export function DiagnosticsScreen() {
     ],
   };
   const shown = page === 'plays' ? played : sections && [...sections, skipSection];
+  const latest = page === 'plays' && played?.[1] ? scorecard.plays()[0] : undefined;
+  const pageSize = 7;
+  const count = played?.[1]?.rows.length ?? 0;
+  const base = offset < count ? offset : 0;
   const columns = page === 'plays' ? PLAYS_COLUMNS : COLUMNS;
 
   return (
-    <div className={screenStyles.screen}>
-      <h1 className={screenStyles.title}>{t('settings.diagnostics')}</h1>
+    <div
+      data-report={page}
+      className={[screenStyles.screen, styles.health, page !== 'device' && styles.secondary]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      {page === 'device' ? (
+        <h1 className={screenStyles.title}>{t('settings.diagnostics')}</h1>
+      ) : (
+        <h1 className={screenStyles.sideCover} data-testid="report-cover">
+          <CoverRail />
+          <small>Settings &amp; support</small>
+          {page === 'plays'
+            ? 'Playback reports'
+            : page === 'health'
+              ? 'Service health'
+              : 'Local comparisons'}
+        </h1>
+      )}
       <div className={styles.actions}>
         <Button
           focusKey="diagnostics-health"
@@ -166,8 +190,21 @@ export function DiagnosticsScreen() {
             setPage(page === 'health' ? 'trials' : page === 'device' ? 'plays' : 'device')
           }
         />
+        {page === 'plays' && count > pageSize && (
+          <Button
+            focusKey="plays-more"
+            onPress={() => more(base + pageSize >= count ? 0 : base + pageSize)}
+            label={base + pageSize >= count ? 'First plays' : 'More plays'}
+          />
+        )}
         <Button
           focusKey="diagnostics-refresh"
+          onArrowPress={(direction) => {
+            if (direction !== 'down' || page !== 'health' || !doesFocusableExist('health-export'))
+              return true;
+            void setFocus('health-export');
+            return false;
+          }}
           label={t('diagnostics.refresh')}
           onPress={refreshAll}
         />
@@ -179,7 +216,28 @@ export function DiagnosticsScreen() {
       ) : shown === null ? (
         <p className={screenStyles.lead}>{t('diagnostics.loading')}</p>
       ) : (
-        <div className={styles.columns}>
+        <div
+          className={styles.columns}
+          data-records={(page === 'plays' && shown.length > 1) || undefined}
+        >
+          {latest && (
+            <div className={styles.recent}>
+              <div className={screenStyles.slot}>
+                Recent plays<span>{count} on this TV</span>
+              </div>
+              <div data-testid="play-engine" className={screenStyles.slot}>
+                Player engine<span>{firstFrameEngine(latest.at) ?? 'Not recorded'}</span>
+              </div>
+              <div data-testid="play-start" className={screenStyles.slot}>
+                Startup
+                <span>
+                  {latest.startMs === undefined
+                    ? 'No picture'
+                    : (latest.startMs / 1000).toFixed(2) + ' s'}
+                </span>
+              </div>
+            </div>
+          )}
           {columns.map((indexes, position) => (
             <div
               key={indexes.join()}
@@ -191,9 +249,15 @@ export function DiagnosticsScreen() {
                 return (
                   <section key={section.title} className={styles.section}>
                     <h2 className={styles.heading}>{section.title}</h2>
-                    {section.rows.map(([label, value], row) => (
+                    {(latest && position > 0
+                      ? section.rows.slice(base, base + pageSize)
+                      : section.rows
+                    ).map(([label, value], row) => (
                       <div
                         key={`${row}-${label}`}
+                        data-testid={
+                          page === 'plays' && position === 0 ? 'play-summary' : undefined
+                        }
                         className={
                           section.stacked
                             ? styles.stacked

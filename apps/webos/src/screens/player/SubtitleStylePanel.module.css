@@ -1,36 +1,31 @@
-/* Four rows of 88px: the height of the sheet's content (TracksSheet). */
 .choices {
   position: relative;
-  height: 352px;
 }
-
 .field {
-  height: 88px;
-  white-space: nowrap;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: 125px;
+  margin: 10px 0 16px;
 }
-
 .name {
-  display: inline-block;
-  width: 240px;
-  padding-left: 8px;
+  width: 100%;
   font: var(--bt-text-label);
   color: var(--bt-focus);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  vertical-align: middle;
+  margin-bottom: 10px;
 }
-
 .chip {
-  display: inline-block;
-  height: 76px;
-  margin-right: 16px;
-  padding: 0 28px;
-  border-radius: 16px;
-  font: var(--bt-text-body);
-  line-height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  height: 74px;
+  flex: 1;
+  margin-right: 10px;
+  border-radius: 14px;
+  background: var(--bt-chip);
+  font: 600 21px/1.2 var(--bt-font);
   color: var(--bt-text-muted);
-  vertical-align: middle;
-  box-shadow: inset 0 0 0 2px var(--bt-surface-3);
 }
 
 .chosen {
@@ -46,7 +41,7 @@
 }
 
 .reset {
-  margin-left: 48px;
+  margin-left: 0;
 }
 
 .chipName {
@@ -56,8 +51,8 @@
 /* "Aa" as a sample: at a size, or on a background. */
 .aa {
   display: inline-block;
-  min-width: 56px;
-  margin-right: 16px;
+  min-width: 36px;
+  margin-right: 7px;
   font-family: var(--bt-font);
   font-weight: 600;
   font-size: 32px;
@@ -88,7 +83,7 @@
   display: inline-block;
   width: 32px;
   height: 32px;
-  margin-right: 16px;
+  margin-right: 7px;
   border-radius: 16px;
   background: currentColor;
   vertical-align: middle;
@@ -100,7 +95,7 @@
   display: inline-block;
   width: 64px;
   height: 36px;
-  margin-right: 16px;
+  margin-right: 7px;
   border: 2px solid var(--bt-text-subtle);
   border-radius: 4px;
   vertical-align: middle;
@@ -142,21 +137,128 @@
   color: var(--bt-text-subtle);
 }
 
-/*
- * The sample line in Settings, just above the sheet, as the player draws it
- * there (SubtitleLayer's aboveSheet): the sheet runs to the bottom of the
- * screen, so its bottom is the screen's.
- */
 .sample {
   position: absolute;
-  left: 0;
-  bottom: 618px;
-  width: 1920px;
+  left: -960px;
+  bottom: 40px;
+  width: 880px;
   text-align: center;
 }
-
-/* Subtitles at the top of the picture: 64px from the top of the 1080px screen. */
 .sampleTop {
-  top: -406px;
+  top: 40px;
   bottom: auto;
+}
+
+[data-overlay='player-tracks'] .choices {
+  position: relative;
+  padding: 35.3px 0 94px;
+}
+[data-overlay='player-tracks'] .field {
+  height: 81.6px;
+  min-height: 81.6px;
+  margin: 0 0 12px;
+  flex-wrap: nowrap;
+  padding: 0 8px 0 22px;
+  border-radius: 18px;
+  background: var(--bt-chip);
+}
+[data-overlay='player-tracks'] .name {
+  width: 181px;
+  color: var(--bt-text);
+  margin-bottom: 0;
+  font-size: 25px;
+}
+[data-overlay='player-tracks'] .chip {
+  padding: 0 6px;
+  height: 65px;
+  min-width: 0;
+  flex: 1;
+  margin: 0 4px;
+  background: none;
+}
+[data-overlay='player-tracks'] .chipName {
+  display: none;
+}
+[data-overlay='player-tracks'] .chip.chosen,
+[data-overlay='player-tracks'] .chip.focused {
+  flex: 2;
+  background: var(--bt-selected);
+}
+[data-overlay='player-tracks'] .chosen .chipName,
+[data-overlay='player-tracks'] .focused .chipName,
+[data-overlay='player-tracks'] .reset .chipName {
+  display: block;
+  font-size: 20px;
+}
+[data-overlay='player-tracks'] .chip.reset {
+  position: absolute;
+  bottom: 12.4px;
+  left: 0;
+  width: 100%;
+  height: 81.6px;
+  justify-content: flex-start;
+  padding-left: 22px;
+  margin: 0;
+  border-radius: 18px;
+  background: var(--bt-chip);
+}
+[data-overlay='player-tracks'] .reset .chipName {
+  font-size: 25px;
+}
+
+[data-overlay='settings-style'] .heading {
+  position: absolute;
+  left: 100px;
+  top: 157px;
+  width: 671px;
+  height: 857px;
+  background: linear-gradient(0deg, #100b1d, #4a326a);
+  border-radius: 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 36px;
+}
+.heading small {
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  font: 700 24px/1.3 var(--bt-font);
+  color: #ddcaff;
+}
+.heading .title {
+  font: 700 59px/1.13 var(--bt-font);
+  margin: 16px 0;
+}
+[data-overlay='settings-style'] .choices {
+  position: absolute;
+  left: 852px;
+  top: 342.6px;
+  width: 968px;
+}
+[data-overlay='settings-style'] .sample {
+  position: absolute;
+  left: 126px;
+  width: 620px;
+  bottom: 440px;
+  z-index: 1;
+}
+[data-overlay='settings-style'] .sampleTop {
+  top: 230px;
+  bottom: auto;
+}
+[data-overlay='settings-style'] .field {
+  min-height: 87.6px;
+  margin: 0 0 12px;
+  background: var(--bt-chip);
+  border-radius: 16px;
+  padding: 7px 12px;
+}
+[data-overlay='settings-style'] .name {
+  width: 185px;
+  margin-bottom: 0;
+  padding-left: 12px;
+}
+[data-overlay='settings-style'] .chip {
+  height: 73.6px;
+  margin-right: 6px;
 }

@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 import { openPlayer, type StreamsRoute } from '../nav/routes';
 import { Button } from '../ui/Button';
+import { Artwork } from '../ui/Artwork';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { Sheet, SheetOption } from '../ui/Sheet';
 import { StreamList } from '../ui/StreamList';
@@ -82,28 +83,41 @@ export function StreamsScreen({ route }: { route: StreamsRoute }) {
   return (
     <View style={styles.screen}>
       <ScreenHeader title={t('streams.title')} />
+      <Text style={styles.choose}>{t('streams.chooseStream')}</Text>
       <StreamList
         finder={finder}
         onPick={open}
         canOpen={(entry) => entry.assessment.action.kind === 'youtube'}
         header={
           <View style={styles.header}>
-            {heading ? (
-              <Text style={styles.name} numberOfLines={2}>
-                {heading}
-              </Text>
-            ) : null}
-            <Button
-              label={t('streams.sortBy', { order: t(`streams.order.${order}`) })}
-              icon="layers"
-              onPress={() => setSorting(true)}
-              style={styles.sort}
-            />
-            {note ? <Text style={styles.note}>{note}</Text> : null}
+            {item?.poster && (
+              <View testID="source-poster">
+                <Artwork src={item.poster} seed={item.id} style={styles.poster} />
+              </View>
+            )}
+            <View style={styles.description}>
+              {heading ? (
+                <Text style={styles.name} numberOfLines={2}>
+                  {heading}
+                </Text>
+              ) : null}
+              <Button
+                label={t('streams.sortBy', { order: t(`streams.order.${order}`) })}
+                icon="layers"
+                onPress={() => setSorting(true)}
+                style={styles.sort}
+              />
+              {note ? <Text style={styles.note}>{note}</Text> : null}
+            </View>
           </View>
         }
       />
-      <Sheet visible={sorting} title={t('streams.sortTitle')} onClose={() => setSorting(false)}>
+      <Sheet
+        page={{ category: 'Titles & sources' }}
+        visible={sorting}
+        title={t('streams.sortTitle')}
+        onClose={() => setSorting(false)}
+      >
         {ORDERS.map((value) => (
           <SheetOption
             key={value}
@@ -122,7 +136,23 @@ export function StreamsScreen({ route }: { route: StreamsRoute }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  header: { paddingHorizontal: space.l, gap: space.m, paddingBottom: space.s },
+  description: { flex: 1, gap: space.s },
+  poster: { width: 59, height: 89, borderRadius: 9 },
+  choose: {
+    ...type.title,
+    color: colors.text,
+    paddingHorizontal: 18,
+    paddingTop: 32,
+    lineHeight: 34,
+    marginBottom: 15,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 18,
+    gap: space.m,
+    paddingBottom: space.s,
+  },
   name: { ...type.heading, color: colors.text, fontWeight: '800' },
   sort: { alignSelf: 'flex-start', borderRadius: 24 },
   note: { ...type.body, color: colors.danger },

@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { Menu, type MenuOption } from './Menu';
 import { Pressable } from './Pressable';
 import styles from './Picker.module.css';
 
 interface PickerProps {
+  cover?: ComponentProps<typeof Menu>['cover'];
   focusKey: string;
   /** What is being picked, such as "Type". Read aloud and used as the menu title. */
   label: string;
@@ -16,6 +17,7 @@ interface PickerProps {
 
 /** A button showing the current choice; OK opens the menu of options. */
 export function Picker({
+  cover,
   focusKey,
   label,
   options,
@@ -43,6 +45,7 @@ export function Picker({
       </Pressable>
       {open && (
         <Menu
+          cover={cover}
           focusKey={`${focusKey}-menu`}
           title={label}
           options={options}

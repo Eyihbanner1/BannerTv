@@ -6,12 +6,17 @@ import { useTranslation } from 'react-i18next';
 import { Artwork } from '../../components/Artwork';
 import { Pressable } from '../../components/Pressable';
 import { fallbackArt } from '../../components/Tile';
-import { calendarDayLabel, calendarEntryLine, calendarEntryTag } from '../../data/calendar';
+import {
+  calendarWindow,
+  calendarDayLabel,
+  calendarEntryLine,
+  calendarEntryTag,
+} from '../../data/calendar';
 import { watchedSet } from '../../data/library';
 import { canSlide } from '../../platform/input-mode';
 import styles from './CalendarList.module.css';
 
-const ITEM_HEIGHT = 168;
+const ITEM_HEIGHT = 99.6;
 const VISIBLE = 5;
 const OVERSCAN = 2;
 
@@ -53,6 +58,8 @@ export function CalendarList({ focusKey, days, onPress }: CalendarListProps) {
 
   const first = Math.max(0, anchor - OVERSCAN);
   const last = Math.min(rows.length, anchor + VISIBLE + OVERSCAN);
+  const current = calendarWindow(rows[anchor]?.day ?? days[startDay]!);
+  const total = rows.filter((r) => calendarWindow(r.day) === current).length;
   const items = [];
   for (let index = first; index < last; index++) {
     const { day, entry, first: firstOfDay } = rows[index]!;
@@ -99,6 +106,12 @@ export function CalendarList({ focusKey, days, onPress }: CalendarListProps) {
 
   return (
     <FocusContext.Provider value={focusKey}>
+      <div className={styles.period} data-testid="calendar-window">
+        <span>{current}</span>
+        <span>
+          {total} {total === 1 ? 'release' : 'releases'}
+        </span>
+      </div>{' '}
       <div ref={ref} className={styles.list}>
         <div
           className={styles.track}

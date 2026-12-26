@@ -7,7 +7,10 @@ import { push } from '../../app/router';
 import { useScreenSlot } from '../../app/screen-slot';
 import { Menu, type MenuOption } from '../../components/Menu';
 import { Row } from '../../components/Row';
-import type { TileExtra } from '../../components/Tile';
+import { Overlay } from '../../components/Overlay';
+import { clickCameWithOk } from '../../navigation/ok-click';
+import styles from './HomeScreen.module.css';
+import { Tile, type TileExtra } from '../../components/Tile';
 import { cardsMissing, fillPlayedCards, onCardAnswer } from '../../data/continue';
 import { library } from '../../data/library';
 import { leaveContinueWatching } from '../../data/marks';
@@ -65,15 +68,15 @@ function snapshot(): ContinueItem[] {
  * most recent, the same tile if nothing was saved), or the first tile once it
  * has left the row. The row is scrolled to match before it draws again.
  */
-function returnTile(metaId: string, pressed: number): string | undefined {
+function returnTile(metaId: string, pressed: number, focusKey: string): string | undefined {
   const items = snapshot();
   if (items.length === 0) return undefined;
   const found = items.findIndex((item) => item.preview.id === metaId);
   const index = found < 0 ? 0 : found;
-  const tile = `${CONTINUE_FOCUS_KEY}-tile-${index}`;
+  const tile = `${focusKey}-tile-${index}`;
   if (index !== pressed) {
-    rememberScroll(CONTINUE_FOCUS_KEY, index);
-    rememberFocus(CONTINUE_FOCUS_KEY, tile);
+    rememberScroll(focusKey, index);
+    rememberFocus(focusKey, tile);
   }
   return tile;
 }
@@ -183,7 +186,11 @@ function noteFor(t: TFunction, item: ContinueItem): string | undefined {
   return item.upNext ? t('home.nextNote') : undefined;
 }
 
+const CONTINUE_COLUMNS = 3;
+const CONTINUE_PITCH = 360;
+
 interface ContinueRowProps {
+  focusKey?: string;
   items: readonly ContinueItem[];
   onItemFocus: (rowKey: string, item: MetaPreview | undefined) => void;
   /** Where focus goes when the last title is taken off the row and the row goes. */
@@ -212,11 +219,23 @@ function heldOptions(t: TFunction, preview: MetaPreview): MenuOption[] {
  * Details, and My List.
  */
 export const ContinueRow = memo(function ContinueRow({
+  focusKey = CONTINUE_FOCUS_KEY,
   items,
   onItemFocus,
   focusAfterRow,
 }: ContinueRowProps) {
   const { t } = useTranslation();
+  const [grid, setGrid] = useState(false);
+  const [firstRow, setFirstRow] = useState(0);
+  const openGrid = useCallback(() => {
+    setFirstRow(0);
+    setGrid(true);
+  }, []);
+  const closeGrid = () => setGrid(false);
+  const reveal = useCallback((index: number) => {
+    const row = Math.floor(index / CONTINUE_COLUMNS);
+    setFirstRow((previous) => Math.min(row, Math.max(previous, row - 1)));
+  }, []);
   const [held, setHeld] = useState<{ preview: MetaPreview; index: number; key: string } | null>(
     null,
   );
@@ -253,7 +272,7 @@ export const ContinueRow = memo(function ContinueRow({
       if (!item) return;
       if (isKidsProfile()) {
         push({ name: 'details', type: preview.type, id: preview.id, preview }, () =>
-          returnTile(preview.id, index),
+          returnTile(preview.id, index, focusKey),
         );
         return;
       }
@@ -266,10 +285,10 @@ export const ContinueRow = memo(function ContinueRow({
           preview,
           startAt: item.startAt,
         },
-        () => returnTile(preview.id, index),
+        () => returnTile(preview.id, index, focusKey),
       );
     },
-    [items, previews],
+    [items, previews, focusKey],
   );
   const onLongPress = useCallback(
     (preview: MetaPreview, key: string) =>
@@ -279,14 +298,14 @@ export const ContinueRow = memo(function ContinueRow({
   // Back on the tile the menu came from, or, once the title has left the row,
   // on the one now in its place; the next row's when none is left.
   const menuReturn = useCallback(() => {
-    if (!held) return CONTINUE_FOCUS_KEY;
+    if (!held) return focusKey;
     const now = snapshot();
     if (now.some((item) => item.preview.id === held.preview.id)) return held.key;
     if (now.length === 0) return focusAfterRow();
     const index = Math.min(held.index, now.length - 1);
-    rememberScroll(CONTINUE_FOCUS_KEY, index);
-    return `${CONTINUE_FOCUS_KEY}-tile-${index}`;
-  }, [held, focusAfterRow]);
+    rememberScroll(focusKey, index);
+    return `${focusKey}-tile-${index}`;
+  }, [held, focusAfterRow, focusKey]);
   const onHeldChoice = (choice: HeldChoice) => {
     if (!held) return;
     const { preview, index } = held;
@@ -295,7 +314,7 @@ export const ContinueRow = memo(function ContinueRow({
       leaveContinueWatching({ metaId: preview.id, type: preview.type });
     } else if (choice === 'details') {
       push({ name: 'details', type: preview.type, id: preview.id, preview }, () =>
-        returnTile(preview.id, index),
+        returnTile(preview.id, index, focusKey),
       );
     } else if (library.has(preview.id)) {
       void library.remove(preview.id);
@@ -307,18 +326,74 @@ export const ContinueRow = memo(function ContinueRow({
   return (
     <>
       <Row
-        focusKey={CONTINUE_FOCUS_KEY}
+        focusKey={focusKey}
         scrollKey={items}
         title={t('home.continueWatching')}
         shape="landscape"
+        tag={
+          <button
+            className={styles.seeAll}
+            type="button"
+            tabIndex={-1}
+            onClick={() => {
+              if (!clickCameWithOk()) openGrid();
+            }}
+          >
+            {t('home.seeAll')} ›
+          </button>
+        }
+        onSeeAll={openGrid}
         items={previews}
         extras={extras}
         onItemFocus={onFocus}
         onItemPress={onPress}
         onItemLongPress={onLongPress}
       />
+      {grid && previews.length > 0 && (
+        <Overlay
+          placement="gallery"
+          gallerySection="library"
+          label={t('home.continueWatching')}
+          focusKey={focusKey + '-gallery'}
+          defaultFocusKey={focusKey + '-grid-0'}
+          returnFocusKey={focusKey}
+          onClose={closeGrid}
+        >
+          <h1 className={styles.gridTitle}>{t('home.continueWatching')}</h1>
+          <div className={styles.gridViewport}>
+            <div
+              className={styles.gridTrack}
+              style={{ transform: 'translateY(' + -CONTINUE_PITCH * firstRow + 'px)' }}
+            >
+              {previews.map((preview, i) => (
+                <Tile
+                  key={items[i]!.videoId}
+                  focusKey={focusKey + '-grid-' + i}
+                  index={i}
+                  item={preview}
+                  shape="landscape"
+                  extra={extras[i]!}
+                  left={(i % CONTINUE_COLUMNS) * 556}
+                  top={CONTINUE_PITCH * Math.floor(i / CONTINUE_COLUMNS)}
+                  loadingLabel={t('home.loadingTile')}
+                  onTileFocus={reveal}
+                  onTilePress={() => {
+                    closeGrid();
+                    onPress(preview);
+                  }}
+                  onTileLongPress={() => {
+                    closeGrid();
+                    onLongPress(preview, focusKey);
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        </Overlay>
+      )}
       {held && (
         <Menu
+          cover={{ rows: 4, category: 'Home & discovery' }}
           focusKey="continue-menu"
           title={held.preview.name}
           options={heldOptions(t, held.preview)}

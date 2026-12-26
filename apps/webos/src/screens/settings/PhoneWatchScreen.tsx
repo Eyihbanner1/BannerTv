@@ -50,8 +50,16 @@ export function PhoneWatchScreen() {
     });
   };
   return (
-    <div className={screen.screen}>
-      <h1 className={screen.title}>{t('phoneWatch.receive')}</h1>
+    <div data-choices="5" className={[screen.screen, screen.gallery].filter(Boolean).join(' ')}>
+      <h1 className={screen.pageCover}>
+        {<small>Add-ons & accounts</small>}
+        {t('phoneWatch.receive')}
+      </h1>
+      {!offer && (
+        <div className={screen.slot} data-testid="receive-title">
+          {t('phoneWatch.receive')}
+        </div>
+      )}
       <div aria-live="polite">
         {offer ? (
           matched && title ? (
@@ -88,13 +96,12 @@ export function PhoneWatchScreen() {
           )
         ) : state.status === 'waiting' ? (
           <>
-            <p className={screen.lead}>{t('phoneWatch.receiveHelp')}</p>
-            <h2 className={screen.title}>
+            <h2 data-testid="receive-code" className={screen.slot}>
               {state.session.code.slice(0, 3)} {state.session.code.slice(3)}
             </h2>
           </>
         ) : (
-          <p className={screen.lead}>
+          <p className={screen.slot} role="status">
             {t(
               state.status === 'opening'
                 ? 'phoneWatch.opening'
@@ -105,6 +112,9 @@ export function PhoneWatchScreen() {
           </p>
         )}
       </div>
+      {state.status === 'waiting' && !offer && (
+        <p className={screen.lead}>{t('phoneWatch.receiveHelp')}</p>
+      )}
       <div className={screen.column}>
         {offer || state.status === 'unavailable' || state.status === 'expired' ? (
           <Button

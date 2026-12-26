@@ -53,6 +53,25 @@ const MOVIE_PART_WAY: SeedProgress = {
   duration: 120,
 };
 
+test('Continue watching shows a grid and Back restores the remote row', async ({ page }) => {
+  await mockAddons(page);
+  await seedStreamAddon(page, {
+    progress: [MOVIE_PART_WAY],
+    played: [card('movie', MOVIE, 'Big Buck Bunny')],
+  });
+  await mockPlayback(page);
+  await page.goto(APP_URL);
+  await expectFocus(page, CONTINUE_ROW + '-tile-0');
+  await press(page, 'ArrowRight', CONTINUE_ROW + '-tile-1');
+  await press(page, 'Enter', CONTINUE_ROW + '-grid-0');
+  await expect(page.locator('[data-focus-key="home-continue-grid-0"]')).toBeInViewport({
+    ratio: 1,
+  });
+  await pressBack(page);
+  await expect(page.locator('[data-focus-key="home-continue-grid-0"]')).toHaveCount(0);
+  await expect(page.locator('[data-row-key="home-continue"] [data-focused="true"]')).toHaveCount(1);
+});
+
 /** The first episode watched to the end, with its card naming the second. */
 const EPISODE_FINISHED = {
   progress: [
@@ -727,24 +746,25 @@ test('Back pressed while the addon list is still being read stays in the app', a
 test('a tile the pointer moves onto while Home waits for a card keeps focus', async ({ page }) => {
   const focusKeys = await recordFocus(page);
   const answer = await openWaitingForCard(page);
-  const tile = page.locator(`[data-focus-key="${SERIES_ROW}-tile-2"]`);
+  const tile = page.locator(`[data-focus-key="${FIRST_ROW}-tile-2"]`);
   const box = await tile.boundingBox();
-  if (!box) throw new Error('tile 2 of the second row is not drawn');
+  if (!box) throw new Error('tile 2 of the visible row is not drawn');
+  expect(box.y + 8).toBeLessThan(page.viewportSize()!.height);
   await page.mouse.move(10, 10);
-  // Straight there, crossing nothing; the second row's top edge shows at the bottom of the screen.
+  // Aim straight at a visible non-default poster before the pending row arrives.
   await page.mouse.move(box.x + box.width / 2, box.y + 8);
-  await expectFocus(page, `${SERIES_ROW}-tile-2`);
+  await expectFocus(page, `${FIRST_ROW}-tile-2`);
   // Home's own first focus does not take it away once the wait is over.
   await page.waitForTimeout(500);
-  await expectFocus(page, `${SERIES_ROW}-tile-2`);
-  expect((await focusKeys()).map(([key]) => key)).toEqual([`${SERIES_ROW}-tile-2`]);
+  await expectFocus(page, `${FIRST_ROW}-tile-2`);
+  expect((await focusKeys()).map(([key]) => key)).toEqual([`${FIRST_ROW}-tile-2`]);
 
   answer();
   await expect(page.locator(`[data-focus-key="${CONTINUE_ROW}-tile-0"]`)).toHaveAttribute(
     'aria-label',
     'Big Buck Bunny, 2008',
   );
-  await expectFocus(page, `${SERIES_ROW}-tile-2`);
+  await expectFocus(page, `${FIRST_ROW}-tile-2`);
 });
 
 test('an episode played from a catalog row brings the row in above it, and the focused tile stays in view', async ({

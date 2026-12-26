@@ -30,7 +30,9 @@ import styles from './SourcesSheet.module.css';
 const SHEET = 'player-sources';
 const ORDERS: readonly StreamOrder[] = ['quality', 'fast', 'addon'];
 /** Two lines a row: what the stream is (picture, sound, size), then its addon and release. */
-const ROW_HEIGHT = 100;
+// Row positions and the translation cancelling a newly inserted row must
+// use the same exactly representable step, even under a stationary pointer.
+const ROW_HEIGHT = 93.5;
 const VISIBLE = 4;
 
 /**
@@ -201,7 +203,8 @@ export function SourcesSheet({
         onBack();
         return true;
       }}
-      placement="bottom"
+      placement="drawer"
+      drawerRows={5}
     >
       <div className={styles.view}>
         <div className={styles.header}>
@@ -255,10 +258,19 @@ export function SourcesSheet({
           rows={rows}
           preferred={first}
           remember
-          visible={VISIBLE}
+          visible={Math.min(VISIBLE, Math.max(1, rows.length))}
           rowHeight={ROW_HEIGHT}
           className={styles.list}
         />
+        <Pressable
+          focusKey="player-sources-return"
+          label="Return to player"
+          className={styles.returnToPlayer}
+          focusedClassName={styles.buttonFocused}
+          onPress={onClose}
+        >
+          Return to player
+        </Pressable>
         {boxed && (
           <SheetDetail
             className={styles.box}

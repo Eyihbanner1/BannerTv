@@ -1,8 +1,10 @@
 import { FocusContext, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { type ReactNode, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import { clickCameWithOk } from '../navigation/ok-click';
 import { useBack } from '../navigation/use-back';
+import { GalleryNav } from './GalleryNav';
 import styles from './Overlay.module.css';
 
 interface OverlayProps {
@@ -24,9 +26,12 @@ interface OverlayProps {
    * rises from the bottom and leaves the picture above it clear, and
    * 'banner' is a small card at the top right over a clear screen.
    */
-  placement: 'side' | 'center' | 'bottom' | 'banner';
+  placement: 'side' | 'center' | 'bottom' | 'banner' | 'drawer' | 'choices' | 'gallery';
   /** Whether a pointer click outside closes it. Not for a layer whose closing leaves the screen. */
   closeOnOutsideClick?: boolean;
+  /** Minimum height for a floating player menu. Extra rows may extend it. */
+  drawerRows?: 5 | 6 | 7 | 8;
+  gallerySection?: 'library' | 'discover';
   children: ReactNode;
 }
 
@@ -38,6 +43,7 @@ interface OverlayProps {
  */
 export function Overlay(props: OverlayProps) {
   const { focusKey, label, defaultFocusKey, onClose, placement, children } = props;
+  const { t } = useTranslation();
   const closeOnOutsideClick = props.closeOnOutsideClick ?? true;
   const { ref } = useFocusable<object, HTMLDivElement>({
     focusKey,
@@ -89,9 +95,31 @@ export function Overlay(props: OverlayProps) {
           ref={ref}
           role="dialog"
           aria-modal="true"
+          data-overlay={focusKey}
+          style={
+            placement === 'drawer' && props.drawerRows
+              ? { minHeight: Math.round(166.8 + 93.6 * props.drawerRows) }
+              : undefined
+          }
           aria-label={label}
           className={`${styles.panel} ${styles[placement]}`}
         >
+          {(focusKey === 'player-more' ||
+            focusKey === 'player-episodes' ||
+            focusKey === 'player-sources' ||
+            focusKey === 'player-quality' ||
+            placement === 'gallery') && (
+            <button
+              type="button"
+              tabIndex={-1}
+              className={styles.dismiss}
+              aria-label={t('common.done')}
+              onClick={onOutsideClick}
+            >
+              ×
+            </button>
+          )}
+          {props.gallerySection && <GalleryNav current={props.gallerySection} close={onClose} />}
           {children}
         </div>
       </div>

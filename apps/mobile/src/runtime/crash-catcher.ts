@@ -190,9 +190,9 @@ export function reportNow(): string {
  * Opens Android's share sheet with the report as plain text, titled `title` (the subject an
  * email app takes). False when the phone could not open it, as the web build without sharing.
  */
-export async function shareReport(title: string): Promise<boolean> {
+export async function shareReport(title: string, preview?: string): Promise<boolean> {
   try {
-    await Share.share({ title, message: reportNow() }, { dialogTitle: title });
+    await Share.share({ title, message: preview ?? reportNow() }, { dialogTitle: title });
     return true;
   } catch (error) {
     console.warn('[BannerTV] could not share the report:', String(error));

@@ -55,7 +55,11 @@ function inAppLine(status: ShellStatus, t: TFunction): string {
  * Channel as it is, where BannerTV is in its apps, or fill in the dialog again,
  * for when it was closed without adding the list or the list was removed.
  */
-export function HomebrewUpdates() {
+export function HomebrewUpdates({
+  onArrowPress,
+}: {
+  onArrowPress: (direction: string) => boolean;
+}) {
   const { t } = useTranslation();
   const listSent = useSyncExternalStore(homebrewListSent.subscribe, homebrewListSent.get);
   const [news, setNews] = useState<RepoNews>({ kind: 'none' });
@@ -128,6 +132,8 @@ export function HomebrewUpdates() {
       <Button
         block
         focusKey={BUTTON_KEY}
+        onArrowPress={onArrowPress}
+        onFocus={({ node }) => node.scrollIntoView({ block: 'nearest' })}
         label={t('updates.get')}
         onPress={() => (listSent ? setAsking(true) : open('add-list'))}
       />

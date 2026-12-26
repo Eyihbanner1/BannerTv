@@ -1,3 +1,5 @@
+import { CoverRail } from '../../components/CoverRail';
+import page from '../Screen.module.css';
 import { buildDay, dayStrip, eventState, type SportsDay, type SportsGroup } from '@bannertv/core';
 import {
   doesFocusableExist,
@@ -18,6 +20,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { openSection, push } from '../../app/router';
 import { useScreenFocus } from '../../app/use-screen-focus';
+import { Artwork } from '../../components/Artwork';
 import { Button } from '../../components/Button';
 import { FixtureRow, FixtureRowPlaceholder } from '../../components/FixtureRow';
 import { Pressable } from '../../components/Pressable';
@@ -109,6 +112,24 @@ const DayStrip = memo(function DayStrip({
               label={label}
               className={item === day ? `${styles.day} ${styles.selected}` : styles.day}
               focusedClassName={styles.dayFocused}
+              onArrowPress={(direction) => {
+                // Keep Left and Right paging through dates, Down entering the matches.
+                if (day !== 'live') return true;
+                if (direction === 'down') {
+                  const first = memory.groups[0];
+                  const destination = doesFocusableExist('sports-retry')
+                    ? 'sports-retry'
+                    : first && rowKey(first);
+                  if (!destination || !doesFocusableExist(destination)) return true;
+                  onLeave();
+                  void setFocus(destination);
+                  return false;
+                }
+                const next = index + (direction === 'left' ? -1 : 1);
+                if ((direction !== 'left' && direction !== 'right') || !days[next]) return true;
+                void setFocus(dayKey(next));
+                return false;
+              }}
               onFocus={() => onRest(item)}
               onPress={() => onPick(item)}
             >
@@ -125,7 +146,7 @@ interface GroupRowProps {
   group: SportsGroup;
   near: boolean;
   view: ReturnType<typeof useViewOptions>;
-  onFocusRow: (key: string) => void;
+  onFocusRow: (key: string, index?: number) => void;
 }
 
 const GroupRow = memo(function GroupRow({ group, near, view, onFocusRow }: GroupRowProps) {
@@ -141,7 +162,7 @@ const GroupRow = memo(function GroupRow({ group, near, view, onFocusRow }: Group
     [near, group.events, view, t],
   );
   const key = rowKey(group);
-  const onItemFocus = useCallback(() => onFocusRow(key), [onFocusRow, key]);
+  const onItemFocus = useCallback((index?: number) => onFocusRow(key, index), [onFocusRow, key]);
   const onItemPress = useCallback(
     (index: number) => {
       const event = group.events[index];
@@ -232,7 +253,9 @@ export function SportsScreen() {
   const onLeaveStrip = useCallback(() => window.clearTimeout(restTimer.current), []);
   useEffect(() => () => window.clearTimeout(restTimer.current), []);
 
-  const onFocusRow = useCallback((key: string) => {
+  const [matchIndex, highlight] = useState(0);
+  const onFocusRow = useCallback((key: string, index = 0) => {
+    highlight(index);
     setFocusedRow(key);
     if (canSlide()) slideTrack(trackRef.current, key);
   }, []);
@@ -266,24 +289,46 @@ export function SportsScreen() {
     return true;
   });
 
+  const headline =
+    groups[focusedIndex]?.events[focusedRow ? matchIndex : 0] ?? groups[focusedIndex]?.events[0];
+  const picture =
+    headline?.sources.find((source) => source.background)?.background ??
+    headline?.sources[0]?.poster;
+  const fixtures = day === 'live';
+  const match = headline && fixtureText(t, headline, eventState(headline, view), { now: view.now });
   let body;
   if (groups.length > 0) {
     body = (
-      <div className={styles.rows}>
-        <div ref={trackRef} className={styles.track}>
-          {groups.map((group, index) => (
-            // A new day's rows are new rows, even for a competition on both days:
-            // they start at their first tiles.
-            <GroupRow
-              key={`${day}|${group.key}`}
-              group={group}
-              near={Math.abs(index - focusedIndex) <= ROWS_AROUND}
-              view={view}
-              onFocusRow={onFocusRow}
-            />
-          ))}
+      <>
+        {!fixtures && headline && match && (
+          <div className={styles.feature}>
+            {picture && <Artwork key={picture} src={picture} className={styles.image} />}
+            <div className={styles.tint} />
+            <div className={styles.headline}>
+              <p>
+                {match.live && <strong>{t('sports.liveNowLabel')}</strong>} {match.competition}
+              </p>
+              <h2>{match.lines.join(' – ')}</h2>
+              <p>{[match.when, match.sources].filter(Boolean).join(' · ')}</p>
+            </div>
+          </div>
+        )}
+        <div className={styles.rows}>
+          <div ref={trackRef} className={styles.track}>
+            {groups.map((group, index) => (
+              // A new day's rows are new rows, even for a competition on both days:
+              // they start at their first tiles.
+              <GroupRow
+                key={`${day}|${group.key}`}
+                group={group}
+                near={Math.abs(index - focusedIndex) <= ROWS_AROUND}
+                view={view}
+                onFocusRow={onFocusRow}
+              />
+            ))}
+          </div>
         </div>
-      </div>
+      </>
     );
   } else if (feed.loading || !sports.ready) {
     body = <p className={styles.message}>{t('sports.loading')}</p>;
@@ -296,7 +341,21 @@ export function SportsScreen() {
   }
 
   return (
-    <div className={styles.screen}>
+    <div className={styles.screen} data-fixtures={fixtures || undefined}>
+      {fixtures && (
+        <div className={page.sideCover}>
+          <CoverRail />
+          {picture && <Artwork key={picture} src={picture} className={styles.fixtureArt} />}
+          <small>Library &amp; sports</small>Fixtures &amp; reminders
+          {match && (
+            <p className={styles.fixtureStatus}>
+              {[match.competition, match.lines.join(' – '), match.when, match.sources]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+          )}
+        </div>
+      )}
       <div className={styles.header}>
         <h1 className={styles.title}>{t('rail.sports')}</h1>
         <DayStrip

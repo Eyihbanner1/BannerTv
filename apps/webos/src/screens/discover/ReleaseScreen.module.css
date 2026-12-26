@@ -325,3 +325,291 @@
   color: var(--bt-text);
   background: var(--bt-action-focused);
 }
+
+.brands {
+  justify-content: space-between;
+}
+.brands .chip {
+  flex: 1;
+  padding: 15px 8px;
+  text-align: center;
+  font-weight: 700;
+  border-radius: 13px;
+}
+.brands .chip:first-child {
+  flex: none;
+  padding: 15px 18px;
+}
+.back,
+.shade {
+  height: 198px;
+  top: 420px;
+}
+.back {
+  width: calc(100% - var(--bt-content-inset) - var(--bt-safe-x));
+}
+.shade {
+  background: linear-gradient(
+    90deg,
+    rgba(16, 12, 28, 0.98) 0%,
+    rgba(16, 12, 28, 0.72) 39%,
+    rgba(16, 12, 28, 0.08) 86%
+  );
+}
+.summary {
+  padding-left: 30px;
+}
+.tabs .chip {
+  border-radius: 0;
+  background: transparent;
+}
+.tabs .chip.focus {
+  color: var(--bt-on-focus);
+  border-radius: 20px;
+  background: var(--bt-focus-fill);
+}
+
+.header[data-browse] {
+  position: relative;
+  height: 65px;
+  margin: 25px 0 0 -1px;
+  width: 1639px;
+}
+.header[data-browse] h1 {
+  width: 100%;
+  line-height: 65px;
+}
+.header[data-browse] .flex {
+  position: absolute;
+  right: 0;
+  top: 4px;
+}
+.header[data-browse] + .tabs {
+  height: 50px;
+}
+
+.screen[data-collection] {
+  left: 668px;
+  width: 968px;
+  overflow: visible;
+  --bt-safe-x: 0px;
+  --bt-content-inset: 0px;
+}
+.screen[data-collection] .inner {
+  left: 0;
+  right: 0;
+  top: 155px;
+}
+.screen[data-collection] .header h1 {
+  font-size: 39px;
+}
+.screen[data-collection] .tabs {
+  flex-wrap: wrap;
+  height: auto;
+  margin: 12px 0;
+}
+.screen[data-collection] .tabs .chip {
+  padding: 10px 14px;
+  margin: 0 6px 5px 0;
+  font-size: 22px;
+}
+.screen[data-collection] .brands .chip {
+  min-width: 0;
+  flex: 1;
+  padding: 16px 6px;
+  margin-right: 8px;
+  text-align: center;
+  font-size: 21px;
+  white-space: normal;
+}
+.screen[data-collection] .filters .chip {
+  font-size: 21px;
+  padding: 8px 13px;
+  min-width: 0;
+}
+.screen[data-collection] .back,
+.screen[data-collection] .shade {
+  width: 100%;
+  top: 510px;
+  height: 155px;
+}
+.screen[data-collection] .summary {
+  top: 371px;
+  left: 22px;
+  width: 920px;
+}
+.screen[data-collection] .summary h2 {
+  font-size: 36px;
+}
+.screen[data-collection] .summary p {
+  font-size: 22px;
+  max-width: 900px;
+  line-height: 1.24;
+}
+.screen[data-collection] .shelf {
+  top: 519px;
+  max-width: 100%;
+}
+.screen[data-collection] .shelf h3 {
+  font-size: 26px;
+}
+.screen[data-collection] .cards {
+  top: 591px;
+}
+.screen[data-collection] .poster {
+  height: 178px;
+}
+.screen[data-collection] .poster strong {
+  font-size: 18px;
+  top: 72px;
+  left: 10px;
+}
+.screen[data-collection] .tile b,
+.screen[data-collection] .tile small {
+  font-size: 19px;
+}
+.screen[data-collection] .footer {
+  max-width: 100%;
+  font-size: 20px;
+  top: 829px;
+}
+.screen[data-collection] .explain {
+  display: block;
+  max-width: 460px;
+  white-space: normal;
+  font-size: 19px;
+}
+
+/* Show the featured title inside the collection cover. The right column
+   retains the catalogue, pagination and all regional filters. */
+.screen[data-network] .inner {
+  top: 128px;
+}
+.screen[data-network] .tabs {
+  margin: 11.95px 0 0;
+  justify-content: space-between;
+}
+.screen[data-network] .tabs .chip {
+  margin: 0;
+  padding: 10px 8px;
+  font-size: 21px;
+}
+.screen[data-network] .tabs .chip:nth-child(-n + 3) {
+  width: 100%;
+  height: 87.6px;
+  margin: 0 0 12px;
+  display: flex;
+  align-items: center;
+  padding: 0 28px;
+  background: var(--bt-chip);
+  border-radius: 18px;
+  font-size: 29px;
+}
+.screen[data-network] .tabs .chip.focus {
+  background: var(--bt-focus-fill);
+}
+.screen[data-network] .back,
+.screen[data-network] .shade {
+  top: 157px;
+  left: -752px;
+  width: 671px;
+  height: 634px;
+  border-radius: 28px 28px 0 0;
+}
+.screen[data-network] .shade {
+  background: linear-gradient(180deg, transparent 10%, rgba(16, 12, 28, 0.91) 57%, #1b1529);
+}
+.screen[data-network] .summary {
+  top: 356px;
+  left: -715px;
+  width: 598px;
+  padding-left: 0;
+}
+.screen[data-network] .summary p {
+  -webkit-line-clamp: 5;
+}
+.screen[data-network] .shelf {
+  top: 568px;
+  height: 61px;
+}
+.screen[data-network] .cards {
+  top: 637px;
+}
+.screen[data-network] .poster {
+  height: 158px;
+}
+.screen[data-network] .footer {
+  top: 865px;
+}
+
+/* Personal releases keep the same paging and title actions as Discover. */
+.screen[data-personal] .back,
+.screen[data-personal] .shade {
+  top: 157px;
+  left: -752px;
+  width: 671px;
+  height: 640px;
+  border-radius: 28px 28px 0 0;
+}
+.screen[data-personal] .shade {
+  background: linear-gradient(180deg, transparent, #171123);
+}
+.screen[data-personal] .summary {
+  top: 378px;
+  left: -723px;
+  width: 610px;
+  padding-left: 0;
+}
+.screen[data-personal] .summary p {
+  -webkit-line-clamp: 4;
+}
+.screen[data-personal] .shelf {
+  top: 169px;
+  height: 59px;
+}
+.screen[data-personal] .shelf h3 {
+  display: none;
+}
+.screen[data-personal] .cards {
+  top: 237.4px;
+  display: block;
+}
+.screen[data-personal] .tile {
+  display: flex;
+  width: 100%;
+  height: 87.6px;
+  align-items: center;
+  padding: 0 28px;
+  margin: 0 0 12px;
+  border-radius: 19px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.screen[data-personal] .tile.active {
+  box-shadow: inset 0 0 0 3px var(--bt-focus);
+  background: #37294c;
+}
+.screen[data-personal] .poster {
+  width: 47px;
+  height: 64px;
+  margin-right: 20px;
+  flex: none;
+  overflow: hidden;
+}
+.screen[data-personal] .poster img {
+  border-radius: 8px;
+}
+.screen[data-personal] .poster > :not(img) {
+  display: none;
+}
+.screen[data-personal] .tile b {
+  margin: 0;
+  font-size: 29px;
+}
+.screen[data-personal] .tile small {
+  margin-left: auto;
+  padding-left: 16px;
+  font-size: 25px;
+}
+.screen[data-personal] .footer {
+  top: 842px;
+}

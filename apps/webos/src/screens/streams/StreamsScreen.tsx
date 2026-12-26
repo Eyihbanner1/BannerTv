@@ -13,6 +13,8 @@ import {
 import { useTranslation } from 'react-i18next';
 import { type EventPlay, type PlayerRoute, replace, topRoute } from '../../app/router';
 import { useScreenFocus } from '../../app/use-screen-focus';
+import { Artwork } from '../../components/Artwork';
+import { artworkUrl } from '../../components/artwork-size';
 import { Button } from '../../components/Button';
 import { Menu } from '../../components/Menu';
 import { addonClient, addonNames } from '../../data/addons';
@@ -183,9 +185,21 @@ export function StreamsScreen(props: StreamsScreenProps) {
 
   return (
     <section className={styles.screen} aria-label={t('streams.title')}>
+      {item && (
+        <aside className={styles.cover}>
+          <Artwork
+            src={artworkUrl(item.poster, 'posterTile')}
+            retrySrc={item.poster}
+            className={styles.poster}
+            fallback={<div className={styles.poster} />}
+          />
+          <h2>{item.name}</h2>
+          <p>{[item.releaseInfo, item.runtime].filter(Boolean).join(' · ')}</p>
+        </aside>
+      )}
       <div className={styles.header}>
         <div className={styles.heading}>
-          <h1 className={styles.name}>{item?.name ?? t('streams.title')}</h1>
+          <h1 className={styles.name}>{t('streams.chooseStream')}</h1>
           {episode && (
             <p className={styles.episode}>
               {[
@@ -217,7 +231,7 @@ export function StreamsScreen(props: StreamsScreenProps) {
       </div>
       {note && <p className={styles.note}>{note}</p>}
       <FocusContext.Provider value={focusKey}>
-        <div ref={ref} className={styles.list}>
+        <div ref={ref} className={item ? styles.posterList : styles.list}>
           {entries.length === 0 && state.settled && (
             <p className={styles.empty}>{t('streams.none')}</p>
           )}
@@ -231,6 +245,7 @@ export function StreamsScreen(props: StreamsScreenProps) {
       </FocusContext.Provider>
       {sorting && (
         <Menu
+          cover={{ rows: 4, category: 'Titles & sources' }}
           focusKey="streams-order"
           title={t('streams.sortTitle')}
           options={ORDERS.map((value) => ({ value, label: t(`streams.order.${value}`) }))}

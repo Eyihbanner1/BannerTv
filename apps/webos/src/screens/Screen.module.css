@@ -28,3 +28,160 @@
 .column {
   width: 640px;
 }
+
+/* Secondary pages share the same cover and action column as option menus. */
+.gallery {
+  padding: 157px 100px 66px 668px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: radial-gradient(ellipse at 75% 0%, #2d203e, #0a0812 65%);
+}
+.gallery .pageCover {
+  position: absolute;
+  left: -84px;
+  top: 157px;
+  width: 671px;
+  height: 857px;
+  margin: 0;
+  padding: 40px;
+  border-radius: 28px;
+  background:
+    linear-gradient(0deg, #110c1e, transparent 85%),
+    radial-gradient(ellipse at 70% 25%, #533977, #211930 65%, #151120);
+  display: flex;
+  justify-content: flex-end;
+  flex-direction: column;
+  font: 700 59px/1.13 var(--bt-font);
+}
+.pageCover small {
+  font: 700 24px/1.3 var(--bt-font);
+  color: #ddcaff;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  margin-bottom: 18px;
+}
+.gallery .column {
+  width: 100%;
+}
+.gallery .column > [role='button'] {
+  min-height: 88px;
+  margin-bottom: 12px;
+  padding-left: 28px;
+  border-radius: 16px;
+  font-size: 28px;
+}
+.gallery .column > [data-focused='true'] {
+  transform: none;
+}
+.gallery > .lead {
+  font-size: 24px;
+  margin-bottom: 22px;
+}
+.gallery > * {
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+/* Reserve a consistent start for each list even when an account or profile
+   has fewer actions. Explanations stay below the choices. */
+.gallery[data-choices] {
+  justify-content: flex-start;
+  padding-top: var(--choices-top);
+}
+.gallery[data-choices='2'] {
+  --choices-top: 492px;
+}
+.gallery[data-choices='5'] {
+  --choices-top: 342.6px;
+}
+.gallery[data-choices='6'] {
+  --choices-top: 292.8px;
+}
+.gallery[data-choices='8'] {
+  --choices-top: 193.2px;
+}
+.gallery[data-choices] > .lead {
+  order: 4;
+  margin: 18px 0 0;
+  max-width: 968px;
+}
+.gallery[data-choices] .column > [role='button'],
+.gallery .slot {
+  display: flex;
+  align-items: center;
+  height: 87.6px;
+  min-height: 87.6px;
+  width: 100%;
+  padding: 0 30px;
+  margin: 0 0 12px;
+  font: 600 30px/1.12 var(--bt-font);
+  border-radius: 19px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.gallery[data-choices] .column > [data-focused='true'] {
+  background: #37294c;
+  box-shadow: inset 0 0 0 3px var(--bt-focus);
+  color: var(--bt-text);
+}
+.gallery[data-choices] .column > [role='button']:not([data-focused='true']) {
+  color: var(--bt-text);
+}
+.gallery .slot {
+  color: var(--bt-text);
+  font-size: 27px;
+}
+.gallery .slot > span {
+  color: var(--bt-text-muted);
+  margin-left: auto;
+}
+.gallery .slot:first-child {
+  background: #37294c;
+}
+
+.sideCover {
+  position: absolute;
+  top: 157px;
+  left: -752px;
+  width: 671px;
+  height: 857px;
+  border-radius: 28px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: radial-gradient(ellipse at top right, #493467, #110c1d);
+  padding: 40px;
+  font: 700 59px/1.13 var(--bt-font);
+  color: var(--bt-text);
+}
+.sideCover small {
+  color: #ddcaff;
+  letter-spacing: 3px;
+  font: 700 24px/1.3 var(--bt-font);
+  text-transform: uppercase;
+  margin-bottom: 18px;
+}
+
+.calendarArt {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 80%;
+  overflow: hidden;
+}
+.calendarArt img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.calendarArt:after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, transparent 24%, #180f25);
+}

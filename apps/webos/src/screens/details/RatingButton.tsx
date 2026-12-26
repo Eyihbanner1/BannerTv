@@ -1,3 +1,4 @@
+import { doesFocusableExist, setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { titleKey } from '@bannertv/core';
 import type { MetaPreview } from '@bannertv/protocol';
 import { useState, useSyncExternalStore } from 'react';
@@ -19,10 +20,16 @@ export function RatingButton({ item, onFocus }: { item: MetaPreview; onFocus: ()
         focusKey="details-rate"
         label={t(`recommendations.${reaction ?? 'rate'}`)}
         onFocus={onFocus}
+        onArrowPress={(direction) => {
+          if (direction !== 'right' || !doesFocusableExist('details-episodes')) return true;
+          void setFocus('details-episodes');
+          return false;
+        }}
         onPress={() => setOpen(true)}
       />
       {open && (
         <Menu
+          cover={{ rows: 4, src: item.background ?? item.poster, category: 'Titles & sources' }}
           focusKey="details-rating"
           title={t('recommendations.rateTitle')}
           options={[

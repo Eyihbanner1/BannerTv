@@ -1,5 +1,6 @@
 import type { InstalledAddon } from '@bannertv/core';
-import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
+import { support, useSourceCheck } from './use-source-check';
+import { doesFocusableExist, setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/Button';
@@ -28,6 +29,7 @@ export function InstallDialog(props: InstallDialogProps) {
   const { returnFocusKey, focusAfterInstall, onInstalled, onClose } = props;
   const { t } = useTranslation();
   const [address, setAddress] = useState('');
+  const { check, preview } = useSourceCheck(address);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [received, setReceived] = useState(false);
@@ -94,15 +96,25 @@ export function InstallDialog(props: InstallDialogProps) {
       defaultFocusKey="install-field"
       returnFocusKey={() => installed.current ?? returnFocusKey}
       onClose={onClose}
-      placement="center"
+      placement="gallery"
     >
-      <h2 className={styles.dialogTitle}>{t('addons.installTitle')}</h2>
-      <p className={styles.dialogLead}>{t('addons.installLead')}</p>
+      <div className={styles.installCover}>
+        <small>Add-ons &amp; accounts</small>
+        <h2 className={styles.dialogTitle}>{t('addons.installTitle')}</h2>
+        <p className={styles.dialogLead}>{t('addons.installLead')}</p>
+      </div>
       <div className={styles.installBody}>
         <div className={styles.installMain}>
           <TextField
             focusKey="install-field"
             type="url"
+            onArrowPress={(direction) => {
+              if (direction === 'right' && doesFocusableExist('install-phone-retry')) {
+                void setFocus('install-phone-retry');
+                return false;
+              }
+              return true;
+            }}
             label={t('addons.addressLabel')}
             placeholder={t('addons.addressPlaceholder')}
             value={address}
@@ -112,8 +124,30 @@ export function InstallDialog(props: InstallDialogProps) {
             }}
             onSubmit={install}
           />
+          {PAIR_SERVICE && (
+            <div className={styles.sourceLine} data-testid="install-phone">
+              Add with phone<span>Scan the QR code on the left</span>
+            </div>
+          )}
+          <Button
+            block
+            focusKey="install-check"
+            label={preview?.pending ? 'Checking…' : 'Check source'}
+            onPress={() => {
+              if (!working) {
+                setError(null);
+                void check();
+              }
+            }}
+          />
+          <div className={styles.sourceLine} data-testid="install-catalogues">
+            Catalogues<span>{support(preview?.catalogues)}</span>
+          </div>
+          <div className={styles.sourceLine}>
+            Streams<span>{support(preview?.streams)}</span>
+          </div>
           <p className={error && !working ? styles.error : styles.status} role="status">
-            {status}
+            {status ?? preview?.issue ?? preview?.name}
           </p>
           <div className={styles.dialogActions}>
             <Button

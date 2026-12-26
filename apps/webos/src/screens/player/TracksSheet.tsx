@@ -1,3 +1,4 @@
+import { choiceArrows } from './choice-arrows';
 import { languageKey, languageName, numberBySource, type StreamEntry } from '@bannertv/core';
 import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
@@ -512,7 +513,7 @@ export function TracksSheet(props: TracksSheetProps) {
       <Pane
         focusKey={`${SHEET}-versions-view`}
         preferred={rows.find((row) => row.selected)?.focusKey ?? rows[0]?.focusKey}
-        className={styles.view}
+        className={styles.compactView}
       >
         {backRow(title, status)}
         {rows.length > 0 ? (
@@ -522,7 +523,7 @@ export function TracksSheet(props: TracksSheetProps) {
               rows={rows}
               preferred={rows.find((row) => row.selected)?.focusKey ?? rows[0]!.focusKey}
               remember={false}
-              visible={VERSIONS_VISIBLE}
+              visible={Math.min(VERSIONS_VISIBLE, rows.length)}
               rowHeight={TALL_ROW}
               className={styles.versionList}
             />
@@ -670,6 +671,7 @@ export function TracksSheet(props: TracksSheetProps) {
             {subtitles.canMatch && (
               <Pressable
                 focusKey={`${SHEET}-timing-match`}
+                onArrowPress={choiceArrows}
                 label={t('player.matchLine')}
                 className={styles.step}
                 focusedClassName={styles.stepFocused}
@@ -683,6 +685,7 @@ export function TracksSheet(props: TracksSheetProps) {
               return (
                 <Pressable
                   key={step}
+                  onArrowPress={choiceArrows}
                   focusKey={`${SHEET}-timing-${step < 0 ? 'm' : 'p'}${size.replace('.', '')}`}
                   label={t(step < 0 ? 'player.earlierBy' : 'player.laterBy', { amount: size })}
                   className={styles.step}
@@ -695,6 +698,7 @@ export function TracksSheet(props: TracksSheetProps) {
             })}
             <Pressable
               focusKey={`${SHEET}-timing-reset`}
+              onArrowPress={choiceArrows}
               label={t('player.timingReset')}
               className={`${styles.step} ${styles.resetStep}`}
               focusedClassName={styles.stepFocused}
@@ -705,6 +709,7 @@ export function TracksSheet(props: TracksSheetProps) {
             {lastMatch && (
               <Pressable
                 focusKey={`${SHEET}-timing-undo`}
+                onArrowPress={choiceArrows}
                 label={t('player.matchUndo')}
                 className={styles.step}
                 focusedClassName={styles.stepFocused}
@@ -728,6 +733,7 @@ export function TracksSheet(props: TracksSheetProps) {
                 return (
                   <Pressable
                     key={name}
+                    onArrowPress={choiceArrows}
                     focusKey={`${SHEET}-drift-${name}`}
                     label={on ? `${t(label)}, ${t('player.driftChosen')}` : t(label)}
                     className={on ? `${styles.step} ${styles.stepOn}` : styles.step}
@@ -766,7 +772,7 @@ export function TracksSheet(props: TracksSheetProps) {
       <Pane
         focusKey={`${SHEET}-style-view`}
         preferred={`${SHEET}-style-choices`}
-        className={styles.view}
+        className={styles.compactView}
       >
         {backRow(t('player.style'))}
         <SubtitleStyleChoices focusKey={`${SHEET}-style-choices`} />
@@ -796,7 +802,8 @@ export function TracksSheet(props: TracksSheetProps) {
       returnFocusKey={props.returnFocusKey}
       onClose={props.onClose}
       onBack={back}
-      placement={view === 'main' ? 'side' : 'bottom'}
+      placement={view === 'main' ? 'side' : 'drawer'}
+      drawerRows={view === 'timing' ? 8 : view === 'versions' ? 6 : 5}
     >
       {/* Each view's choices register afresh: a focusable keeps the key it was first given. */}
       <Fragment key={view}>{content}</Fragment>

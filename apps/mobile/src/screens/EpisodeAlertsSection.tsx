@@ -1,13 +1,14 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { canNotify } from '../data/match-reminders';
+import { Linking, StyleSheet, Switch, Text, View } from 'react-native';
 import {
   allowEpisodeAlerts,
   episodeAlertsOn,
   episodeAlertsPermitted,
 } from '../data/episode-alerts';
-import { ListRow } from '../ui/Button';
+import { ListRow, usePageActions } from '../ui/Button';
 import { colors, radius, space, type } from '../ui/theme';
 
 /**
@@ -18,6 +19,7 @@ import { colors, radius, space, type } from '../ui/theme';
  * has its own switch, kept on this phone.
  */
 export function EpisodeAlertsSection() {
+  const page = usePageActions();
   const { t } = useTranslation();
   const on = useSyncExternalStore(episodeAlertsOn.subscribe, episodeAlertsOn.get);
   const [denied, setDenied] = useState(false);
@@ -56,10 +58,12 @@ export function EpisodeAlertsSection() {
 
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle} accessibilityRole="header">
-        {t('phone.episodeAlerts.section')}
-      </Text>
-      <View style={styles.sectionBody}>
+      {!page && (
+        <Text style={styles.sectionTitle} accessibilityRole="header">
+          {t('phone.episodeAlerts.section')}
+        </Text>
+      )}
+      <View style={page ? { gap: 7 } : styles.sectionBody}>
         <ListRow
           title={title}
           onPress={() => change(!on)}
@@ -75,6 +79,32 @@ export function EpisodeAlertsSection() {
             />
           }
         />
+        {page && (
+          <>
+            <ListRow
+              title="Match reminders"
+              detail={
+                canNotify
+                  ? 'Choose Remind me on a match before kick-off.'
+                  : 'Available in the phone app.'
+              }
+            />
+            {canNotify ? (
+              <ListRow
+                title="Notification permissions"
+                detail="Open system settings"
+                onPress={() => {
+                  void Linking.openSettings().catch(() => setDenied(true));
+                }}
+              />
+            ) : (
+              <ListRow
+                title="Notification permissions"
+                detail="Managed by the phone’s system settings."
+              />
+            )}
+          </>
+        )}
       </View>
       <Text style={styles.note}>{t('phone.episodeAlerts.lead')}</Text>
       {denied ? (

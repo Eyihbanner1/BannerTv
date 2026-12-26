@@ -1,3 +1,6 @@
+import { Artwork } from '../../components/Artwork';
+import { CoverRail } from '../../components/CoverRail';
+import page from '../Screen.module.css';
 import {
   watchNext,
   type WatchTaste,
@@ -28,6 +31,8 @@ import {
 } from '../../data/library-cards';
 import { playedVideos, progress } from '../../data/playback';
 import { isKidsProfile } from '../../data/profiles';
+import { ContinueRow, useContinueItems } from '../home/ContinueRow';
+import { GRID_COLUMNS } from '../discover/grid-nav';
 import { PosterGrid } from '../discover/PosterGrid';
 import { openDetails } from '../home/Hero';
 import { CalendarList } from './CalendarList';
@@ -132,9 +137,12 @@ export function LibraryScreen() {
     // `version` changes with any of the stores read here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [choice, version, choosing, taste, live]);
+  const continuing = useContinueItems();
   const state: PagerState = { items, status: 'done' };
   // The calendar is drawn once every followed title has answered, so its rows
   // do not move under the remote.
+  const feature = calendar.days[0]?.entries[0]?.title;
+  const cover = feature?.background ?? feature?.poster;
   const calendarReady = showCalendar && !calendar.loading;
   const hasRows = showCalendar ? calendarReady && calendar.days.length > 0 : items.length > 0;
   // The grid picks its remembered tile, or the nearest one drawn. A tile
@@ -170,10 +178,24 @@ export function LibraryScreen() {
   ];
 
   return (
-    <div className={discover.screen}>
+    <div className={discover.screen} data-calendar={showCalendar || undefined}>
+      {showCalendar && (
+        <div className={page.sideCover}>
+          <CoverRail />
+          {cover && (
+            <div className={page.calendarArt}>
+              <Artwork src={cover} key={cover} />
+            </div>
+          )}
+          <small>Library &amp; sports</small>
+          {t('calendar.show')}
+        </div>
+      )}
       <FocusContext.Provider value={focusKey}>
         <div ref={ref} className={discover.libraryHeader}>
-          <h1 className={discover.title}>{t('rail.library')}</h1>
+          <h1 className={discover.title} data-compact={show === 'list' || undefined}>
+            {t('rail.library')}
+          </h1>
           <div className={discover.tabs}>
             {showOptions
               .filter((option) => option.value !== 'next' || choosing)
@@ -208,6 +230,7 @@ export function LibraryScreen() {
           <div className={discover.libraryFilters}>
             <Picker
               focusKey="library-kind"
+              cover={{ category: 'Library', rows: 6 }}
               appearance="chip"
               label={t('library.kind')}
               options={kindOptions}
@@ -267,6 +290,20 @@ export function LibraryScreen() {
           onFocusTile={onGridFocus}
         />
       )}
+      {loaded &&
+        choice.show === 'list' &&
+        choice.kind === 'all' &&
+        items.length <= GRID_COLUMNS &&
+        !!continuing?.length && (
+          <div className={discover.continuing}>
+            <ContinueRow
+              focusKey="library-continue"
+              items={continuing}
+              onItemFocus={() => undefined}
+              focusAfterRow={() => (items.length ? 'discover-grid' : 'library-show')}
+            />
+          </div>
+        )}
     </div>
   );
 }

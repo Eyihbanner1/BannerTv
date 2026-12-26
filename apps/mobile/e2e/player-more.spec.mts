@@ -275,3 +275,43 @@ test('Start over from Player tools seeks within the current episode and keeps it
   expect(await videoValue(page, 'paused')).toBe(1);
   expect(errors).toEqual([]);
 });
+
+test('switching a paused episode to 720p holds its clock before Play', async ({ page }) => {
+  const errors = watchErrors(page);
+  await mockAddons(page);
+  await seedStreamAddon(page, {});
+  const playback = await mockPlayback(page, {
+    streams: {
+      [SERIES + ':1:1']: [
+        ...LONG,
+        {
+          name: 'Test Streams\n720p',
+          description: 'Open Movie 720p WEB-DL x264',
+          path: '/movie-720p.webm',
+        },
+      ],
+    },
+  });
+  await openApp(page);
+  await playFirstEpisode(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  const pause = page.getByRole('button', { name: 'Pause', exact: true });
+  if (!(await pause.isVisible())) await page.mouse.click(422, 100);
+  await pause.click();
+  await page
+    .locator('video')
+    .first()
+    .evaluate((v: HTMLVideoElement) => {
+      v.currentTime = 19;
+    });
+  await expect.poll(() => videoValue(page, 'currentTime')).toBeCloseTo(19, 0);
+  await page.getByRole('button', { name: /^Quality, 1080p/ }).click();
+  await panel(page).getByText('720p', { exact: true }).click();
+  await expect.poll(() => playback.media).toContain('/movie-720p.webm');
+  await expect(page.getByRole('button', { name: /^Quality, 720p/ })).toBeVisible();
+  await expect.poll(() => videoValue(page, 'paused')).toBe(1);
+  await expect.poll(() => videoValue(page, 'currentTime')).toBeCloseTo(19, 0);
+  await page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect.poll(() => videoValue(page, 'currentTime')).toBeGreaterThan(19.5);
+  expect(errors).toEqual([]);
+});

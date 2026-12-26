@@ -40,12 +40,11 @@ import { BackRow, ChoiceHeading, ChoiceRow } from './ChoiceRow';
 import { useSubtitleStyle } from './SubtitleStyle';
 
 /** What the panel shows: the three columns, or one of the chosen language's settings. */
-type PanelView = 'main' | 'versions' | 'timing';
-
-/** Narrower than this, the three columns stack: a phone held upright. */
-const COLUMNS_FROM = 600;
+export type PanelView = 'main' | 'versions' | 'timing';
 
 export interface TracksPanelProps {
+  view: PanelView;
+  setView: (view: PanelView) => void;
   subtitles: Subtitles;
   /** The stream playing, whose release name the versions are matched against. */
   entry: StreamEntry | null;
@@ -62,19 +61,14 @@ export interface TracksPanelProps {
   clock: () => MatchClock | null;
 }
 
-/**
- * The player's audio and subtitles, as the TV's sheet has them: three columns side by side
- * (the audio, the subtitle languages, and the chosen language's settings: its version, its
- * timing and how subtitles look), stacked when the phone is held upright. A language starts
- * on its best version; its versions, each on two lines with what is known of it, and its
- * timing are one step in, with Back to the columns. Rows keep their places while the panel is
- * open, as more addons answer. Mount it only while open, so each opening starts afresh.
- */
+/** Keep the language order stable as more add-ons answer, including across tabs. */
 export function TracksPanel(props: TracksPanelProps) {
   const { subtitles } = props;
   const { t } = useTranslation();
-  const { width } = useWindowDimensions();
-  const [view, setView] = useState<PanelView>('main');
+  const { width, height } = useWindowDimensions();
+  const tabs = width > height && width >= 700;
+  const [audioTab, showAudio] = useState(false);
+  const { view, setView } = props;
   // The language last chosen comes first, as it was when the panel opened.
   const [firstLanguage] = useState(() => preferences.get().subtitleLanguage);
   // Languages and versions keep the places they had when first shown, across views too.
@@ -153,20 +147,20 @@ export function TracksPanel(props: TracksPanelProps) {
     colour: t(`player.styleColourInline.${look.colour}`),
   });
 
-  // Side by side, each column scrolls on its own; stacked, the whole panel scrolls.
-  const wide = width >= COLUMNS_FROM;
-  const List = wide ? ScrollView : View;
-  const column = wide ? styles.column : undefined;
   const audio = (
-    <View style={column}>
-      <ChoiceHeading>{t('phone.audio')}</ChoiceHeading>
-      <AudioChoices rows={props.audioRows} scroll={wide} />
+    <View>
+      {!tabs && <ChoiceHeading>{t('phone.audio')}</ChoiceHeading>}
+      <AudioChoices rows={props.audioRows} scroll={false} />
     </View>
   );
   const languages = (
-    <View style={column}>
-      <ChoiceHeading {...(status ? { aside: status } : {})}>{t('phone.subtitles')}</ChoiceHeading>
-      <List>
+    <View>
+      {!tabs ? (
+        <ChoiceHeading {...(status ? { aside: status } : {})}>{t('phone.subtitles')}</ChoiceHeading>
+      ) : status ? (
+        <Text style={styles.note}>{status}</Text>
+      ) : null}
+      <View>
         <ChoiceRow
           label={t('phone.subtitlesOff')}
           selected={choice === null}
@@ -184,17 +178,17 @@ export function TracksPanel(props: TracksPanelProps) {
         {groups.length === 0 && !status ? (
           <Text style={styles.note}>{t('player.noSubtitles')}</Text>
         ) : null}
-      </List>
+      </View>
     </View>
   );
   const settings = (
-    <View style={wide ? [styles.column, styles.settings] : undefined}>
+    <View>
       <ChoiceHeading>
         {chosenGroup
           ? t('player.languageSubtitles', { language: chosenGroup.name })
           : t('player.subtitleSettings')}
       </ChoiceHeading>
-      <List>
+      <View>
         {chosen && chosenGroup ? (
           <ChoiceRow
             label={t('player.version')}
@@ -221,25 +215,37 @@ export function TracksPanel(props: TracksPanelProps) {
             onPress={props.onStyle}
           />
         ) : null}
-      </List>
+      </View>
     </View>
   );
 
-  if (!wide) {
-    return (
-      <ScrollView contentContainerStyle={styles.stack}>
-        {languages}
-        {settings}
-        {audio}
-      </ScrollView>
-    );
-  }
   return (
-    <View style={styles.columns}>
-      {audio}
-      {languages}
-      <View style={styles.divider} />
-      {settings}
+    <View style={styles.root}>
+      {tabs && (
+        <View style={styles.tabs}>
+          {[false, true].map((isAudio) => (
+            <Pressable
+              key={String(isAudio)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isAudio === audioTab }}
+              onPress={() => showAudio(isAudio)}
+              style={[styles.tab, isAudio === audioTab && styles.activeTab]}
+            >
+              <Text style={styles.tabLabel}>
+                {isAudio ? t('phone.audio') : t('phone.subtitles')}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
+      <ScrollView
+        key={tabs && audioTab ? 'audio' : 'subtitles'}
+        contentContainerStyle={styles.stack}
+      >
+        {(!tabs || !audioTab) && languages}
+        {(!tabs || !audioTab) && settings}
+        {(!tabs || audioTab) && audio}
+      </ScrollView>
     </View>
   );
 }
@@ -529,10 +535,10 @@ function TimingChoices({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  columns: { flex: 1, flexDirection: 'row', gap: space.l },
-  column: { flex: 1 },
-  settings: { flex: 1.25 },
-  divider: { width: 1, marginVertical: space.s, backgroundColor: 'rgba(241, 237, 255, 0.12)' },
+  tabs: { flexDirection: 'row', gap: space.l },
+  tab: { minHeight: 44, justifyContent: 'center' },
+  activeTab: { borderBottomWidth: 2, borderColor: colors.prismTop },
+  tabLabel: { ...type.label, color: colors.text },
   stack: { gap: space.xl, paddingBottom: space.xl },
   file: { paddingLeft: 32, paddingRight: space.m, marginTop: space.l },
   fileLabel: { ...type.overline, color: colors.prismTop },

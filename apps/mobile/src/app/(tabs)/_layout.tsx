@@ -12,7 +12,7 @@ import { OutlineIcon, type OutlineName } from '../../ui/icons';
 import { colors, font, touch } from '../../ui/theme';
 
 /** The bar's height above the phone's gesture area. */
-const BAR_HEIGHT = 68;
+const BAR_HEIGHT = 81;
 /**
  * How far the phone's text size may grow the labels. Past this "Settings" ran out of room as
  * "Settin…" across five tabs on a 360-wide phone, and the label began to leave the bar.
@@ -70,7 +70,7 @@ export default function TabsLayout() {
           backgroundColor: colors.bg,
           borderTopColor: colors.line,
           borderTopWidth: 1,
-          height: BAR_HEIGHT + insets.bottom,
+          height: Math.max(BAR_HEIGHT, 68 + insets.bottom),
           paddingTop: 6,
         },
         tabBarItemStyle: { minHeight: touch.min },

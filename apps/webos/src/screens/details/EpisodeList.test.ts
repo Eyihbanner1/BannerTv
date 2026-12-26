@@ -26,7 +26,7 @@ vi.mock('react', async (importOriginal) => {
 interface Drawn {
   key: string;
   label: string;
-  top: string;
+  left: string;
   texts: string[];
   image?: string;
   progress?: string;
@@ -50,7 +50,7 @@ function drawn(props: Parameters<typeof EpisodeList>[0]): Drawn[] {
     return {
       key: attribute('data-focus-key') ?? '',
       label: attribute('aria-label') ?? '',
-      top: /style="top:([^"]*)"/.exec(item)?.[1] ?? '',
+      left: /style="left:([^"]*)"/.exec(item)?.[1] ?? '',
       texts: lines(item),
       image: /<img[^>]* src="([^"]*)"/.exec(item)?.[1],
       progress: /style="width:([^"]*)"/.exec(item)?.[1],
@@ -119,12 +119,12 @@ describe('the episode list', () => {
       },
     } as unknown as Parameters<typeof EpisodeList>[0]);
 
-    // Two above the anchor, five in view and two below: indexes 4 to 12.
+    // Two above the anchor, four in view and three ahead: indexes 4 to 12.
     const image = (n: number) => `https://img.example.com/${n}.jpg`;
     const row = (index: number, label: string, texts: string[], extra: Partial<Drawn> = {}) => ({
       key: `details-episodes-${index}`,
       label,
-      top: `${index * 168}px`,
+      left: `${index * 435.6}px`,
       texts,
       image: image(index + 1),
       progress: undefined,
@@ -172,7 +172,7 @@ describe('the episode list', () => {
       startIndex: 6,
       onPress: () => undefined,
     });
-    // Anchored on episode 6 (index 5): two above it, five in view and two below.
+    // Anchored on episode 6 (index 5): two above it, four in view and three ahead.
     expect(list.map((item) => item.key)).toEqual([
       'e-3',
       'e-4',
@@ -194,10 +194,10 @@ describe('the episode list', () => {
       videos: season(3),
       onPress: () => undefined,
     });
-    expect(list.map((item) => [item.key, item.top, item.label, item.watched])).toEqual([
+    expect(list.map((item) => [item.key, item.left, item.label, item.watched])).toEqual([
       ['e-0', '0', '1. Episode name 1, 1 Jan 2024', false],
-      ['e-1', '168px', '2. Episode name 2, 2 Jan 2024, watched', true],
-      ['e-2', '336px', '3. Episode name 3, 3 Jan 2024', false],
+      ['e-1', '435.6px', '2. Episode name 2, 2 Jan 2024, watched', true],
+      ['e-2', '871.2px', '3. Episode name 3, 3 Jan 2024', false],
     ]);
     watched.clear();
   });

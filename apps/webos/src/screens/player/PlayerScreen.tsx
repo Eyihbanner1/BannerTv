@@ -111,6 +111,9 @@ import {
 import { formatOffset } from '../../player/timing';
 import { EpisodesSheet } from './EpisodesSheet';
 import { InfoSheet } from './InfoSheet';
+import { Overlay } from '../../components/Overlay';
+import { SheetList } from './SheetList';
+import { PlayerIcon } from './PlayerIcon';
 import { type PlayerAction, PlayerControls } from './PlayerControls';
 import { PlayerProblem } from './PlayerProblem';
 import { SkipCard } from './SkipCard';
@@ -155,10 +158,9 @@ const NEXT_STREAMS_BEFORE_END_S = 120;
 /** A minutes sleep timer is read again at least this often: does it run out before the next episode? */
 const SLEEP_TICK_MS = 30 * 1000;
 
-type Panel = 'tracks' | 'sources' | 'episodes' | 'info' | 'quality' | null;
-/** The panels that rise from the bottom over the picture: the controls make way for them. */
-const SHEETS: readonly Panel[] = ['tracks', 'quality', 'sources', 'episodes', 'info'];
-const isSheet = (panel: Panel) => panel !== null && SHEETS.indexOf(panel) >= 0;
+type Panel =
+  'tracks' | 'sources' | 'episodes' | 'info' | 'quality' | 'tools' | 'sleep' | 'speed' | null;
+const isSheet = (panel: Panel) => panel !== null;
 
 interface PlayerScreenProps {
   type: string;
@@ -1845,8 +1847,13 @@ export function PlayerScreen(props: PlayerScreenProps) {
       {skipNote && (!chrome || panel) && skipNoteView()}
 
       <PlayerControls
-        // They make way for a sheet, and come back when it goes.
-        visible={chrome && (!isSheet(panel) || (panel === 'tracks' && sheetView === 'main'))}
+        preview={{
+          video: videoRef,
+          artwork: item?.background ?? item?.poster,
+          id: videoId ?? metaId,
+        }}
+        visible={chrome}
+        onMore={() => openPanel('tools', 'player-info-button')}
         title={title}
         subtitle={subtitle}
         facts={facts}
@@ -1969,8 +1976,69 @@ export function PlayerScreen(props: PlayerScreenProps) {
           onClose={() => setPanel(null)}
         />
       )}
-      {panel === 'info' && (
+      {panel === 'tools' && (
+        <Overlay
+          focusKey="player-more"
+          label={t('player.toolsTitle')}
+          defaultFocusKey="more-player-tracks-button"
+          returnFocusKey={sheetReturn('player-info-button')}
+          onClose={backFromSheet}
+          placement="drawer"
+          drawerRows={8}
+        >
+          <h2 className={styles.toolsHeading}>{t('player.toolsTitle')}</h2>
+          <SheetList
+            focusKey="player-more-list"
+            visible={Math.min(8, tools.length + (speedShown ? 3 : 2))}
+            rowHeight={94}
+            remember={false}
+            rows={[
+              transport[0]!,
+              ...tools,
+              ...(speedShown
+                ? [
+                    {
+                      focusKey: 'speed',
+                      icon: 'speed' as const,
+                      label: t('player.speed.title'),
+                      onPress: () => openPanel('speed', 'player-info-button'),
+                    },
+                  ]
+                : []),
+              {
+                focusKey: 'sleep',
+                icon: 'sleep' as const,
+                label: t('player.sleep.title'),
+                onPress: () => openPanel('sleep', 'player-info-button'),
+              },
+            ].map((action) => ({
+              focusKey: 'more-' + action.focusKey,
+              body: (
+                <span className={styles.toolEntry}>
+                  <PlayerIcon size={31} name={action.icon} />
+                  <span>{action.label}</span>
+                  <span className={styles.toolStatus}>
+                    {('unavailable' in action && action.unavailable) ||
+                      ('value' in action && action.value) ||
+                      '›'}
+                  </span>
+                </span>
+              ),
+              label: action.label,
+              detail: 'unavailable' in action ? action.unavailable : undefined,
+              dim: 'unavailable' in action && !!action.unavailable,
+              onPress: () => {
+                if ('unavailable' in action && action.unavailable) return;
+                if (action.focusKey === 'player-restart') backFromSheet();
+                action.onPress();
+              },
+            }))}
+          />
+        </Overlay>
+      )}
+      {(panel === 'info' || panel === 'speed' || panel === 'sleep') && (
         <InfoSheet
+          initialTab={panel === 'info' ? 'about' : panel}
           title={title}
           subtitle={subtitle}
           item={item}
@@ -2007,6 +2075,7 @@ export function PlayerScreen(props: PlayerScreenProps) {
           current={currentQuality}
           playing={state.entry}
           returnFocusKey={sheetReturn('player-quality-button')}
+          onSources={props.lab ? undefined : () => openPanel('sources', 'player-streams-button')}
           onPick={chooseQuality}
           onBack={backFromSheet}
           onClose={() => setPanel(null)}

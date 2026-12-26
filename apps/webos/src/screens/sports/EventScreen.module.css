@@ -165,3 +165,92 @@
   margin-top: 8px;
   color: var(--bt-text-muted);
 }
+
+.event .art,
+.info .caption {
+  position: absolute;
+  left: -84px;
+  top: 157px;
+  width: 671px;
+  height: 857px;
+  border-radius: 28px;
+  overflow: hidden;
+}
+.event .art {
+  background: radial-gradient(ellipse at top right, #493467, #110c1d);
+}
+.event .art::after {
+  background: linear-gradient(
+    0deg,
+    rgba(10, 8, 18, 0.99),
+    rgba(10, 8, 18, 0.8) 43%,
+    transparent 92%
+  );
+}
+.event .info {
+  width: 100%;
+  height: 1080px;
+  padding: 0;
+}
+.info .caption {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 40px;
+  align-items: flex-start;
+}
+.caption .title {
+  font: 700 50px/1.12 var(--bt-font);
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+.caption .description {
+  font-size: 22px;
+  line-height: 1.34;
+}
+.caption .sources {
+  font-size: 22px;
+}
+.options {
+  position: absolute;
+  left: 668px;
+  top: 243px;
+  width: 968px;
+  max-height: 800px;
+  overflow-y: auto;
+  padding: 7px;
+  margin: -7px;
+  box-sizing: content-box;
+}
+.options .stability,
+.options .actions,
+.options .follows {
+  position: relative;
+  left: auto;
+  top: auto;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  display: block;
+  background: none;
+  box-shadow: none;
+}
+.options .stability p {
+  font-size: 22px;
+  line-height: 1.25;
+  margin: 0 2px 12px;
+  color: var(--bt-text-muted);
+}
+.options [role='button'] {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 87.6px;
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 0 28px;
+  font-size: 28px;
+  border-radius: 16px;
+  transform: none;
+}

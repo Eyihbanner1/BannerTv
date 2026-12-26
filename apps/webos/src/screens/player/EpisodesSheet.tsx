@@ -2,6 +2,7 @@ import type { MetaDetail, Video } from '@bannertv/protocol';
 import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Pressable } from '../../components/Pressable';
 import { Overlay } from '../../components/Overlay';
 import { formatDate } from '../../data/describe';
 import { watchedSet } from '../../data/library';
@@ -13,11 +14,11 @@ import styles from './EpisodesSheet.module.css';
 
 const SHEET = 'player-episodes';
 /** Rows a column shows at a time. */
-const VISIBLE = 4;
+const VISIBLE = 5;
 
 /**
  * The series' seasons and episodes over the picture, which keeps playing:
- * seasons on the left, the season in focus's episodes on the right. It draws
+ * a season selector above the focused season’s episodes. It draws
  * no images and asks for nothing: the picture above is the video itself.
  */
 export function EpisodesSheet({
@@ -47,6 +48,7 @@ export function EpisodesSheet({
   const watchedVersion = useSyncExternalStore(watchedSet.subscribe, watchedSet.version);
   const seasons = useMemo(() => groupSeasons(meta.videos), [meta.videos]);
   const playing = seasonOf(seasons, videoId);
+  const seasonStrip = useRef<HTMLDivElement>(null);
   const [view, setView] = useState(playing);
   const [now] = useState(Date.now);
   const [summary, setSummary] = useState(
@@ -114,21 +116,30 @@ export function EpisodesSheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [seasons, view, videoId, now, t, progressVersion, watchedVersion],
   );
+  useLayoutEffect(() => {
+    const strip = seasonStrip.current;
+    const item = strip?.children[view] as HTMLElement | undefined;
+    if (!strip || !item) return;
+    if (item.offsetLeft < strip.scrollLeft) strip.scrollLeft = item.offsetLeft;
+    else if (item.offsetLeft + item.offsetWidth > strip.scrollLeft + strip.clientWidth)
+      strip.scrollLeft = item.offsetLeft + item.offsetWidth - strip.clientWidth;
+  }, [view]);
   const playingKey = episodeRows.find((row) => row.selected)?.focusKey;
 
   return (
     <Overlay
       focusKey={SHEET}
       label={t('player.episodes')}
-      defaultFocusKey={playingKey ?? `${SHEET}-seasons`}
+      defaultFocusKey={playingKey ?? seasonRows[view]!.focusKey}
       returnFocusKey={returnFocusKey}
       onClose={onClose}
-      // The columns sit side by side, not one inside the other: Back closes from either.
+      // Back closes from either list.
       onBack={() => {
         onBack();
         return true;
       }}
-      placement="bottom"
+      placement="drawer"
+      drawerRows={6}
     >
       <div className={styles.header}>
         <div className={styles.series}>
@@ -138,22 +149,45 @@ export function EpisodesSheet({
         {summary && <p className={styles.summary}>{summary}</p>}
       </div>
       <div className={styles.content}>
-        <SheetList
-          focusKey={`${SHEET}-seasons`}
-          rows={seasonRows}
-          preferred={seasonRows[view]!.focusKey}
-          remember={false}
-          visible={VISIBLE}
-          className={styles.seasons}
-        />
+        <div ref={seasonStrip} className={styles.seasons}>
+          {seasonRows.map((row, index) => (
+            <Pressable
+              key={row.focusKey}
+              focusKey={row.focusKey}
+              label={row.label + ', ' + row.detail}
+              className={index === view ? styles.current : styles.season}
+              focusedClassName={styles.activeSeason}
+              onFocus={() => row.onFocus?.()}
+              onPress={row.onPress}
+              onArrowPress={(direction) => {
+                if (direction === 'right') {
+                  void setFocus(SHEET + '-list');
+                  return false;
+                }
+                const next = seasonRows[index + (direction === 'down' ? 1 : -1)];
+                if (next) void setFocus(next.focusKey);
+                return false;
+              }}
+            >
+              {row.label}
+              <small>{row.detail}</small>
+            </Pressable>
+          ))}
+        </div>
         {/* Each season's episodes register afresh: a focusable keeps the key it was first given. */}
         <SheetList
           key={view}
           focusKey={`${SHEET}-list`}
           rows={episodeRows}
+          onArrowPress={(direction) => {
+            if (direction !== 'left') return true;
+            void setFocus(seasonRows[view]!.focusKey);
+            return false;
+          }}
           preferred={playingKey ?? episodeRows[0]?.focusKey}
           remember={false}
           visible={VISIBLE}
+          rowHeight={93.6}
           className={styles.episodes}
         />
       </div>

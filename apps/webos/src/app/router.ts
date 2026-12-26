@@ -57,7 +57,14 @@ export type Route =
    * `preview` is what the tile already knew, drawn while the full meta loads.
    * `video` is an episode to open the episodes on, as a Watch Next card names it.
    */
-  | { name: 'details'; type: string; id: string; preview?: MetaPreview; video?: string }
+  | {
+      name: 'details';
+      type: string;
+      id: string;
+      preview?: MetaPreview;
+      video?: string;
+      childPlay?: boolean;
+    }
   /** One sports event, as the Sports screen had it when it was opened. */
   | { name: 'event'; event: SportEvent }
   /** "See all" from a Home row: Discover, opened on that row's catalog and genre. */

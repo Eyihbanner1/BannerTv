@@ -15,6 +15,7 @@ import { markActivity } from '../../navigation/activity';
 import { answeredOk, clickCameWithOk } from '../../navigation/ok-click';
 import { inputMode } from '../../platform/input-mode';
 import { formatClock, formatTime } from '../../player/media';
+import { SeekPreview, type PreviewSource } from './SeekPreview';
 import { PlayerIcon, type PlayerIconName } from './PlayerIcon';
 import styles from './PlayerScreen.module.css';
 
@@ -22,8 +23,8 @@ import styles from './PlayerScreen.module.css';
 const BAR_REACH_PX = 16;
 /** How often the clock is read while the controls show. */
 const CLOCK_TICK_MS = 5000;
-/** Where the transport sits: five places, 184 px apart, Play and Pause in the middle. */
-const TRANSPORT_SLOT_PX = 184;
+/** Where the transport sits: five places, 183 px apart, Play and Pause in the middle. */
+const TRANSPORT_SLOT_PX = 183;
 
 /** One control: a transport icon with its name under it, or a tool chip. */
 export interface PlayerAction {
@@ -41,6 +42,7 @@ export interface PlayerAction {
 }
 
 interface PlayerControlsProps {
+  preview: PreviewSource;
   health?: import('../../player/sports-buffer').SportsHealth | null;
   visible: boolean;
   title: string;
@@ -61,6 +63,7 @@ interface PlayerControlsProps {
   /** Start over, back 10 s, Play or Pause, forward 10 s, Next episode; null leaves a place empty. */
   transport: readonly (PlayerAction | null)[];
   tools: readonly PlayerAction[];
+  onMore: () => void;
   onScrub: (direction: -1 | 1, repeats: number) => void;
   /** OK on the bar. */
   onCommit: () => void;
@@ -89,6 +92,7 @@ const SEEK_KEY = 'player-seek';
  * across the bar but not the times beside it.
  */
 function SeekBar({
+  preview,
   position,
   duration,
   scrubTo,
@@ -101,6 +105,7 @@ function SeekBar({
   skipAbove,
 }: Pick<
   PlayerControlsProps,
+  | 'preview'
   | 'position'
   | 'duration'
   | 'scrubTo'
@@ -171,6 +176,8 @@ function SeekBar({
   const fraction = share(shown);
   const played = share(position);
   const behindLive = live && shownBehind > 0;
+  const target =
+    hover !== null && pointing && focused ? hover : scrubTo !== null && focused ? fraction : null;
   return (
     <div
       ref={ref}
@@ -217,23 +224,35 @@ function SeekBar({
       ) : (
         <span className={styles.time}>{formatTime(shown)}</span>
       )}
-      <div ref={bar} className={styles.bar}>
-        {hover !== null && pointing && focused && (
-          <span className={styles.hoverTime} style={{ left: `${hover * 100}%` }}>
-            {kept ? `−${formatTime((1 - hover) * span)}` : formatTime(hover * span)}
-          </span>
-        )}
-        <div className={styles.played} style={{ width: `${played * 100}%` }} />
-        {scrubTo !== null && (
+      <div ref={bar} className={styles.seekTarget}>
+        <div data-preview={(!live && target !== null) || undefined} className={styles.bar}>
           <div
-            className={styles.scrubbed}
+            className={styles.hoverTime}
+            aria-hidden="true"
             style={{
-              left: `${Math.min(played, fraction) * 100}%`,
-              width: `${Math.abs(fraction - played) * 100}%`,
+              left: Math.min(1, Math.max(0, target ?? 0)) * 100 + '%',
+              display: target === null ? 'none' : 'block',
             }}
-          />
-        )}
-        <div className={styles.thumb} style={{ left: `${fraction * 100}%` }} />
+          >
+            {!live && <SeekPreview source={preview} at={target === null ? null : target * span} />}
+            {target !== null && (
+              <span>
+                {kept ? '−' + formatTime((1 - target) * span) : formatTime(target * span)}
+              </span>
+            )}
+          </div>
+          <div className={styles.played} style={{ width: `${played * 100}%` }} />
+          {scrubTo !== null && (
+            <div
+              className={styles.scrubbed}
+              style={{
+                left: `${Math.min(played, fraction) * 100}%`,
+                width: `${Math.abs(fraction - played) * 100}%`,
+              }}
+            />
+          )}
+          <div className={styles.thumb} style={{ left: `${fraction * 100}%` }} />
+        </div>
       </div>
       <span className={`${styles.time} ${styles.timeLeft}`}>
         {behindLive
@@ -411,7 +430,7 @@ export function PlayerControls(props: PlayerControlsProps) {
         ref={ref}
         className={visible ? `${styles.controls} ${styles.controlsShown}` : styles.controls}
       >
-        <div className={styles.top} data-player-chrome>
+        <div className={styles.top} data-live={live || undefined} data-player-chrome>
           <Pressable
             focusKey="player-back"
             label={t('player.leave')}
@@ -466,7 +485,7 @@ export function PlayerControls(props: PlayerControlsProps) {
               className={styles.more}
               aria-label={t('player.moreTools')}
               onClick={() => {
-                if (!clickCameWithOk()) more.onPress();
+                if (!clickCameWithOk()) props.onMore();
               }}
             >
               <svg
@@ -492,6 +511,7 @@ export function PlayerControls(props: PlayerControlsProps) {
         </div>
         <div className={styles.bottom} data-player-chrome>
           <SeekBar
+            preview={props.preview}
             position={position}
             duration={duration}
             scrubTo={props.scrubTo}

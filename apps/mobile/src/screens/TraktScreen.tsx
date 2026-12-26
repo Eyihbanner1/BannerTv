@@ -5,9 +5,9 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button } from '../ui/Button';
-import { ScreenHeader } from '../ui/ScreenHeader';
-import { colors, gutter, radius, space, type } from '../ui/theme';
+import { PageActions, Button } from '../ui/Button';
+import { PageCover, ScreenHeader } from '../ui/ScreenHeader';
+import { colors, radius, space, type } from '../ui/theme';
 
 /** The address without its scheme, to read out. */
 function shortUrl(url: string): string {
@@ -53,6 +53,16 @@ function SignIn({ device, expired }: { device: DeviceSignInState; expired: boole
   return (
     <View style={styles.block}>
       {waiting ? (
+        <View style={styles.row}>
+          <Text style={styles.account}>{t('trakt.signIn')}</Text>
+        </View>
+      ) : null}
+      <Button
+        kind={waiting ? 'secondary' : 'play'}
+        label={action}
+        onPress={() => void traktDevice.start()}
+      />
+      {waiting ? (
         <View style={styles.code} accessibilityLiveRegion="polite">
           <Text style={styles.help}>{t('phone.traktSteps')}</Text>
           <Text style={styles.userCode} selectable accessibilityLabel={device.userCode}>
@@ -72,11 +82,7 @@ function SignIn({ device, expired }: { device: DeviceSignInState; expired: boole
           <Text style={styles.small}>{t('phone.traktCopied')}</Text>
         </View>
       ) : null}
-      <Button
-        kind={waiting ? 'secondary' : 'play'}
-        label={action}
-        onPress={() => void traktDevice.start()}
-      />
+
       {waiting ? (
         <Button kind="quiet" label={t('common.cancel')} onPress={() => traktDevice.stop()} />
       ) : null}
@@ -104,9 +110,16 @@ function SignedIn({ username }: { username?: string }) {
 
   return (
     <View style={styles.block}>
-      <Text style={styles.account}>
-        {username ? t('trakt.signedInAs', { name: username }) : t('trakt.signedIn')}
-      </Text>
+      <View style={styles.row}>
+        <Text style={styles.account}>
+          {username ? t('trakt.signedInAs', { name: username }) : t('trakt.signedIn')}
+        </Text>
+      </View>
+      <View style={styles.row}>
+        <Text style={styles.note} accessibilityLiveRegion="polite">
+          {status ?? t('trakt.signedIn')}
+        </Text>
+      </View>
       <Button
         kind="play"
         label={t('trakt.syncNow')}
@@ -132,11 +145,6 @@ function SignedIn({ username }: { username?: string }) {
           ])
         }
       />
-      {status ? (
-        <Text style={styles.note} accessibilityLiveRegion="polite">
-          {status}
-        </Text>
-      ) : null}
     </View>
   );
 }
@@ -157,15 +165,18 @@ export function TraktScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title={t('trakt.title')} />
+      <ScreenHeader covered title={t('trakt.title')} />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xxl }]}
       >
-        <Text style={styles.lead}>{t('trakt.lead')}</Text>
-        {account.status === 'signedIn' ? <SignedIn username={account.username} /> : null}
-        {account.status === 'signedOut' ? (
-          <SignIn device={device} expired={account.expired === true} />
-        ) : null}
+        <PageCover title={t('trakt.title')} />
+        <PageActions>
+          {account.status === 'signedIn' ? <SignedIn username={account.username} /> : null}
+          {account.status === 'signedOut' ? (
+            <SignIn device={device} expired={account.expired === true} />
+          ) : null}
+          <Text style={styles.lead}>{t('trakt.lead')}</Text>
+        </PageActions>
       </ScrollView>
     </View>
   );
@@ -173,9 +184,16 @@ export function TraktScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: gutter, gap: space.xl },
+  content: { paddingHorizontal: 17, gap: 17 },
   lead: { ...type.body, color: colors.textMuted },
-  block: { gap: space.m },
+  block: { gap: 7 },
+  row: {
+    minHeight: 54,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+    backgroundColor: colors.surface1,
+  },
   code: {
     gap: space.m,
     padding: space.l,

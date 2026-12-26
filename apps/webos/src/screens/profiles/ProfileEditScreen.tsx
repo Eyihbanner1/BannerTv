@@ -151,16 +151,26 @@ export function ProfileEditScreen({ id, unlocked = false }: { id?: string; unloc
     );
   }
 
+  // Main and the active profile cannot become child profiles.
+  const compact = !!existing && !canBeKids;
   return (
-    <div className={screen.screen}>
-      <h1 className={screen.title}>{existing ? t('profiles.edit') : t('profiles.add')}</h1>
-      <div className={styles.layout}>
+    <div className={[screen.screen, compact ? styles.editor : screen.gallery].join(' ')}>
+      <h1 className={compact ? styles.editTitle : screen.pageCover}>
+        {!compact && <small>Profiles &amp; setup</small>}
+        {existing ? t('profiles.edit') : t('profiles.add')}
+      </h1>
+      <div className={styles.layout} data-edit={existing ? true : undefined}>
         <div className={styles.preview}>
           <Avatar profile={{ name: cleanName(name) || '?', colour }} size="large" />
         </div>
         <div className={screen.column}>
           <TextField
             focusKey="profile-name"
+            onArrowPress={(direction) => {
+              if (direction !== 'down') return true;
+              void setFocus(`profile-colour-${colour}`);
+              return false;
+            }}
             label={t('profiles.name')}
             placeholder={t('profiles.namePlaceholder', { max: MAX_NAME_LENGTH })}
             value={name}
@@ -181,6 +191,11 @@ export function ProfileEditScreen({ id, unlocked = false }: { id?: string; unloc
                 className={index === colour ? `${styles.colour} ${styles.chosen}` : styles.colour}
                 focusedClassName={styles.focused}
                 style={{ backgroundImage: avatarArt(index) }}
+                onArrowPress={(direction) => {
+                  if (!compact || direction !== 'down') return true;
+                  void setFocus('profile-save');
+                  return false;
+                }}
                 onPress={() => setColour(index)}
               />
             ))}
@@ -208,13 +223,26 @@ export function ProfileEditScreen({ id, unlocked = false }: { id?: string; unloc
               block
               variant="primary"
               focusKey="profile-save"
+              onArrowPress={(direction) => {
+                if (!compact || direction !== 'down') return true;
+                void setFocus('profile-pin');
+                return false;
+              }}
               label={existing ? t('profiles.save') : t('profiles.add')}
               onPress={save}
             />
+            {compact && (
+              <Button focusKey="profile-cancel" label={t('common.cancel')} onPress={() => back()} />
+            )}
             {existing && (
               <Button
                 block
                 focusKey="profile-pin"
+                onArrowPress={(direction) => {
+                  if (!compact || direction !== 'up') return true;
+                  void setFocus('profile-save');
+                  return false;
+                }}
                 label={existing.pin ? t('pin.change') : t('pin.set')}
                 onPress={() => changePin('change')}
               />

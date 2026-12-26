@@ -22,7 +22,7 @@
 }
 
 .expanded .backdrop {
-  width: 500px;
+  width: 499px;
   background: #171324;
   box-shadow: 0 0 0 1920px rgba(8, 6, 17, 0.63);
 }
@@ -30,7 +30,8 @@
 .sections {
   position: relative;
   width: 92px;
-  padding: 15px 12px;
+  padding: 16px 12px;
+  min-height: 696px;
   margin: 0;
   background: rgba(36, 30, 48, 0.67);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
@@ -52,8 +53,11 @@
 .logo {
   position: relative;
   display: block;
-  height: 74px;
-  margin: 0 0 78px 26px;
+  height: 70px;
+  width: 243px;
+  object-fit: contain;
+  object-position: left;
+  margin: 0 0 83px 26px;
   pointer-events: none;
 }
 
@@ -72,7 +76,9 @@
 }
 
 .expanded .item {
-  width: 406px;
+  width: 420px;
+  height: 86px;
+  margin: 0;
   padding-left: 25px;
   border-radius: 16px;
 }
@@ -132,7 +138,7 @@
 .corner {
   position: absolute;
   top: 45px;
-  left: 1630px;
+  left: 1632px;
   width: 218px;
   height: 66px;
   display: flex;
@@ -160,7 +166,7 @@
 }
 .back {
   position: absolute;
-  top: 42px;
+  top: 41px;
   left: 72px;
   display: flex;
   align-items: center;
@@ -186,4 +192,49 @@
   background: var(--bt-selected);
   box-shadow: inset 0 0 0 3px var(--bt-focus);
   color: var(--bt-text);
+}
+
+.expanded .sections {
+  position: absolute;
+  left: 40px;
+  top: 269px;
+  width: 420px;
+  padding: 0;
+}
+.expanded .sections .item:last-child {
+  margin-top: 0;
+}
+.expanded .sections::after {
+  display: none;
+}
+.expanded .logo {
+  margin-left: 8px;
+  margin-top: 1px;
+}
+.expanded .profile,
+.viewer {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  left: 40px;
+  top: 156px;
+  width: 420px;
+  height: 86px;
+  margin: 0;
+  background: var(--bt-chip);
+  border-radius: 16px;
+  padding-left: 25px;
+}
+.viewer {
+  font: 650 31px/1 var(--bt-font);
+}
+.expanded .corner {
+  display: none;
+}
+.expanded .back {
+  left: 371px;
+}
+
+.sections[data-compact='true'] {
+  min-height: 451px;
 }

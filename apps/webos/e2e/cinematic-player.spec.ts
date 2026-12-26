@@ -83,3 +83,27 @@ test('player keeps seek, transport and tools visible and in remote order', async
   await expect(tracks).toHaveAttribute('data-focused', 'true');
   await expect.poll(async () => (await video(page)).playing).toBe(false);
 });
+
+test('More opens the real player tools and quality stays beside the picture', async ({ page }) => {
+  await mockAddons(page);
+  await seedStreamAddon(page);
+  await mockPlayback(page);
+  await openMovie(page);
+  await press(page, 'Enter', 'player-surface');
+  await expect.poll(async () => (await video(page)).playing).toBe(true);
+  await press(page, 'Enter', 'player-play');
+  await page.waitForTimeout(450);
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  const menu = page.getByRole('dialog', { name: 'Player tools' });
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await expectFocus(page, 'more-player-tracks-button');
+  await press(page, 'ArrowDown', 'more-player-quality-button');
+  await page.keyboard.press('Enter');
+  const panel = page.getByRole('dialog', { name: 'Quality' });
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  expect((await panel.boundingBox())!.x).toBeGreaterThan(960);
+  await expectFocus(page, 'player-quality-0');
+  await pressBack(page);
+  await expectFocus(page, 'player-quality-button');
+  expect((await video(page)).playing).toBe(false);
+});

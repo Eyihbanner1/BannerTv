@@ -1,3 +1,5 @@
+import { useWindowDimensions } from 'react-native';
+import { PageCover } from '../ui/ScreenHeader';
 import { Masthead } from '../ui/Masthead';
 import { PageGlow } from '../ui/PageGlow';
 import {
@@ -754,6 +756,8 @@ export function SearchScreen() {
   const [text, setText] = useState('');
   const [kind, setKind] = useState<Kind>('all');
   const [term, setTerm] = useState('');
+  const { height: available } = useWindowDimensions();
+  const resultsCover = !!term && available >= 760;
   const collection = useSyncExternalStore(addonCollection.subscribe, addonCollection.get);
   const sports = useSyncExternalStore(sportsState.subscribe, sportsState.get);
   const recent = useSyncExternalStore(recentSearches.subscribe, recentSearches.get);
@@ -818,13 +822,35 @@ export function SearchScreen() {
   }, [text]);
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + space.m }]}>
+    <View
+      style={[
+        styles.screen,
+        {
+          paddingTop: resultsCover
+            ? Math.max(30, insets.top + 4)
+            : Math.max(28, insets.top + space.m),
+        },
+      ]}
+    >
       <PageGlow />
       <Masthead search={false} />
-      <Text style={styles.title} accessibilityRole="header">
-        {t('phone.tabs.search')}
-      </Text>
-      <View style={styles.field}>
+      {resultsCover ? (
+        <View style={{ marginHorizontal: 17, marginBottom: 17 }}>
+          <PageCover title="Search results" category="Home & discovery" />
+        </View>
+      ) : (
+        <Text style={styles.title} accessibilityRole="header">
+          {t('phone.tabs.search')}
+        </Text>
+      )}
+      <View
+        testID="search-field"
+        style={[
+          styles.field,
+          resultsCover && styles.coverQuery,
+          resultsCover && { top: Math.max(30, insets.top + 4) + 83 },
+        ]}
+      >
         <OutlineIcon name="search" size={20} color={colors.textMuted} weight={2.2} />
         <TextInput
           value={text}
@@ -854,20 +880,45 @@ export function SearchScreen() {
           </Pressable>
         ) : null}
       </View>
-      <ChipRow
-        style={styles.chips}
-        selected={KINDS.indexOf(kind)}
-        keyboardShouldPersistTaps="handled"
-      >
-        {KINDS.map((value) => (
-          <Chip
-            key={value}
-            label={kindLabel(value)}
-            on={kind === value}
-            onPress={() => setKind(value)}
-          />
-        ))}
-      </ChipRow>
+      {resultsCover ? (
+        <View style={styles.shortcuts}>
+          {KINDS.map((value) => (
+            <Pressable
+              key={value}
+              testID={'search-kind-' + value}
+              accessibilityLabel={kindLabel(value)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: kind === value }}
+              onPress={() => setKind(value)}
+              style={({ pressed }) => [
+                styles.shortcut,
+                kind === value && styles.selected,
+                pressed && styles.pressed,
+              ]}
+            >
+              <OutlineIcon name="search" color={colors.prismTop} size={17} />
+              <Text numberOfLines={1} style={styles.shortcutName}>
+                {value === 'all' ? t('search.topResults') + ' · ' + term : kindLabel(value)}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : (
+        <ChipRow
+          style={styles.chips}
+          selected={KINDS.indexOf(kind)}
+          keyboardShouldPersistTaps="handled"
+        >
+          {KINDS.map((value) => (
+            <Chip
+              key={value}
+              label={kindLabel(value)}
+              on={kind === value}
+              onPress={() => setKind(value)}
+            />
+          ))}
+        </ChipRow>
+      )}
       {!ready ? null : sources.length === 0 && !sportsSources ? (
         <Message lead={t('search.noAddons')} />
       ) : term ? (
@@ -886,26 +937,33 @@ export function SearchScreen() {
           {recent.length > 0 && (
             <View style={styles.recent}>
               <Text style={styles.heading}>{t('search.recent')}</Text>
-              {recent.map((entry) => (
-                <Pressable
-                  key={entry}
-                  onPress={() => {
-                    setText(entry);
-                    setTerm(entry);
-                  }}
-                  style={({ pressed }) => [styles.recentRow, pressed && styles.pressed]}
-                  accessibilityRole="button"
-                >
-                  <Icon name="search" size={18} color={colors.textSubtle} />
-                  <Text style={styles.recentText}>{entry}</Text>
-                </Pressable>
-              ))}
-              <Button
-                kind="quiet"
-                label={t('search.clearRecent')}
-                onPress={() => recentSearches.clear()}
-                style={styles.clear}
-              />
+              <ScrollView
+                horizontal
+                keyboardShouldPersistTaps="handled"
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.pills}
+              >
+                {recent.map((entry) => (
+                  <Pressable
+                    key={entry}
+                    onPress={() => {
+                      setText(entry);
+                      setTerm(entry);
+                    }}
+                    style={({ pressed }) => [styles.recentRow, pressed && styles.pressed]}
+                    accessibilityRole="button"
+                  >
+                    <Icon name="search" size={18} color={colors.textSubtle} />
+                    <Text style={styles.recentText}>{entry}</Text>
+                  </Pressable>
+                ))}
+                <Button
+                  kind="quiet"
+                  label={t('search.clearRecent')}
+                  onPress={() => recentSearches.clear()}
+                  style={styles.clear}
+                />
+              </ScrollView>
             </View>
           )}
           {!isKidsProfile() &&
@@ -934,11 +992,11 @@ const styles = StyleSheet.create({
     lineHeight: 32,
     color: colors.text,
     paddingHorizontal: gutter,
-    marginBottom: 14,
+    marginBottom: 17,
   },
   field: {
     marginHorizontal: gutter,
-    minHeight: 52,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -949,6 +1007,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingRight: 6,
   },
+  coverQuery: { position: 'absolute', left: 13, right: 13, marginHorizontal: 17, minHeight: 48 },
+  shortcuts: { marginHorizontal: 17, marginBottom: 7, gap: 7 },
+  shortcut: {
+    minHeight: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 11,
+    paddingHorizontal: 14,
+    gap: 10,
+    backgroundColor: colors.surface1,
+  },
+  shortcutName: { ...type.label, flex: 1, color: colors.text },
+  selected: { backgroundColor: colors.control },
   input: { flex: 1, ...type.body, fontSize: 16, fontWeight: '600', color: colors.text },
   clearText: {
     width: touch.min,
@@ -1002,16 +1073,18 @@ const styles = StyleSheet.create({
   small: { ...type.small, color: colors.textSubtle },
   recent: { padding: gutter, gap: space.xs },
   heading: { ...type.heading, color: colors.prismTop, marginBottom: space.s },
+  pills: { gap: space.s, alignItems: 'center' },
   recentRow: {
     flexDirection: 'row',
+    gap: space.s,
     alignItems: 'center',
-    gap: space.m,
+    backgroundColor: colors.surface2,
+    paddingHorizontal: space.m,
+    borderRadius: 24,
     minHeight: touch.min,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
   },
   pressed: { opacity: 0.6 },
-  recentText: { ...type.body, color: colors.text },
+  recentText: { ...type.label, color: colors.text },
   clear: { alignSelf: 'flex-start', paddingHorizontal: 0 },
   error: { gap: space.s, alignItems: 'flex-start' },
   muted: { ...type.body, color: colors.textMuted },

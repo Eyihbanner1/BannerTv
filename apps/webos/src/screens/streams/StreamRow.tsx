@@ -1,4 +1,5 @@
 import { otherLanguages, type StreamEntry } from '@bannertv/core';
+import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import type { TFunction } from 'i18next';
 import { type CSSProperties, memo, useMemo } from 'react';
 import { Pressable } from '../../components/Pressable';
@@ -6,7 +7,7 @@ import { streamRowText } from '../../player/describe';
 import styles from './StreamsScreen.module.css';
 
 /** Each row's height in the list, gap included. */
-export const STREAM_ROW_HEIGHT = 168;
+export const STREAM_ROW_HEIGHT = 123.6;
 
 interface StreamRowProps {
   t: TFunction;
@@ -38,7 +39,10 @@ export const StreamRow = memo(function StreamRow({
     heavy,
     languages: otherLanguages(entry.facts),
   });
-  const style = useMemo<CSSProperties>(() => ({ top: index * STREAM_ROW_HEIGHT }), [index]);
+  const style = useMemo<CSSProperties>(
+    () => ({ top: Math.round(index * STREAM_ROW_HEIGHT * 10) / 10 }),
+    [index],
+  );
   return (
     <Pressable
       focusKey={`streams-item-${index}`}
@@ -46,6 +50,12 @@ export const StreamRow = memo(function StreamRow({
       className={playable ? styles.stream : `${styles.stream} ${styles.unplayable}`}
       focusedClassName={styles.focused}
       style={style}
+      onArrowPress={(direction) => {
+        // The poster changes the list's centre, but Up still belongs to Sort.
+        if (direction !== 'up' || index !== 0) return true;
+        void setFocus('streams-sort');
+        return false;
+      }}
       onPress={() => onRowPress(index)}
       onFocus={() => onRowFocus(index)}
     >

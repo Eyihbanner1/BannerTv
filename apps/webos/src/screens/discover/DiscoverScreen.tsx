@@ -222,7 +222,9 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
     return (
       <div className={styles.screen}>
         <div className={styles.header}>
-          <h1 className={styles.title}>{t('rail.discover')}</h1>
+          <h1 className={styles.title} data-compact={!!genre || undefined}>
+            {t('rail.discover')}
+          </h1>
           {platforms}
         </div>
         <p className={styles.message}>{t('discover.noCatalogs')}</p>
@@ -272,7 +274,9 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
     <div className={styles.screen}>
       <FocusContext.Provider value={focusKey}>
         <div ref={ref} className={styles.header}>
-          <h1 className={styles.title}>{t('rail.discover')}</h1>
+          <h1 className={styles.title} data-compact={!!genre || undefined}>
+            {t('rail.discover')}
+          </h1>
           {platforms}
           {resolved && source && (
             <div className={styles.pickers}>

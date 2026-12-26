@@ -1,3 +1,4 @@
+import { useTmdbOn } from '@tv/data/tmdb';
 import {
   catalogsFromManyAddons,
   createCatalogPager,
@@ -9,6 +10,8 @@ import {
   resolveDiscover,
 } from '@bannertv/core';
 import type { MetaPreview } from '@bannertv/protocol';
+import { useReleasesEnabled } from '@tv/data/releases';
+import { ReleaseBrowser } from './ReleaseBrowser';
 import { addonClient, addonCollection } from '@tv/data/addons';
 import { describeAddonError, typeLabel } from '@tv/data/describe';
 import { isKidsProfile } from '@tv/data/profiles';
@@ -69,7 +72,58 @@ function ChipLine({
  * chips over a poster grid that loads more as it scrolls. A Home row's See
  * all opens it on that row's catalog, under the row's name.
  */
-export function CatalogScreen({ route }: { route?: CatalogRoute }) {
+export function CatalogScreen({
+  route,
+  initialSection = 'catalog',
+}: {
+  route?: CatalogRoute;
+  initialSection?: 'catalog' | 'upcoming';
+}) {
+  const enabled = useReleasesEnabled();
+  const metadata = useTmdbOn();
+  const [section, chooseSection] = useState<'catalog' | 'streaming' | 'upcoming'>(initialSection);
+  const releases = !route && enabled && metadata;
+  const sections = releases ? (
+    <View style={styles.switcher}>
+      <ChipRow selected={section === 'catalog' ? 0 : section === 'streaming' ? 1 : 2}>
+        <Chip
+          tab
+          label="Discover"
+          on={section === 'catalog'}
+          onPress={() => chooseSection('catalog')}
+        />
+        <Chip
+          tab
+          label="Streaming"
+          on={section === 'streaming'}
+          onPress={() => chooseSection('streaming')}
+        />
+        <Chip
+          tab
+          label="New & Upcoming"
+          on={section === 'upcoming'}
+          onPress={() => chooseSection('upcoming')}
+        />
+      </ChipRow>
+    </View>
+  ) : null;
+  return (
+    <View style={styles.screen}>
+      {releases && section !== 'catalog' ? (
+        <ReleaseBrowser key={section} upcoming={section === 'upcoming'}>
+          {sections}
+        </ReleaseBrowser>
+      ) : (
+        <>
+          <ScreenHeader title={route?.title ?? 'Discover'} />
+          {sections}
+          <CatalogContents route={route} />
+        </>
+      )}
+    </View>
+  );
+}
+function CatalogContents({ route }: { route?: CatalogRoute }) {
   const { t } = useTranslation();
   const memoryKey = route
     ? `see-all:${route.transportUrl}|${route.type}|${route.catalogId}|${route.genre ?? ''}`
@@ -204,7 +258,6 @@ export function CatalogScreen({ route }: { route?: CatalogRoute }) {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title={route?.title ?? t('rail.discover')} />
       {!collection.ready ? null : !resolved ? (
         <Message lead={t('discover.noCatalogs')} />
       ) : (
@@ -223,6 +276,7 @@ export function CatalogScreen({ route }: { route?: CatalogRoute }) {
 }
 
 const styles = StyleSheet.create({
+  switcher: { paddingBottom: space.s },
   screen: { flex: 1, backgroundColor: colors.bg },
   pickers: { gap: space.s, paddingBottom: 12 },
   spinner: { padding: space.xl },

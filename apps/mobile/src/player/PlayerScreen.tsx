@@ -96,6 +96,7 @@ import {
   pictureInPicture,
   pictureShown,
   playerClock,
+  syncPausedPosition,
   setPlayerRate,
 } from './phone-host';
 import { ScenePreview, sceneFrames } from './ScenePreview';
@@ -113,6 +114,8 @@ import {
   sameFrame,
   snapOf,
   startPinch,
+  FIT,
+  FILL,
   switchedFrame,
   touchSpread,
 } from './picture-fit';
@@ -133,7 +136,7 @@ import {
   type TapSide,
   tapSide,
 } from './tap-skip';
-import { TracksPanel } from './TracksPanel';
+import { TracksPanel, type PanelView } from './TracksPanel';
 import { useSleepTimer } from './use-sleep-timer';
 import { asVideoElement, PhoneVideoElement } from './video-element';
 
@@ -165,6 +168,7 @@ const ownTouches =
 type Panel =
   | 'tracks'
   | 'style'
+  | 'picture'
   | 'more'
   | 'streams'
   | 'quality'
@@ -294,6 +298,7 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
   // Each opening of Audio and subtitles starts on its columns, though the body of a panel
   // still fading out may be drawn yet.
   const [tracksOpenings, setTracksOpenings] = useState(0);
+  const [trackView, setTrackView] = useState<PanelView>('main');
   const [scrubbing, setScrubbing] = useState(false);
   // Taps on the controls, which start the wait to hide them again (the clock does not).
   const [pokes, setPokes] = useState(0);
@@ -939,6 +944,7 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
     return choices.slice(index + 1).some((c) => c.resolution !== undefined);
   }, [choices, currentQuality]);
   const showTools = wideControls && panel === null && !waiting && !!state.entry;
+  const dockPreview = showTools && height - insets.bottom >= 380 && fontScale <= 1.1 && !swipe;
   const qualityValue = resolutionLabel(state.entry?.facts.resolution) ?? t('player.otherQuality');
   // The note about a quality switch lasts while that stream opens.
   const [switching, setSwitching] = useState<{ entry: StreamEntry; label?: string } | null>(null);
@@ -958,6 +964,7 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
     const choice = choices.find((c) => (c.resolution ?? 'other') === value);
     if (!session || !choice) return;
     // A paused film stays paused, and a note says what is coming.
+    if (state.status === 'paused') syncPausedPosition();
     session.play(choice.entry, session.carryOn(), {
       chosen: true,
       paused: state.status === 'paused',
@@ -989,6 +996,7 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
     if (!session) return;
     chooseAudioLanguage(metaId, language);
     session.noteChoice('audio');
+    if (state.status === 'paused') syncPausedPosition();
     session.play(entry, session.carryOn(), { chosen: true, paused: state.status === 'paused' });
     setSwitching({ entry });
   };
@@ -1058,6 +1066,37 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
 
   const backdrop = item?.background ?? item?.poster;
 
+  // Live broadcasts keep the two time-shift buttons on the tool row.
+  const liveToolbar = showTools && state.live;
+  const landscapePrompt = wideControls && height >= 370 && width >= 750 && fontScale <= 1.06;
+  const [dismissedSkip, setDismissedSkip] = useState<string | null>(null);
+  const promptRight = Math.max(insets.right, 28);
+  const backward = (
+    <Pressable
+      onPress={() => {
+        poke();
+        skipBy(-1);
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={t('phone.back10')}
+      style={styles.skipButton}
+    >
+      <Icon name="replay10" size={32} />
+    </Pressable>
+  );
+  const forward = (
+    <Pressable
+      onPress={() => {
+        poke();
+        skipBy(1);
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={t('phone.forward10')}
+      style={styles.skipButton}
+    >
+      <Icon name="forward10" size={32} />
+    </Pressable>
+  );
   return (
     <View
       style={[styles.screen, ownTouches]}
@@ -1146,7 +1185,10 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
 
       {problem && !pip ? (
         <View style={styles.centre}>
-          <View style={styles.problem}>
+          <View
+            testID="playback-prompt"
+            style={[styles.problem, landscapePrompt && styles.retryPrompt]}
+          >
             <Text style={styles.problemTitle}>{problemWords?.title}</Text>
             {problemWords?.lines.map((line) => (
               <Text key={line} style={styles.problemText}>
@@ -1195,7 +1237,7 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
             ]}
             locations={[0, 0.37, 0.56, 1]}
           />
-          <View style={[styles.top, { paddingTop: Math.max(14, insets.top) }]}>
+          <View style={[styles.top, { paddingTop: Math.max(wideControls ? 12 : 14, insets.top) }]}>
             <Pressable
               onPress={goBack}
               accessibilityRole="button"
@@ -1214,15 +1256,11 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
                 </Text>
               ) : null}
             </View>
-            {state.live ? <Text style={styles.live}>{t('phone.live')}</Text> : null}
-            {showTools && !state.live ? (
-              <Text numberOfLines={1} style={styles.qualityBadge}>
-                {qualityValue}
-              </Text>
-            ) : null}
+            {state.live && !showTools ? <Text style={styles.live}>{t('phone.live')}</Text> : null}
             {!showTools && (
               <Pressable
                 onPress={() => {
+                  setTrackView('main');
                   setTracksOpenings((count) => count + 1);
                   setPanel('tracks');
                 }}
@@ -1239,55 +1277,64 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
               onPress={() => setPanel('more')}
               accessibilityRole="button"
               accessibilityLabel={t('phone.moreOptions')}
-              style={wideControls ? styles.more : styles.iconButton}
+              style={wideControls ? styles.moreTarget : styles.iconButton}
             >
-              <Icon name="more" size={22} />
-              {wideControls && <Text style={styles.toolLabel}>{t('phone.more')}</Text>}
+              <View testID="player-more" style={wideControls ? styles.more : undefined}>
+                <Icon name="more" size={wideControls ? 16 : 22} />
+                {wideControls && <Text style={styles.moreLabel}>{t('phone.more')}</Text>}
+              </View>
             </Pressable>
+            {showTools && state.live ? (
+              <Text numberOfLines={1} style={[styles.qualityBadge, styles.live]}>
+                {t('phone.live')}
+              </Text>
+            ) : showTools ? (
+              <Text numberOfLines={1} style={styles.qualityBadge}>
+                {qualityValue}
+              </Text>
+            ) : null}
           </View>
 
-          {/* The scene preview takes the middle while a finger is on the bar. */}
-          {!waiting && barAt === null ? (
-            <View style={[styles.middle, wideControls && styles.centered]} pointerEvents="box-none">
-              <Pressable
-                onPress={() => {
-                  poke();
-                  skipBy(-1);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={t('phone.back10')}
-                style={styles.skipButton}
-              >
-                <Icon name="replay10" size={32} />
-              </Pressable>
+          {/* On short screens the preview needs the transport area. */}
+          {!waiting && (barAt === null || dockPreview) ? (
+            <View
+              testID="transport"
+              style={[
+                styles.middle,
+                wideControls && styles.centered,
+                liveToolbar && styles.liveCenter,
+              ]}
+              pointerEvents={barAt === null ? 'box-none' : 'none'}
+            >
+              {!liveToolbar && backward}
               <Pressable
                 onPress={() => {
                   poke();
                   session?.togglePlay();
                 }}
+                testID="transport-play"
                 style={({ pressed }) => [styles.playButton, pressed && styles.playPressed]}
                 accessibilityRole="button"
                 accessibilityLabel={t(playing ? 'phone.pauseLabel' : 'phone.playLabel')}
               >
                 <Icon name={playing ? 'pause' : 'play'} size={40} color={colors.onPlay} />
               </Pressable>
-              <Pressable
-                onPress={() => {
-                  poke();
-                  skipBy(1);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={t('phone.forward10')}
-                style={styles.skipButton}
-              >
-                <Icon name="forward10" size={32} />
-              </Pressable>
+              {!liveToolbar && forward}
             </View>
           ) : (
             <View style={[styles.middle, wideControls && styles.centered]} pointerEvents="none" />
           )}
 
-          <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, space.l) }]}>
+          <View
+            style={[
+              styles.bottom,
+              {
+                paddingBottom: Math.max(insets.bottom, wideControls ? 6 : space.l),
+                paddingHorizontal: wideControls ? 4 : 0,
+                gap: showTools ? 0 : space.xs,
+              },
+            ]}
+          >
             {!state.live ? (
               <SeekBar
                 inline={showTools}
@@ -1329,6 +1376,7 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
               <View style={styles.tools}>
                 <Pressable
                   onPress={() => {
+                    setTrackView('main');
                     setTracksOpenings((count) => count + 1);
                     setPanel('tracks');
                   }}
@@ -1351,7 +1399,7 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
                 >
                   <OutlineIcon name="rows" size={19} />
                   <Text style={styles.toolLabel} numberOfLines={1}>
-                    {qualityValue}
+                    {t('player.quality')}
                   </Text>
                 </Pressable>
                 {!state.live && (
@@ -1366,6 +1414,12 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
                       {t('player.speed.rate', { rate: state.rate || 1 })}
                     </Text>
                   </Pressable>
+                )}
+                {liveToolbar && (
+                  <>
+                    {backward}
+                    {forward}
+                  </>
                 )}
                 <View style={styles.toolSpace} />
                 <Pressable
@@ -1410,11 +1464,49 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
           origin={swipe ? swipe.origin : barFrom}
           duration={state.duration}
           swiping={swipe !== null}
+          dockBottom={dockPreview ? 90 + insets.bottom : 0}
           {...(previewTag ? { tag: previewTag } : {})}
         />
       ) : null}
 
-      {skipUp && skipping ? (
+      {skipUp && skipping && landscapePrompt && !controls && dismissedSkip !== skipKey(skipping) ? (
+        <View
+          testID="player-drawer"
+          style={[styles.miniDrawer, { top: Math.round((height - 181) / 2), right: promptRight }]}
+        >
+          <View style={styles.drawerHeader}>
+            <Text style={styles.promptHeading}>Skip intro or recap</Text>
+            <Pressable
+              accessibilityLabel={t('phone.close')}
+              accessibilityRole="button"
+              hitSlop={6}
+              onPress={() => setDismissedSkip(skipKey(skipping))}
+              style={styles.closePrompt}
+            >
+              <Text style={styles.promptHeading}>×</Text>
+            </Pressable>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            style={[styles.promptRow, styles.preferredRow]}
+            onPress={skipSegment}
+          >
+            <Text style={styles.promptLabel}>
+              {t(skipping.kind === 'intro' ? 'player.skipIntro' : 'player.skipRecap')}
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            style={styles.promptRow}
+            onPress={() => setDismissedSkip(skipKey(skipping))}
+          >
+            <Text style={styles.promptLabel}>{t('phone.keepWatching')}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" style={styles.promptRow} onPress={poke}>
+            <Text style={styles.promptLabel}>{t('phone.playerTools')}</Text>
+          </Pressable>
+        </View>
+      ) : skipUp && skipping && (controls || dismissedSkip !== skipKey(skipping)) ? (
         <Pressable
           onPress={skipSegment}
           accessibilityRole="button"
@@ -1464,7 +1556,25 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
       !sleep.asleep &&
       (creditsUp || (counting && playing) || (ended && decision === 'hold')) &&
       next ? (
-        <View style={[styles.upNext, { right: Math.max(insets.right, space.xl) }]}>
+        <View
+          testID="playback-prompt"
+          style={[
+            styles.upNext,
+            { right: Math.max(insets.right, space.xl) },
+            landscapePrompt && [
+              styles.wideNext,
+              { right: Math.max(insets.right, 37), bottom: Math.max(insets.bottom, 33) },
+            ],
+          ]}
+        >
+          {landscapePrompt && backdrop && (
+            <Artwork
+              src={phoneArt(backdrop)}
+              retrySrc={backdrop}
+              seed={metaId}
+              style={styles.nextArt}
+            />
+          )}
           <Text style={styles.upNextTitle}>{t('phone.upNext')}</Text>
           <Text style={styles.upNextLine} numberOfLines={1}>
             {episodeLabel(next) ?? next.title}
@@ -1503,21 +1613,49 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
 
       {ended && decision === 'ask' && next && !pip ? (
         <View style={styles.centre}>
-          <View style={styles.problem}>
-            <Text style={styles.problemTitle}>{t('phone.stillWatching')}</Text>
-            <Text style={styles.problemText}>{t('phone.stillWatchingLead')}</Text>
-            <View style={styles.problemButtons}>
-              <Button
-                kind="primary"
-                label={t('phone.nextEpisode')}
+          {landscapePrompt ? (
+            <View
+              testID="player-drawer"
+              style={[
+                styles.miniDrawer,
+                { right: promptRight, top: Math.round((height - 143) / 2) },
+              ]}
+            >
+              <View style={styles.drawerHeader}>
+                <Text style={styles.promptHeading}>{t('phone.stillWatching')}</Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityHint={t('phone.stillWatchingLead')}
                 onPress={() => {
                   noteInput();
                   playEpisode(next);
                 }}
-              />
-              <Button label={t('phone.stop')} onPress={goBack} />
+                style={[styles.promptRow, styles.preferredRow]}
+              >
+                <Text style={styles.promptLabel}>{t('phone.nextEpisode')}</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" onPress={goBack} style={styles.promptRow}>
+                <Text style={styles.promptLabel}>{t('phone.stop')}</Text>
+              </Pressable>
             </View>
-          </View>
+          ) : (
+            <View style={styles.problem}>
+              <Text style={styles.problemTitle}>{t('phone.stillWatching')}</Text>
+              <Text style={styles.problemText}>{t('phone.stillWatchingLead')}</Text>
+              <View style={styles.problemButtons}>
+                <Button
+                  kind="primary"
+                  label={t('phone.nextEpisode')}
+                  onPress={() => {
+                    noteInput();
+                    playEpisode(next);
+                  }}
+                />
+                <Button label={t('phone.stop')} onPress={goBack} />
+              </View>
+            </View>
+          )}
         </View>
       ) : null}
 
@@ -1541,7 +1679,8 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
       <SidePanel
         visible={panel === 'tracks'}
         title={t('phone.audioAndSubtitles')}
-        full
+        edge={trackView === 'main'}
+        rows={trackView === 'versions' ? 6 : 8}
         onClose={() => setPanel(null)}
       >
         {/* SidePanel builds its body only while it can be seen, so the panel mounts afresh at
@@ -1549,6 +1688,8 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
         {() => (
           <TracksPanel
             key={tracksOpenings}
+            view={trackView}
+            setView={setTrackView}
             subtitles={subtitles}
             entry={state.entry}
             onChoose={chooseSubtitle}
@@ -1594,8 +1735,8 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
 
       <SidePanel
         visible={panel === 'style'}
+        rows={5}
         title={t('player.style')}
-        full
         onClose={() => setPanel('tracks')}
       >
         {() => <SubtitleStyleChoices />}
@@ -1622,7 +1763,8 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
                 />
               )}
               <PanelOption
-                icon="hd"
+                opensPanel
+                outline="rows"
                 label={t('player.quality')}
                 detail={qualityValue}
                 accessibilityLabel={`${t('player.quality')}, ${qualityValue}`}
@@ -1631,6 +1773,7 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
                 onPress={() => setPanel('quality')}
               />
               <PanelOption
+                opensPanel
                 icon="layers"
                 label={t('phone.sources')}
                 wrap
@@ -1643,7 +1786,8 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
                 />
               ) : null}
               <PanelOption
-                icon="movie"
+                opensPanel
+                outline="info"
                 label={t('player.info')}
                 wrap
                 onPress={() => setPanel('info')}
@@ -1673,7 +1817,10 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
                 />
               ) : null}
               {shown ? (
-                <PanelOption label={t('phone.pictureInPicture')} wrap onPress={startPip} />
+                <>
+                  <PanelOption label="Picture controls" wrap onPress={() => setPanel('picture')} />
+                  <PanelOption label={t('phone.pictureInPicture')} wrap onPress={startPip} />
+                </>
               ) : null}
             </PanelColumn>
           </ScrollView>
@@ -1681,7 +1828,60 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
       </SidePanel>
 
       <SidePanel
+        visible={panel === 'picture'}
+        title="Picture controls"
+        compact
+        rows={5}
+        onClose={() => setPanel('more')}
+      >
+        {() => (
+          <ScrollView>
+            <PanelColumn>
+              <PanelOption
+                compact
+                label="Fit to screen"
+                selected={choice === 'fit'}
+                onPress={() => {
+                  changeFit(FIT);
+                  setPanel(null);
+                }}
+              />
+              <PanelOption
+                compact
+                label="Fill screen"
+                selected={choice === 'fill'}
+                onPress={() => {
+                  changeFit(FILL);
+                  setPanel(null);
+                }}
+              />
+              <PanelOption
+                compact
+                label="Custom zoom"
+                {...(choice === 'custom' ? { detail: pictureValue } : {})}
+                wrap
+                selected={choice === 'custom'}
+                onPress={() => {
+                  setPanel(null);
+                  setFitNote({ held: false });
+                }}
+              />
+              <PanelOption
+                compact
+                label="Move with two fingers"
+                onPress={() => {
+                  setPanel(null);
+                  setFitNote({ held: false });
+                }}
+              />
+              <PanelOption compact label={t('phone.pictureInPicture')} wrap onPress={startPip} />
+            </PanelColumn>
+          </ScrollView>
+        )}
+      </SidePanel>
+      <SidePanel
         visible={panel === 'episodes'}
+        rows={6}
         title={t('player.episodes')}
         onClose={() => setPanel(null)}
       >
@@ -1697,7 +1897,12 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
         }
       </SidePanel>
 
-      <SidePanel visible={panel === 'info'} title={t('player.info')} onClose={() => setPanel(null)}>
+      <SidePanel
+        visible={panel === 'info'}
+        rows={7}
+        title={t('player.info')}
+        onClose={() => setPanel(null)}
+      >
         {() => (
           <InfoPanel
             title={title}
@@ -1713,6 +1918,7 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
 
       <SidePanel
         visible={panel === 'speed'}
+        rows={5}
         title={t('player.speed.title')}
         onClose={() => setPanel(null)}
       >
@@ -1747,6 +1953,7 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
 
       <SidePanel
         visible={panel === 'quality'}
+        edge
         title={t('player.quality')}
         onClose={() => setPanel(null)}
       >
@@ -1792,6 +1999,7 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
 
       <SidePanel
         visible={panel === 'streams'}
+        rows={5}
         title={t('phone.sources')}
         onClose={() => setPanel(null)}
       >
@@ -1824,6 +2032,44 @@ const styles = StyleSheet.create({
   },
   waitTitle: { ...type.title, color: colors.text, textAlign: 'center' },
   waitLine: { ...type.body, color: colors.textMuted, textAlign: 'center' },
+  retryPrompt: { width: 413, minHeight: 213, justifyContent: 'center' },
+  miniDrawer: {
+    position: 'absolute',
+    width: 455,
+    borderRadius: 18,
+    backgroundColor: colors.glass,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 12,
+  },
+  drawerHeader: {
+    height: 45,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  promptHeading: { ...type.body, fontSize: 18, fontWeight: '700', color: colors.text },
+  closePrompt: {
+    width: 44,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
+    backgroundColor: colors.control,
+  },
+  promptRow: {
+    height: 38,
+    justifyContent: 'center',
+    borderRadius: 9,
+    paddingHorizontal: 14,
+    backgroundColor: colors.surface1,
+    borderBottomWidth: 4,
+    borderBottomColor: colors.glass,
+  },
+  preferredRow: { backgroundColor: colors.selected },
+  promptLabel: { ...type.meta, fontWeight: '600', color: colors.text },
+  wideNext: { width: 614, minHeight: 178, paddingLeft: 175, justifyContent: 'center' },
+  nextArt: { position: 'absolute', left: 24, top: 43, width: 132, height: 93, borderRadius: 10 },
   problem: {
     maxWidth: 520,
     backgroundColor: colors.glass,
@@ -1891,6 +2137,7 @@ const styles = StyleSheet.create({
   },
   playPressed: { backgroundColor: colors.prismTop },
   bottom: { gap: space.xs },
+  liveCenter: { width: 64, marginLeft: -32 },
   centered: {
     position: 'absolute',
     top: '48%',
@@ -1900,6 +2147,9 @@ const styles = StyleSheet.create({
     marginLeft: -124,
   },
   qualityBadge: {
+    marginRight: 50,
+    marginLeft: 58,
+    minWidth: 48,
     ...type.small,
     fontWeight: '700',
     borderRadius: 5,
@@ -1910,13 +2160,17 @@ const styles = StyleSheet.create({
     color: colors.textSoft,
     maxWidth: 115,
   },
+  moreTarget: { minHeight: 48, justifyContent: 'center' },
+  moreLabel: { ...type.meta, color: colors.text, fontWeight: '600' },
   more: {
-    minHeight: 44,
+    minHeight: 33,
+    minWidth: 73,
+    justifyContent: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     borderRadius: 22,
-    paddingHorizontal: 14,
+    paddingHorizontal: 8,
     backgroundColor: colors.control,
     borderWidth: 1,
     borderColor: colors.line,
@@ -1926,7 +2180,7 @@ const styles = StyleSheet.create({
   toolLabel: { ...type.label, fontWeight: '600', color: colors.text, flexShrink: 1 },
   shortcut: {
     minWidth: touch.min,
-    minHeight: touch.min,
+    minHeight: 44,
     flexDirection: 'row',
     gap: 7,
     alignItems: 'center',

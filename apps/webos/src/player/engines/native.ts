@@ -117,9 +117,33 @@ export const createNativeEngine: EngineFactory = (video, listener, sourceMime) =
       on('error', () => {
         if (video.error) listener.fatal(describe(video.error.code));
       });
-      if (startAt > 0 && !resume) {
+      if (startAt > 0) {
+        // A paused quality change never emits "playing". Land the new picture
+        // once metadata is available, even for a short jump near the start.
+        // If pause follows metadata, correct it on pause instead. A viewer's
+        // own seek (including Start over) always supersedes this position.
+        let started = false;
+        const landPaused = () => {
+          if (
+            !started &&
+            !moved &&
+            !isLive() &&
+            video.paused &&
+            video.readyState >= 1 &&
+            !video.seeking &&
+            Math.abs(video.currentTime - startAt) > 0.5
+          ) {
+            video.currentTime = startAt;
+          }
+        };
+        on('playing', () => {
+          started = true;
+        });
+        on('pause', landPaused);
         on('loadedmetadata', () => {
-          if (!moved && video.currentTime < startAt - START_SLACK_S) video.currentTime = startAt;
+          if (video.paused) landPaused();
+          else if (!resume && !moved && video.currentTime < startAt - START_SLACK_S)
+            video.currentTime = startAt;
         });
       }
       if (resume) {

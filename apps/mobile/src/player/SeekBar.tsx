@@ -32,7 +32,11 @@ export function SeekBar({
   const shown = scrub ?? position;
   const fraction = known ? Math.max(0, Math.min(1, shown / duration)) : 0;
 
-  const at = (x: number) => Math.max(0, Math.min(1, x / width.current)) * duration;
+  // The responder stays still while the preview opens. Map the thumb and touch to the same inner track.
+  const at = (x: number) => {
+    const fraction = inline ? (x - 7) / Math.max(1, width.current - 6) : x / width.current;
+    return Math.max(0, Math.min(1, fraction)) * duration;
+  };
   const scrubTo = (seconds: number | null) => {
     setScrub(seconds);
     onScrubAt?.(seconds);
@@ -41,7 +45,7 @@ export function SeekBar({
   return (
     <View style={[styles.wrap, inline && styles.inline]}>
       {inline ? (
-        <Text style={styles.time}>{formatTime(shown)}</Text>
+        <Text style={[styles.time, styles.elapsed]}>{formatTime(shown)}</Text>
       ) : (
         <View style={styles.above}>
           <Text style={styles.time}>
@@ -77,20 +81,25 @@ export function SeekBar({
         accessibilityValue={{ min: 0, max: Math.round(duration), now: Math.round(shown) }}
       >
         {/* Drawn parts take no touches, so every touch is measured from the bar itself. */}
-        <View style={styles.track} pointerEvents="none">
-          <View style={[styles.fill, { width: `${fraction * 100}%` }]} />
+        <View pointerEvents="none" style={inline && scrub !== null ? styles.preview : undefined}>
+          <View testID="seek-track" style={styles.track} pointerEvents="none">
+            <View style={[styles.fill, { width: `${fraction * 100}%` }]} />
+          </View>
+          {known ? (
+            <View pointerEvents="none" style={[styles.thumb, { left: `${fraction * 100}%` }]} />
+          ) : null}
         </View>
-        {known ? (
-          <View pointerEvents="none" style={[styles.thumb, { left: `${fraction * 100}%` }]} />
-        ) : null}
       </View>
-      {inline && <Text style={styles.time}>{known ? formatTime(duration) : '--:--'}</Text>}
+      {inline && (
+        <Text style={[styles.time, styles.duration]}>{known ? formatTime(duration) : '--:--'}</Text>
+      )}
       {inline && right}
     </View>
   );
 }
 
 const THUMB = 14;
+const TRACK = 5;
 
 const styles = StyleSheet.create({
   inline: { flexDirection: 'row', alignItems: 'center', gap: 13 },
@@ -102,18 +111,22 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     minHeight: touch.chip,
   },
+  elapsed: { minWidth: 33 },
+  duration: { minWidth: 46, textAlign: 'right' },
   time: { ...type.meta, fontWeight: '700', color: colors.text, fontVariant: ['tabular-nums'] },
-  // The bar is 4 high; the finger gets 44 around it.
+  // The bar is 5 high; the finger gets 44 around it.
   touch: { height: 44, justifyContent: 'center' },
+  preview: { marginLeft: 7, marginRight: -1 },
   track: {
-    height: 4,
-    borderRadius: 2,
+    height: TRACK,
+    borderRadius: 3,
     backgroundColor: colors.barTrack,
     overflow: 'hidden',
   },
-  fill: { height: 4, backgroundColor: colors.prismTop },
+  fill: { height: TRACK, backgroundColor: colors.prismTop },
   thumb: {
     position: 'absolute',
+    top: (TRACK - THUMB) / 2,
     width: THUMB,
     height: THUMB,
     marginLeft: -THUMB / 2,

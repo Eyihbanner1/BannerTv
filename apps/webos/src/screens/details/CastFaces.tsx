@@ -19,7 +19,7 @@ export function CastFaces({
   onFocus,
 }: {
   faces: readonly TmdbPerson[];
-  onFocus: () => void;
+  onFocus: (row: HTMLElement) => void;
 }) {
   const { t } = useTranslation();
   const { ref, focusKey } = useFocusable<object, HTMLUListElement>({
@@ -36,7 +36,9 @@ export function CastFaces({
               label={t('browsing.searchPerson', { name: person.name })}
               className={styles.person}
               focusedClassName={styles.personFocused}
-              onFocus={onFocus}
+              onFocus={() => {
+                if (ref.current) onFocus(ref.current);
+              }}
               onPress={() => {
                 searchFor(person.name);
                 // Over Search itself, that Search shows it: a second would clash with it.
@@ -47,9 +49,10 @@ export function CastFaces({
               <Artwork
                 src={tmdbImageUrl(person.profilePath, 'w185')}
                 className={styles.face}
-                fallback={<span className={styles.face} />}
+                fallback={<span className={styles.face}>{person.name.slice(0, 1)}</span>}
               />
               <span className={styles.personName}>{person.name}</span>
+              {person.character && <span className={styles.character}>{person.character}</span>}
             </Pressable>
           </li>
         ))}

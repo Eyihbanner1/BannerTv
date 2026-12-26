@@ -53,6 +53,12 @@ function SignIn({ device, expired }: { device: DeviceSignInState; expired: boole
   return (
     <>
       <div className={`${screen.column} ${styles.actions}`}>
+        {waiting && (
+          <div className={screen.slot}>
+            {t('trakt.signIn')}
+            <span>{shortUrl(device.verificationUrl)}</span>
+          </div>
+        )}
         <Button
           block
           variant="primary"
@@ -109,8 +115,11 @@ function SignedIn({ username }: { username?: string }) {
 
   return (
     <div className={`${screen.column} ${styles.actions}`}>
-      <p className={styles.account}>
+      <p className={screen.slot}>
         {username ? t('trakt.signedInAs', { name: username }) : t('trakt.signedIn')}
+      </p>
+      <p className={screen.slot} role="status">
+        {status ?? t('trakt.signedIn')}
       </p>
       <Button
         block
@@ -131,11 +140,7 @@ function SignedIn({ username }: { username?: string }) {
         label={t('trakt.signOut')}
         onPress={() => setConfirming(true)}
       />
-      {status && (
-        <p className={styles.note} role="status">
-          {status}
-        </p>
-      )}
+
       {confirming && (
         <ConfirmDialog
           focusKey="trakt-sign-out-dialog"
@@ -172,6 +177,8 @@ export function TraktScreen() {
   }, []);
 
   const signedIn = account.status === 'signedIn';
+  // Leave the full width available for the sign-in QR and code.
+
   useScreenFocus(signedIn ? 'trakt-sync' : 'trakt-sign-in', account.status !== 'loading');
   // Signing in or out swaps the buttons, so focus moves with them.
   const was = useRef(account.status);
@@ -183,8 +190,11 @@ export function TraktScreen() {
   }, [account.status, signedIn]);
 
   return (
-    <div className={screen.screen}>
-      <h1 className={screen.title}>{t('trakt.title')}</h1>
+    <div data-choices="5" className={[screen.screen, screen.gallery].filter(Boolean).join(' ')}>
+      <h1 className={screen.pageCover}>
+        <small>Add-ons & accounts</small>
+        {t('trakt.title')}
+      </h1>
       <p className={screen.lead}>{t('trakt.lead')}</p>
       {account.status === 'signedIn' && <SignedIn username={account.username} />}
       {account.status === 'signedOut' && (

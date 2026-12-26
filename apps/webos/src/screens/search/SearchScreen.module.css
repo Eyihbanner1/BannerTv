@@ -133,7 +133,8 @@
 }
 
 .landing .field {
-  width: 564px;
+  width: 560px;
+  margin-left: -1px;
 }
 .landing .field input {
   font-size: 26px;
@@ -144,8 +145,8 @@
   grid-auto-rows: 68px;
   grid-column-gap: 14px;
   grid-row-gap: 10px;
-  margin: 14px 0 0 var(--bt-content-inset);
-  width: 562px;
+  margin: 18px 0 0 24px;
+  width: 560px;
 }
 .key {
   display: flex;
@@ -216,4 +217,79 @@
   overflow: hidden;
   text-overflow: ellipsis;
   padding: 11px 24px;
+}
+
+.landing .title {
+  margin-left: -1px;
+  width: 560px;
+  line-height: 57px;
+  margin-bottom: 26px;
+}
+.landing .field > div {
+  height: 84px;
+}
+.landing .field input {
+  height: 78px;
+  line-height: 78px;
+}
+
+.screen[data-results] {
+  --bt-content-inset: 0px;
+  left: 668px;
+  width: 968px;
+}
+.screen[data-results] .field,
+.screen[data-results] .help,
+.screen[data-results] .recent {
+  width: 100%;
+}
+.screen[data-results] .header {
+  padding-right: 0;
+}
+.screen[data-results] .results {
+  overflow: hidden;
+}
+.screen[data-results] .title {
+  line-height: 65px;
+}
+
+.screen[data-results] .header {
+  height: 687px;
+}
+.screen[data-results] .field {
+  position: absolute;
+  top: 591.6px;
+}
+.screen[data-results] .results {
+  height: 393px;
+  --bt-poster-height: 292px;
+  --bt-poster-window: 330px;
+}
+.shortcuts {
+  position: absolute;
+  top: 292.8px;
+  left: 0;
+  right: 0;
+}
+.shortcut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 87.6px;
+  margin-bottom: 12px;
+  padding: 0 28px;
+  background: var(--bt-chip);
+  border-radius: 18px;
+  font: 600 29px/1.25 var(--bt-font);
+}
+.shortcut span {
+  color: var(--bt-text-muted);
+}
+.shortcut:not([role]) {
+  color: var(--bt-text-subtle);
+}
+.jumpFocus {
+  box-shadow: var(--bt-focus-ring);
+  background: var(--bt-action-focused);
 }

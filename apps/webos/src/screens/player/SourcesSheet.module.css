@@ -1,23 +1,18 @@
-/*
- * As the other sheets: 480px of choices, a 64px header (the heading and how
- * many streams, then Filter, Sort and All streams as quiet pills), then
- * two-line rows of 100px, the focused stream in a box beside them.
- */
+/* Keep stream details in flow below the visible results. */
 .view {
   position: relative;
-  height: 480px;
 }
 
 .header {
   position: relative;
-  height: 64px;
+  height: 132px;
 }
 
 .heading {
   position: absolute;
   top: 0;
   left: 0;
-  padding-left: 72px;
+  padding-left: 0;
   font: var(--bt-text-label);
   line-height: 40px;
   color: var(--bt-focus);
@@ -33,7 +28,7 @@
 
 .buttons {
   position: absolute;
-  top: -6px;
+  top: 54px;
   right: 0;
   white-space: nowrap;
 }
@@ -73,7 +68,7 @@
 }
 
 .list {
-  width: 1040px;
+  width: 100%;
 }
 
 /* A row's first line: picture, HDR, sound and size, then Cached or Tested. */
@@ -86,9 +81,84 @@
   text-overflow: ellipsis;
 }
 
-.box {
-  top: 64px;
-  left: 1088px;
-  width: 640px;
-  height: 388px;
+.view .box {
+  position: relative;
+  width: 100%;
+  margin-top: 8px;
+  max-height: 332px;
+  padding: 16px 24px;
+}
+
+.buttons {
+  display: flex;
+  left: 0;
+  right: 0;
+}
+.buttons .button {
+  margin: 0 10px 0 0;
+  padding: 0 12px;
+  font-size: 21px;
+  min-width: 0;
+  max-width: 270px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.heading {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.view .header {
+  height: 99.3px;
+}
+.view .heading {
+  top: 5px;
+  max-width: 200px;
+  font-size: 26px;
+  line-height: 30px;
+}
+.view .status {
+  display: block;
+  font-size: 18px;
+  margin-left: 0;
+}
+.view .buttons {
+  top: 3px;
+  left: 202px;
+  right: 64px;
+}
+.view .buttons .button {
+  font-size: 20px;
+  margin-right: 5px;
+}
+.list [role='button'] {
+  padding-top: 7px;
+}
+.list .top {
+  font-size: 26px;
+  line-height: 34px;
+}
+.view .box {
+  position: absolute;
+  left: -1000px;
+  bottom: 0;
+  width: 926px;
+  max-height: 332px;
+  background: rgba(18, 16, 30, 0.94);
+  border-radius: 18px;
+}
+.returnToPlayer {
+  width: 100%;
+  height: 81.6px;
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  font: 600 27px/1.25 var(--bt-font);
+  border-radius: 18px;
+}
+.returnToPlayer:not(.buttonFocused) {
+  background: var(--bt-chip);
 }

@@ -51,6 +51,8 @@ export function EpisodesRow({ listed, onPress }: { listed: boolean; onPress: () 
   const reason = listed ? undefined : t('player.noEpisodeList');
   return (
     <PanelOption
+      opensPanel
+      outline="rows"
       label={label}
       {...(reason ? { detail: reason, accessibilityLabel: `${label}, ${reason}` } : {})}
       disabled={!listed}

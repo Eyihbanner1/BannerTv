@@ -44,7 +44,7 @@
   --bt-focus-ring: 0 0 0 4px var(--bt-bg), 0 0 0 8px var(--bt-focus);
   --bt-focus-scale: 1.045;
   --bt-motion: 180ms;
-  --bt-heading-y: 154px;
+  --bt-heading-y: 158px;
 }
 
 * {

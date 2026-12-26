@@ -81,6 +81,36 @@ export function initial(mode: Mode): Selection {
     hide: false,
   };
 }
+/** Keep both interfaces on the same filters as the service query. */
+export function releaseModes(upcoming: boolean, s: Selection): Mode[] {
+  const modes: Mode[] = upcoming
+    ? ['soon', 'new', 'returning', 'mine', 'arrivals', 'leaving', 'picks']
+    : ['trending', 'popular', 'picks', 'new', 'soon', 'returning', 'leaving'];
+  if (s.services.length && s.mode !== 'mine') modes.push('network');
+  return modes;
+}
+export function releaseSelection(s: Selection, patch: Partial<Selection>): Selection {
+  const selection = { ...s, ...patch };
+  if (
+    (selection.mode === 'network' && !selection.services.length) ||
+    (selection.mode === 'trending' &&
+      (selection.services.length ||
+        selection.genre ||
+        selection.year ||
+        selection.min !== '0' ||
+        selection.sort !== 'popular'))
+  )
+    selection.mode = 'popular';
+  return selection;
+}
+export function switchMode(s: Selection, mode: Mode): Selection {
+  return {
+    ...initial(mode),
+    type: mode === 'network' || mode === 'returning' ? 'series' : s.type,
+    period: s.period,
+    services: mode === 'mine' ? [] : s.services,
+  };
+}
 export function requestPath(s: Selection, country: string, page: number, date: string) {
   let mode = s.mode;
   if (
@@ -211,7 +241,7 @@ type Saved = { country: string; reminders: Release[]; notified: string[] };
 const region =
   typeof navigator === 'undefined'
     ? ''
-    : (navigator.language.split('-').pop()?.toUpperCase() ?? '');
+    : (navigator.language?.split('-').pop()?.toUpperCase() ?? '');
 const defaults: Saved = {
   country: countries.includes(region) ? region : 'GB',
   reminders: [],

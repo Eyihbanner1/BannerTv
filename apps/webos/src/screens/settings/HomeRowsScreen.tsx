@@ -24,8 +24,8 @@ import { canSlide } from '../../platform/input-mode';
 import screen from '../Screen.module.css';
 import styles from './HomeRowsScreen.module.css';
 
-const LINE_STEP = 112;
-const VISIBLE_LINES = 6;
+const LINE_STEP = 99.6;
+const VISIBLE_LINES = 7;
 const OVERSCAN = 2;
 
 // Board keys are unique, and stay put while rows are moved and hidden. Home's
@@ -114,6 +114,7 @@ export function HomeRowsScreen() {
     drawn.push(
       <div
         key={key}
+        data-testid="home-choice"
         className={isHidden ? `${styles.line} ${styles.hidden}` : styles.line}
         style={{ top: index * LINE_STEP }}
       >
@@ -162,8 +163,11 @@ export function HomeRowsScreen() {
   }
 
   return (
-    <div className={screen.screen}>
-      <h1 className={screen.title}>{t('homeRows.title')}</h1>
+    <div data-choices="8" className={[screen.screen, screen.gallery].filter(Boolean).join(' ')}>
+      <h1 className={screen.pageCover}>
+        {<small>Settings & support</small>}
+        {t('homeRows.title')}
+      </h1>
       <p className={screen.lead}>{t('homeRows.lead')}</p>
       {ready && board.length === 0 ? <p className={screen.muted}>{t('homeRows.none')}</p> : null}
       {lines.length === 0 ? null : (

@@ -1,3 +1,6 @@
+import { CoverRail } from '../../components/CoverRail';
+import sectionStyles from '../Screen.module.css';
+import { genres, periods, sorts, tabs } from '../../data/release-labels';
 import { discoverSources } from '@bannertv/core';
 import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
@@ -16,6 +19,9 @@ import {
   countries,
   countriesLabel,
   initial,
+  releaseModes,
+  releaseSelection,
+  switchMode,
   keys,
   localDay,
   order,
@@ -101,44 +107,6 @@ function Notices() {
   );
 }
 
-const tabs: Record<Mode, string> = {
-  picks: 'For you',
-  trending: 'Trending',
-  popular: 'Popular',
-  new: 'New releases',
-  soon: 'Coming soon',
-  returning: 'Returning series',
-  mine: 'My upcoming',
-  leaving: 'Leaving soon',
-  network: 'Original networks',
-  arrivals: 'Streaming dates',
-};
-const periods: Record<string, string> = {
-  today: 'Today',
-  week: 'This week',
-  next: 'Next week',
-  month: 'This month',
-  '30': 'Next 30 days',
-  year: 'Rest of year',
-};
-const genres = [
-  'action',
-  'animation',
-  'comedy',
-  'crime',
-  'documentary',
-  'drama',
-  'family',
-  'fantasy',
-  'mystery',
-];
-const sorts: Record<string, string> = {
-  popular: 'Popularity',
-  newest: 'Newest first',
-  rating: 'Top rated',
-  soonest: 'Date order',
-  personal: 'For you',
-};
 type Dialog = {
   key: string;
   title: string;
@@ -286,44 +254,19 @@ function Browser({ upcoming, visit }: Props) {
   const next =
     start + batch < items.length ||
     (useAddon ? addon.state.status === 'ready' : !mine && answer.data?.more);
-  const modes: Mode[] = upcoming
-    ? ['soon', 'new', 'returning', 'mine', 'arrivals', 'leaving', 'picks']
-    : ['trending', 'popular', 'picks', 'new', 'soon', 'returning', 'leaving'];
-  if (s.services.length && !mine) modes.push('network');
+  const modes = releaseModes(upcoming, s);
   const change = (patch: Partial<Selection>) => {
     tell('');
-    const selection = { ...s, ...patch };
-    if (
-      selection.mode === 'trending' &&
-      (selection.services.length ||
-        selection.genre ||
-        selection.year ||
-        selection.min !== '0' ||
-        selection.sort !== 'popular')
-    )
-      selection.mode = 'popular';
-    set({ selection, page: 1, index: 0, offset: 0 });
+    set({ selection: releaseSelection(s, patch), page: 1, index: 0, offset: 0 });
   };
-  const section = (mode: Mode) => {
-    const selectedMode = mode === 'network' || mode === 'returning';
-    change({
-      mode,
-      type: selectedMode ? 'series' : s.type,
-      sort: initial(mode).sort,
-      services: mode === 'mine' ? [] : s.services,
-      genre: '',
-      min: '0',
-      year: '',
-      hide: false,
-    });
-  };
+  const section = (mode: Mode) => change(switchMode(s, mode));
   const platform = (key?: Platform) => {
     const services = key
       ? s.services.includes(key)
         ? s.services.filter((k) => k !== key)
         : s.services.concat(key)
       : [];
-    change({ services, mode: network && !services.length ? 'popular' : s.mode });
+    change({ services });
   };
   function turn(dir: 1 | -1) {
     if ((dir === 1 && !next) || (dir === -1 && !previous)) return;
@@ -495,13 +438,29 @@ function Browser({ upcoming, visit }: Props) {
               : 'No matches here. Try another page or change filters.';
 
   return (
-    <section className={styles.screen} aria-label={upcoming ? 'New & Upcoming' : 'Streaming'}>
+    <section
+      className={styles.screen}
+      data-collection={network || mine || undefined}
+      data-network={network || undefined}
+      data-personal={mine || undefined}
+      aria-label={upcoming ? 'New & Upcoming' : 'Streaming'}
+    >
+      {(network || mine) && (
+        <div className={sectionStyles.sideCover}>
+          <CoverRail />
+          <small>Home &amp; discovery</small>
+          {mine ? 'My upcoming' : 'Streaming collections'}
+        </div>
+      )}
       {featured?.background && (
         <Artwork key={featured.background} src={featured.background} className={styles.back} />
       )}
       <div className={styles.shade} />
       <div className={styles.inner}>
-        <div className={styles.header}>
+        <div
+          className={styles.header}
+          data-browse={(!network && !mine && !upcoming && !one) || undefined}
+        >
           <h1>{title}</h1>
           <div className={styles.flex}>
             {!mine &&
@@ -518,6 +477,15 @@ function Browser({ upcoming, visit }: Props) {
                   },
                 }),
               )}
+            {chip('sections', 'Release sections', () =>
+              open({
+                key: 'release-sections',
+                title: 'Release sections',
+                selected: s.mode,
+                options: modes.map((value) => ({ value, label: tabs[value] })),
+                choose: (value) => section(value as Mode),
+              }),
+            )}
             {chip('reset', 'Reset filters', () =>
               change({ ...initial(upcoming ? 'soon' : 'trending') }),
             )}
@@ -640,7 +608,7 @@ function Browser({ upcoming, visit }: Props) {
               }}
               onPress={() => show(item, n)}
               onArrowPress={(d) => {
-                if (n === cards.length - 1 && d === 'right' && next) {
+                if (n === cards.length - 1 && (d === 'right' || (mine && d === 'down')) && next) {
                   turn(1);
                   return false;
                 }
@@ -674,6 +642,17 @@ function Browser({ upcoming, visit }: Props) {
       </div>
       {dialog && (
         <Menu
+          cover={{
+            rows: dialog.key.startsWith('release-card-')
+              ? 4
+              : dialog.key === 'release-country'
+                ? 6
+                : dialog.key === 'release-sort'
+                  ? 8
+                  : undefined,
+            category: 'Home & discovery',
+            src: featured?.background ?? featured?.poster,
+          }}
           focusKey="release-menu"
           title={dialog.title}
           options={dialog.options}

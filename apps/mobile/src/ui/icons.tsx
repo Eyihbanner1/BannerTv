@@ -47,6 +47,8 @@ const PATHS = {
 
 /** Line glyphs for the tab bar and the player's calm controls, drawn on the same grid. */
 const STROKES = {
+  speed: 'M4 18a10 10 0 1 1 16 0H4ZM12 14l5-6M6 13h1m-1-4 1 1m5-5v2',
+  moon: 'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z',
   clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l4 2',
   library: 'M4 4v16M9 4v16M14 5l4-1 4 15-4 1z',
   settings:

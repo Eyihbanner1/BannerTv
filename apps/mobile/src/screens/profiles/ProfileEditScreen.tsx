@@ -20,7 +20,15 @@ import { offerLockAfterSave } from '@tv/data/profiles-lock';
 import { syncOn } from '@tv/data/sync-clock';
 import { useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  useWindowDimensions,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { goBack } from '../../nav/routes';
 import { reportTyping } from '../../runtime/whereabouts';
 import { Avatar } from '../../ui/Avatar';
@@ -75,6 +83,7 @@ export function ProfileEditScreen({ id }: { id?: string }) {
   const [forgetting, setForgetting] = useState<'change' | 'remove' | null>(null);
   const [locking, setLocking] = useState(false);
 
+  const { height } = useWindowDimensions();
   const canBeKids = existing?.id !== MAIN_PROFILE_ID && existing?.id !== current;
   const canDelete = existing !== undefined && canBeKids;
 
@@ -170,15 +179,46 @@ export function ProfileEditScreen({ id }: { id?: string }) {
     );
   }
 
+  const overlayOpen = deleting || choosingKids || !!pin || locking;
+  const actions = existing ? (
+    <View style={styles.editActions}>
+      <Button label={t('profiles.save')} kind="play" style={styles.save} onPress={save} />
+      <Button label={t('common.cancel')} style={styles.cancel} onPress={goBack} />
+    </View>
+  ) : (
+    <Button label={t('profiles.add')} kind="primary" onPress={save} />
+  );
   return (
     <View style={styles.screen}>
-      <ScreenHeader title={existing ? t('profiles.edit') : t('profiles.add')} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.preview}>
-          <Avatar profile={{ name: cleanName(name) || '?', colour }} size={96} round />
+      <ScreenHeader
+        covered={!!existing}
+        title={existing ? t('profiles.edit') : t('profiles.add')}
+      />
+      <ScrollView
+        aria-hidden={overlayOpen}
+        importantForAccessibility={overlayOpen ? 'no-hide-descendants' : 'auto'}
+        pointerEvents={overlayOpen ? 'none' : 'auto'}
+        contentContainerStyle={[
+          styles.content,
+          existing && styles.editContent,
+          existing && { paddingTop: Math.max(4, Math.min(156, height - 688)) },
+        ]}
+        keyboardShouldPersistTaps="handled"
+      >
+        {existing && (
+          <Text accessibilityRole="header" style={styles.editHeading}>
+            {t('profiles.edit')}
+          </Text>
+        )}
+        <View style={existing ? styles.editPreview : styles.preview}>
+          <Avatar
+            profile={{ name: cleanName(name) || '?', colour }}
+            size={existing ? 85 : 96}
+            round={!existing}
+          />
         </View>
         <View style={styles.field}>
-          <Text style={styles.label}>{t('profiles.name')}</Text>
+          {!existing && <Text style={styles.label}>{t('profiles.name')}</Text>}
           <TextInput
             value={name}
             onChangeText={(text) => {
@@ -189,7 +229,7 @@ export function ProfileEditScreen({ id }: { id?: string }) {
             placeholderTextColor={colors.textSubtle}
             maxLength={MAX_NAME_LENGTH}
             autoCorrect={false}
-            style={styles.input}
+            style={[styles.input, existing && styles.editName]}
             onFocus={() => reportTyping(true)}
             onBlur={() => reportTyping(false)}
             returnKeyType="done"
@@ -201,7 +241,7 @@ export function ProfileEditScreen({ id }: { id?: string }) {
             </Text>
           ) : null}
         </View>
-        <View style={styles.colours}>
+        <View style={[styles.colours, existing && styles.editColours]}>
           {COLOURS.map((index) => (
             <Pressable
               key={index}
@@ -216,6 +256,7 @@ export function ProfileEditScreen({ id }: { id?: string }) {
           ))}
         </View>
 
+        {!canBeKids && actions}
         <View style={styles.list}>
           {canBeKids ? (
             <ListRow
@@ -242,17 +283,14 @@ export function ProfileEditScreen({ id }: { id?: string }) {
         ) : null}
         {kids ? <Text style={styles.note}>{t('profiles.kidsExplained')}</Text> : null}
 
-        <Button
-          label={existing ? t('profiles.save') : t('profiles.add')}
-          kind="primary"
-          onPress={save}
-        />
+        {canBeKids && actions}
         {canDelete ? (
           <Button label={t('profiles.delete')} kind="danger" onPress={() => setDeleting(true)} />
         ) : null}
       </ScrollView>
 
       <Sheet
+        page={{ category: 'Profiles' }}
         visible={choosingKids}
         title={t('profiles.kidsProfile')}
         onClose={() => setChoosingKids(false)}
@@ -330,6 +368,33 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: gutter, paddingBottom: space.xxl * 2, gap: 18 },
   lead: { ...type.body, color: colors.textMuted },
+  editContent: { paddingHorizontal: 24, gap: 16 },
+  editActions: {
+    marginTop: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  save: { width: 114, minHeight: 44, paddingHorizontal: 8 },
+  cancel: { width: 82, minHeight: 44, paddingHorizontal: 5 },
+  editHeading: {
+    ...type.title,
+    fontSize: 28,
+    lineHeight: 34,
+    color: colors.text,
+    textAlign: 'center',
+  },
+  editPreview: { alignItems: 'center', marginVertical: 4 },
+  editName: { minHeight: 54, paddingVertical: 9 },
+  editColours: {
+    gap: 6,
+    minHeight: 64,
+    borderRadius: 12,
+    backgroundColor: colors.surface1,
+    alignItems: 'center',
+  },
   preview: { alignItems: 'center', paddingTop: space.s },
   field: { gap: space.s },
   label: { ...type.overline, color: colors.accent },

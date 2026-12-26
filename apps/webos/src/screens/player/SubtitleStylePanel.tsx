@@ -160,7 +160,7 @@ export function SubtitleStylePanel({
       defaultFocusKey={`settings-style-choices-size-${look.size}`}
       returnFocusKey={returnFocusKey}
       onClose={onClose}
-      placement="bottom"
+      placement="gallery"
     >
       <div
         className={[styles.sample, look.position === 'top' && styles.sampleTop, subtitleText(look)]
@@ -174,6 +174,7 @@ export function SubtitleStylePanel({
         />
       </div>
       <div className={styles.heading}>
+        <small>Settings &amp; support</small>
         <h2 className={styles.title}>{t('player.style')}</h2>
         <p className={styles.kept}>{t('player.styleKept')}</p>
       </div>

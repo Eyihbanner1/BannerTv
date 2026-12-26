@@ -1,4 +1,4 @@
-import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
+import { doesFocusableExist, setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useScreenFocus } from '../../app/use-screen-focus';
@@ -96,7 +96,7 @@ export function SubdlScreen() {
   if (!link || phone.status === 'off') {
     side = (
       <section className={styles.side}>
-        <p className={styles.help}>{t('subdl.getKey')}</p>
+        {record && <p className={styles.help}>{t('subdl.getKey')}</p>}
         <div className={styles.qrBox} data-testid="subdl-page-qr">
           <QrCode className={styles.qr} text={SUBDL_KEY_PAGE} size={200} />
         </div>
@@ -125,6 +125,11 @@ export function SubdlScreen() {
           </p>
           <Button
             focusKey="subdl-phone-retry"
+            onArrowPress={(direction) => {
+              if (direction !== 'left') return true;
+              void setFocus('subdl-key');
+              return false;
+            }}
             label={expired ? t('subdl.phone.newCode') : t('subdl.phone.retry')}
             onPress={retry}
           />
@@ -140,14 +145,27 @@ export function SubdlScreen() {
   }
 
   return (
-    <div className={screen.screen}>
-      <h1 className={screen.title}>{t('subdl.title')}</h1>
+    <div data-choices="5" className={[screen.screen, screen.gallery].filter(Boolean).join(' ')}>
+      <h1 className={screen.pageCover}>
+        {<small>Add-ons & accounts</small>}
+        {t('subdl.title')}
+      </h1>
       <p className={screen.lead}>{t('subdl.lead')}</p>
       <div className={styles.body}>
+        {!record && (
+          <div className={screen.slot} data-testid="get-key">
+            {t('subdl.getKey')}
+          </div>
+        )}
         <div className={`${screen.column} ${styles.actions}`}>
           {record && <p className={styles.note}>{t('subdl.saved')}</p>}
           <TextField
             focusKey="subdl-key"
+            onArrowPress={(direction) => {
+              if (direction !== 'right' || !doesFocusableExist('subdl-phone-retry')) return true;
+              void setFocus('subdl-phone-retry');
+              return false;
+            }}
             label={t('subdl.key')}
             placeholder={t('subdl.placeholder')}
             value={text}

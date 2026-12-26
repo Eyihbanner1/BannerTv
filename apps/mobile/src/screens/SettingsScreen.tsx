@@ -1,5 +1,5 @@
 import { Icon, type IconName } from '../ui/icons';
-import { Masthead } from '../ui/Masthead';
+import { CoverMasthead, Masthead } from '../ui/Masthead';
 import { PageGlow } from '../ui/PageGlow';
 import { MAIN_PROFILE_ID } from '@bannertv/core';
 import { serviceStatus } from '@tv/data/api';
@@ -40,9 +40,10 @@ import type { CheckPhase } from '../runtime/app-updates-plan';
 import { useAccountRefresh } from './profiles/refresh';
 import { Avatar } from '../ui/Avatar';
 import { LanguagesSection } from './LanguagesSection';
+import { ServiceReview } from './ServiceReview';
 import { SendReportRow } from './SendReportRow';
 import { EpisodeAlertsSection } from './EpisodeAlertsSection';
-import { ListRow } from '../ui/Button';
+import { ListRow, PageActions, usePageActions } from '../ui/Button';
 import { SubtitleStyleChoices, useSubtitleStyle } from '../player/SubtitleStyle';
 import { Sheet, SheetOption } from '../ui/Sheet';
 import { colors, gutter, radius, space, type } from '../ui/theme';
@@ -55,14 +56,15 @@ const CHOICES: { [K in Choice]: readonly Preferences[K][] } = {
 };
 
 function Section({ title, children }: { title?: string; children: ReactNode }) {
+  const page = usePageActions();
   return (
     <View style={styles.section}>
-      {title ? (
+      {!page && title ? (
         <Text style={styles.sectionTitle} accessibilityRole="header">
           {title}
         </Text>
       ) : null}
-      <View style={styles.sectionBody}>{children}</View>
+      <View style={page ? { gap: 7 } : styles.sectionBody}>{children}</View>
     </View>
   );
 }
@@ -130,13 +132,14 @@ function ThisAppSection({ version }: { version: string }) {
         ? t('phone.appVersionUpdateDetail', { version, published: running.published })
         : t('phone.appVersionUpdateUndated', { version });
   const checkWords = CHECK_WORDS[updates.phase];
+  const downloading = updates.phase === 'downloading' || updates.phase === 'ready';
   const working = updates.phase === 'checking' || updates.phase === 'downloading';
 
   return (
     <Section title={t('phone.thisApp')}>
       <ListRow
         title={t('phone.appVersion')}
-        detail={detail}
+        {...(updates.on ? {} : { detail })}
         value={
           running.kind === 'builtIn'
             ? t('phone.appVersionBuiltIn')
@@ -146,11 +149,19 @@ function ThisAppSection({ version }: { version: string }) {
       {updates.on ? (
         <ListRow
           title={t('phone.checkForUpdates')}
-          {...(checkWords ? { value: t(checkWords) } : {})}
+          {...(!downloading && checkWords ? { value: t(checkWords) } : {})}
           onPress={checkForUpdates}
           disabled={working}
         />
       ) : null}
+      {updates.on && downloading && (
+        <ListRow
+          title="Download update"
+          value={t(updates.phase === 'ready' ? 'phone.updateReady' : 'phone.updateDownloading')}
+        />
+      )}
+      {updates.on && <Text style={styles.versionNote}>{detail}</Text>}
+      <ServiceReview />
       <SendReportRow />
     </Section>
   );
@@ -179,6 +190,9 @@ function Shortcut({
         <Text style={styles.tileTitle}>{title}</Text>
         {value ? <Text style={styles.tileDetail}>{value}</Text> : null}
       </View>
+      <Text style={styles.chevron} accessible={false}>
+        ›
+      </Text>
     </Pressable>
   );
 }
@@ -187,11 +201,15 @@ function Shortcut({
 export function SettingsScreen() {
   const scroll = useRef<ScrollViewInstance>(null);
   const offsets = useRef<Record<string, number>>({});
+  const [detail, setDetail] = useState<string | null>(null);
+  useFocusEffect(useCallback(() => () => setDetail(null), []));
   const jump = (id: string) =>
-    scroll.current?.scrollTo({
-      y: Math.max(0, (offsets.current[id] ?? 0) - insets.top - space.l),
-      animated: true,
-    });
+    id !== 'playback'
+      ? setDetail(id)
+      : scroll.current?.scrollTo({
+          y: Math.max(0, (offsets.current[id] ?? 0) - insets.top - space.l),
+          animated: true,
+        });
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const prefs = useSyncExternalStore(preferences.subscribe, preferences.get);
@@ -229,6 +247,21 @@ export function SettingsScreen() {
   const [helper, setHelper] = useState(androidHelperState);
   useFocusEffect(useCallback(() => setHelper(androidHelperState()), []));
 
+  const detailGroup = (key: string, title: string, children: React.ReactNode) =>
+    detail === key ? (
+      <Sheet
+        visible
+        page={{ category: 'Settings & support' }}
+        title={title}
+        onClose={() => setDetail(null)}
+      >
+        <View style={styles.detailContent}>
+          <PageActions>{children}</PageActions>
+        </View>
+      </Sheet>
+    ) : (
+      children
+    );
   const valueOf = (_choice: Choice, value: string) => t(`settings.streamChoiceValue.${value}`);
   const accountDetail =
     account.engine !== 'running'
@@ -247,7 +280,7 @@ export function SettingsScreen() {
     <ScrollView
       ref={scroll}
       style={styles.screen}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + space.m }]}
+      contentContainerStyle={[styles.content, { paddingTop: kids ? 0 : insets.top + space.m }]}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -259,13 +292,26 @@ export function SettingsScreen() {
       }
     >
       <PageGlow />
-      <Masthead padded={false} />
-      <Text style={styles.title} accessibilityRole="header">
-        {t('phone.tabs.settings')}
-      </Text>
+      {kids ? (
+        <View style={{ marginHorizontal: -gutter }}>
+          <CoverMasthead
+            staticProfile={list.length > 1}
+            top={insets.top}
+            title="Kids settings"
+            category="Profiles & setup"
+          />
+        </View>
+      ) : (
+        <>
+          <Masthead padded={false} />
+          <Text style={styles.title} accessibilityRole="header">
+            {t('phone.tabs.settings')}
+          </Text>
+        </>
+      )}
 
       {!kids && (
-        <View style={styles.grid}>
+        <View testID="preferences" style={styles.grid}>
           <Shortcut
             icon="person"
             title={t('profiles.title')}
@@ -332,7 +378,7 @@ export function SettingsScreen() {
         </View>
       )}
 
-      {profile ? (
+      {profile && !kids ? (
         <View style={styles.profileCard}>
           <Avatar profile={profile} size={52} round />
           <View style={styles.profileText}>
@@ -347,7 +393,18 @@ export function SettingsScreen() {
       ) : null}
 
       {kids ? (
-        <Text style={styles.lead}>{t('settings.kidsLead')}</Text>
+        <>
+          <View style={{ marginHorizontal: 17 - gutter, gap: 7, marginTop: 1 }}>
+            <PageActions>
+              <ListRow title={t('phone.subtitleStyle')} onPress={() => setStyling(true)} />
+              {list.length > 1 && (
+                <ListRow title="Switch profile" onPress={() => router.push('/profiles')} />
+              )}
+            </PageActions>
+          </View>
+          {profile && <Text style={styles.lead}>{profile.name}</Text>}
+          <Text style={styles.lead}>{t('settings.kidsLead')}</Text>
+        </>
       ) : (
         <>
           <View
@@ -386,7 +443,7 @@ export function SettingsScreen() {
               offsets.current.languages = nativeEvent.layout.y;
             }}
           >
-            <LanguagesSection />
+            {detailGroup('languages', t('phone.pictureShortcut'), <LanguagesSection />)}
           </View>
 
           <View
@@ -394,7 +451,7 @@ export function SettingsScreen() {
               offsets.current.alerts = nativeEvent.layout.y;
             }}
           >
-            <EpisodeAlertsSection />
+            {detailGroup('alerts', t('phone.alertShortcut'), <EpisodeAlertsSection />)}
           </View>
 
           {helper ? (
@@ -413,36 +470,61 @@ export function SettingsScreen() {
               offsets.current.services = nativeEvent.layout.y;
             }}
           >
-            <Section title={t('settings.services')}>
-              <ListRow
-                title={t('settings.subdl', {
-                  value: t(
-                    subdlValue === 'refused' ? 'settings.subdlRefused' : `common.${subdlValue}`,
-                  ),
-                })}
-                detail={t('phone.subdlDetail')}
-                onPress={() => router.push('/subdl')}
-              />
-              {services.tmdb ? (
-                <Toggle
-                  title={t('settings.tmdb', {
-                    value: prefs.tmdb ? t('common.on') : t('common.off'),
+            {detailGroup(
+              'services',
+              t('phone.metadataShortcut'),
+              <Section title={t('settings.services')}>
+                {services.tmdb ? (
+                  <Toggle
+                    title={t('settings.tmdb', {
+                      value: prefs.tmdb ? t('common.on') : t('common.off'),
+                    })}
+                    value={prefs.tmdb}
+                    onChange={(next) => setPreference('tmdb', next)}
+                  />
+                ) : null}
+                {detail === 'services' && !services.trakt && (
+                  <ListRow title={t('phone.trakt')} detail={t('trakt.failed.unavailable')} />
+                )}
+                {detail === 'services' && services.trakt && (
+                  <ListRow
+                    title={t('phone.trakt')}
+                    onPress={() => {
+                      setDetail(null);
+                      router.push('/trakt');
+                    }}
+                  />
+                )}
+                <ListRow
+                  title={t('settings.subdl', {
+                    value: t(
+                      subdlValue === 'refused' ? 'settings.subdlRefused' : `common.${subdlValue}`,
+                    ),
                   })}
-                  value={prefs.tmdb}
-                  onChange={(next) => setPreference('tmdb', next)}
+                  detail={t('phone.subdlDetail')}
+                  onPress={() => router.push('/subdl')}
                 />
-              ) : null}
-              {services.tmdb && prefs.tmdb ? (
-                <Text style={styles.credit}>{t('settings.tmdbCredit')}</Text>
-              ) : null}
-            </Section>
+                {detail === 'services' && (
+                  <ListRow
+                    title={t('phone.addons')}
+                    onPress={() => {
+                      setDetail(null);
+                      router.push('/addons');
+                    }}
+                  />
+                )}
+                {services.tmdb && prefs.tmdb ? (
+                  <Text style={styles.credit}>{t('settings.tmdbCredit')}</Text>
+                ) : null}
+              </Section>,
+            )}
           </View>
           <View
             onLayout={({ nativeEvent }) => {
               offsets.current.app = nativeEvent.layout.y;
             }}
           >
-            <ThisAppSection version={version} />
+            {detailGroup('app', t('phone.aboutShortcut'), <ThisAppSection version={version} />)}
           </View>
         </>
       )}
@@ -450,15 +532,17 @@ export function SettingsScreen() {
       <Text style={styles.about}>{t('phone.about', { version })}</Text>
 
       <Sheet
+        page={{ category: 'Settings & support' }}
         visible={styling}
         title={t('phone.subtitleStyle')}
         onClose={() => setStyling(false)}
         scroll={false}
       >
-        <SubtitleStyleChoices />
+        <SubtitleStyleChoices embedded />
       </Sheet>
 
       <Sheet
+        page={{ category: 'Settings & support' }}
         visible={choosing !== null}
         title={choosing === 'streamChoice' ? t('settings.streamChoiceTitle') : ''}
         onClose={() => setChoosing(null)}
@@ -476,24 +560,52 @@ export function SettingsScreen() {
               />
             ))
           : null}
+        {choosing && (
+          <>
+            <SheetOption
+              label={t('phone.stillWatchingSetting')}
+              inlineDetail
+              detail={t(prefs.stillWatching ? 'common.on' : 'common.off')}
+              onPress={() => setPreference('stillWatching', !prefs.stillWatching)}
+            />
+            <SheetOption
+              label={t('phone.nextAtCreditsSetting')}
+              inlineDetail
+              detail={t(prefs.nextAtCredits ? 'common.on' : 'common.off')}
+              onPress={() => setPreference('nextAtCredits', !prefs.nextAtCredits)}
+            />
+            <SheetOption
+              label={t('phone.pictureShortcut')}
+              onPress={() => {
+                setChoosing(null);
+                jump('languages');
+              }}
+            />
+          </>
+        )}
       </Sheet>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  versionNote: { ...type.meta, color: colors.textMuted, paddingHorizontal: 14 },
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: gutter, paddingBottom: space.xxl * 2, gap: 22 },
-  title: { ...type.display, fontSize: 26, lineHeight: 32, color: colors.text, marginBottom: -6 },
+  detailContent: { paddingHorizontal: 17 },
+  content: { paddingHorizontal: gutter, paddingBottom: space.xxl * 2, gap: 16 },
+  title: { ...type.display, fontSize: 26, lineHeight: 34, color: colors.text, marginBottom: -1 },
   lead: { ...type.body, color: colors.textMuted },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
+  chevron: { ...type.heading, color: colors.textSubtle },
   shortcut: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(255,255,255,.065)',
     borderRadius: 10,
     minHeight: 68,
-    width: '48.5%',
+    flexBasis: '48%',
+    flexGrow: 1,
+    maxWidth: '49%',
     paddingHorizontal: space.m,
     paddingVertical: space.s,
     gap: space.s,

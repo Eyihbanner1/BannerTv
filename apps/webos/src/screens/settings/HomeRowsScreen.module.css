@@ -1,8 +1,8 @@
 /* The padding leaves room for the focus scale. */
 .list {
   position: relative;
-  height: 720px;
-  padding-top: 12px;
+  height: 697.2px;
+  padding: 0;
   overflow: hidden;
 }
 
@@ -14,8 +14,8 @@
 .line {
   position: absolute;
   left: 0;
-  width: 1560px;
-  height: 96px;
+  width: 968px;
+  height: 87.6px;
   padding: 0 24px;
   border-radius: 16px;
   background: var(--bt-sheet-box);
@@ -53,4 +53,15 @@
 
 .disabled {
   opacity: 0.4;
+}
+
+.line [role='button'] {
+  min-width: 0;
+  padding: 12px 18px;
+  font-size: 24px;
+}
+.addon {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }

@@ -12,7 +12,9 @@
 .rows {
   /* Leave the top of the next row in reach of the Magic Remote pointer. */
   --bt-row-bottom: 4px;
-  height: 493px;
+  height: 388px;
+  --bt-shelf-line: 48px;
+  --bt-shelf-end: 72px;
   overflow: hidden;
 }
 
@@ -56,11 +58,34 @@
   color: var(--bt-text-muted);
 }
 
-.withProgress .rows {
-  height: 394px;
+.home:not(.withProgress) {
+  --bt-poster-window: 326px;
+  --bt-poster-height: 282px;
+  --bt-poster-width: 188px;
 }
-.withProgress > section {
-  height: 686px;
-  padding-top: 181px;
-  --bt-dot-y: 586px;
+
+.gridTitle {
+  position: absolute;
+  left: 208px;
+  top: 158px;
+  width: 1639px;
+  font: 700 44px/57px var(--bt-font);
+}
+.gridViewport {
+  position: absolute;
+  left: 192px;
+  top: 225px;
+  width: 1671px;
+  height: 730px;
+  overflow: hidden;
+}
+.gridTrack {
+  position: relative;
+  margin: 16px;
+  transition: transform var(--bt-motion) ease-out;
+}
+.gridViewport .gridTrack > [role='button'] {
+  width: 526px;
+  height: 244px;
+  transform: none;
 }

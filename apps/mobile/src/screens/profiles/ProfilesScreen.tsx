@@ -24,8 +24,8 @@ import { Avatar } from '../../ui/Avatar';
 import { ListRow } from '../../ui/Button';
 import { Icon } from '../../ui/icons';
 import { PinPad } from '../../ui/PinPad';
-import { ScreenHeader } from '../../ui/ScreenHeader';
-import { colors, gutter, radius, space, touch, type } from '../../ui/theme';
+import { PageCover, ScreenHeader } from '../../ui/ScreenHeader';
+import { colors, space, type } from '../../ui/theme';
 import { ForgotPin } from './ForgotPin';
 import { useAccountRefresh } from './refresh';
 import { unlockForEdit } from './unlocked';
@@ -63,7 +63,7 @@ export function ProfilesScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title={t('profiles.title')} />
+      <ScreenHeader covered title={t('profiles.title')} />
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={
@@ -75,7 +75,7 @@ export function ProfilesScreen() {
           />
         }
       >
-        <Text style={styles.lead}>{t('profiles.lead')}</Text>
+        <PageCover category="Profiles & setup" title="Manage profiles" />
         <View style={styles.list}>
           {state.profiles.map((profile) => {
             const note = [
@@ -88,6 +88,7 @@ export function ProfilesScreen() {
             return (
               <Pressable
                 key={profile.id}
+                testID="profile-choice"
                 onPress={() => {
                   if (!profile.pin || profile.id === current) {
                     edit(profile);
@@ -145,6 +146,7 @@ export function ProfilesScreen() {
         {hidden > 0 ? (
           <Text style={styles.aside}>{t('profiles.hidden', { count: hidden })}</Text>
         ) : null}
+        <Text style={styles.lead}>{t('profiles.lead')}</Text>
       </ScrollView>
       <PinPad
         visible={asking !== null}
@@ -183,29 +185,28 @@ export function ProfilesScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: gutter, paddingBottom: space.xxl * 2, gap: 22 },
+  content: { paddingHorizontal: 17, paddingBottom: space.xxl * 2, gap: 17 },
   lead: { ...type.body, color: colors.textMuted },
-  // The 1-unit gaps show the raised colour behind the rows: the dividers.
-  list: {
-    borderRadius: radius.l,
-    overflow: 'hidden',
-    gap: 1,
-    backgroundColor: colors.surface2,
-    borderWidth: 1,
-    borderColor: colors.line,
-  },
+  list: { gap: 7 },
   row: {
-    minHeight: touch.row,
+    borderRadius: 10,
+    minHeight: 54,
     paddingHorizontal: space.l,
-    paddingVertical: space.m,
+    paddingVertical: 5,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.m,
     backgroundColor: colors.sheet,
   },
   rowPressed: { backgroundColor: colors.raised },
-  rowText: { flex: 1, gap: 2 },
-  name: { ...type.heading, fontSize: 17, color: colors.text },
+  rowText: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 7,
+  },
+  name: { flexShrink: 1, ...type.heading, fontSize: 17, color: colors.text },
   note: { ...type.meta, color: colors.textMuted },
   aside: { ...type.small, color: colors.textMuted },
 });
