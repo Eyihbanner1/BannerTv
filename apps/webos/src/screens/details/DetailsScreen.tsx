@@ -550,6 +550,7 @@ export function DetailsScreen({ type, id, preview, video, visit, childPlay }: De
       <FocusContext.Provider value={infoKey}>
         <div
           ref={infoRef}
+          data-demo={item?.id.startsWith('bannertv:') || undefined}
           className={isMovie ? `${styles.info} ${styles.wide}` : styles.info}
           style={slide ? { transform: `translateY(${slide}px)` } : undefined}
         >

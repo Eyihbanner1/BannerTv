@@ -1,4 +1,4 @@
-import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
+import { doesFocusableExist, setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useScreenFocus } from '../../app/use-screen-focus';
@@ -125,6 +125,11 @@ export function SubdlScreen() {
           </p>
           <Button
             focusKey="subdl-phone-retry"
+            onArrowPress={(direction) => {
+              if (direction !== 'left') return true;
+              void setFocus('subdl-key');
+              return false;
+            }}
             label={expired ? t('subdl.phone.newCode') : t('subdl.phone.retry')}
             onPress={retry}
           />
@@ -156,6 +161,11 @@ export function SubdlScreen() {
           {record && <p className={styles.note}>{t('subdl.saved')}</p>}
           <TextField
             focusKey="subdl-key"
+            onArrowPress={(direction) => {
+              if (direction !== 'right' || !doesFocusableExist('subdl-phone-retry')) return true;
+              void setFocus('subdl-phone-retry');
+              return false;
+            }}
             label={t('subdl.key')}
             placeholder={t('subdl.placeholder')}
             value={text}

@@ -400,6 +400,12 @@
   -webkit-line-clamp: 2;
   margin-top: 14px;
 }
+/* The demo puts its attribution and licence after the synopsis. */
+.info[data-demo] .description {
+  -webkit-line-clamp: unset;
+  font-size: 24px;
+  overflow-wrap: break-word;
+}
 .info .credits {
   margin-top: 5px;
   font-size: 21px;

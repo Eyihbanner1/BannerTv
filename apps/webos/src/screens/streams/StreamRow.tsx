@@ -1,4 +1,5 @@
 import { otherLanguages, type StreamEntry } from '@bannertv/core';
+import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import type { TFunction } from 'i18next';
 import { type CSSProperties, memo, useMemo } from 'react';
 import { Pressable } from '../../components/Pressable';
@@ -49,6 +50,12 @@ export const StreamRow = memo(function StreamRow({
       className={playable ? styles.stream : `${styles.stream} ${styles.unplayable}`}
       focusedClassName={styles.focused}
       style={style}
+      onArrowPress={(direction) => {
+        // The poster changes the list's centre, but Up still belongs to Sort.
+        if (direction !== 'up' || index !== 0) return true;
+        void setFocus('streams-sort');
+        return false;
+      }}
       onPress={() => onRowPress(index)}
       onFocus={() => onRowFocus(index)}
     >
