@@ -6,6 +6,7 @@ import { discoverSources } from '../addons/sources';
 import { addonPhrases, planSearch } from './plan';
 import { buildWatchTaste } from '../recommendations';
 import { rankSearchPage, topResults } from './rank';
+import type { MultiAnswer } from './service';
 import { didYouMean, genreChips, suggestions } from './suggest';
 import { understand } from './understand';
 
@@ -408,7 +409,7 @@ describe('Visible title suggestions', () => {
       suggestions('moon', { taste, candidates, max }).map((x) => x.label);
     expect(picks(1)).toEqual([lead.name]);
     expect(picks(2)).toEqual([lead.name, comedy.name]);
-    expect(picks(4)).toEqual([lead.name, comedy.name, adventure.name]);
+    expect(picks(4)).toEqual([lead.name, comedy.name, adventure.name, similar.name]);
     expect(picks(0)).toEqual([]);
     expect(comedy.genres).toEqual([]);
     expect(candidates[1]).toBe(similar);
@@ -439,7 +440,7 @@ describe('Visible title suggestions', () => {
       { ...lead, name: 'Moonlight', sport: { live: true } },
       { ...lead, name: 'Honeymoon' },
       { ...lead, name: 'Moon TV', type: 'channel' },
-      title('No match', ['Western']),
+      meta('No match', 'Sun Garden'),
       lead,
       { ...lead, id: 'copy', name: 'MOON LEAD!' },
       similar,
@@ -451,6 +452,78 @@ describe('Visible title suggestions', () => {
     );
     expect(suggestions('moon', { candidates: pool })).toEqual(suggestions('moon'));
     expect(suggestions('m', { taste, candidates: pool })).toEqual([]);
+  });
+
+  it('keeps the genre shortcut and fills the row before credits arrive', () => {
+    const pool = [
+      meta('a', 'Love Story'),
+      meta('a2', 'LOVE STORY!'),
+      meta('b', 'Love Story 2'),
+      meta('c', 'Love Letters'),
+      { ...meta('d', 'Modern Love'), type: 'series' },
+    ];
+    const picks = suggestions('love', { taste, candidates: pool, max: 4 });
+    expect(picks.map((x) => x.label)).toEqual([
+      'Romance',
+      'Love Story',
+      'Modern Love',
+      'Love Letters',
+    ]);
+    expect(
+      suggestions('love', { taste, candidates: pool.slice(0, 4), max: 4 }).map((x) => x.label),
+    ).toEqual(['Romance', 'Love Story', 'Love Letters', 'Love Story 2']);
+    const later = { ...taste, metadata: new Map([['movie:c', { genres: ['Comedy'] }]]) };
+    const refreshed = suggestions('love', { taste: later, candidates: pool, max: 4 });
+    expect(refreshed[0]?.label).toBe('Love Letters');
+    expect(new Set(refreshed.map((x) => x.key)).size).toBe(4);
+  });
+
+  it('mixes people, a series and a film instead of repeating one family', () => {
+    const remote: MultiAnswer = {
+      people: ['Tom Knight', 'Tom North'].map((name, id) => ({ id, name, knownFor: [] })),
+      titles: [
+        { name: 'Tom & Sam', type: 'series', year: '1996' },
+        { name: 'The Tom and Sam Show', type: 'series' },
+      ],
+    };
+    const pool = [meta('a', 'Tom and Sam 2'), meta('b', 'Tom Abroad')];
+    const picks = suggestions('tom', { taste, candidates: pool, remote, max: 4 });
+    expect(picks.map((x) => x.label)).toEqual([
+      'Tom Knight',
+      'Tom North',
+      'Tom & Sam (1996)',
+      'Tom Abroad',
+    ]);
+    expect(suggestions('tom', { taste, candidates: [], remote, max: 4 })).toHaveLength(4);
+  });
+
+  it('keeps a single genuine title and relaxes the people limit if needed', () => {
+    const result = suggestions('jam', {
+      taste,
+      candidates: [meta('one', 'Jam Session')],
+      remote: { people: [{ id: 4, name: 'Jamie Grey', knownFor: [] }], titles: [] },
+      max: 4,
+    });
+    expect(result.map((x) => x.kind)).toEqual(['person', 'person', 'title', 'person']);
+    expect(new Set(result.map((x) => x.key)).size).toBe(4);
+  });
+
+  it('never fills from watched, ignored or disliked queries even via a second provider', () => {
+    const pool = ['Seen', 'Disliked', 'Ignored'].map((id) => title(id, []));
+    const remote = {
+      people: [],
+      titles: pool.map(({ name }) => ({ name, type: 'movie' as const })),
+    };
+    const watched = { ...taste, seen: new Set(['movie:Seen']) };
+    expect(suggestions('moon', { taste: watched, candidates: pool, remote, max: 4 })).toEqual([]);
+    expect(
+      suggestions('moon', {
+        taste: watched,
+        candidates: [...pool, title('West', ['Western'])],
+        remote,
+        max: 4,
+      }).map((x) => x.label),
+    ).toEqual(['Moon West']);
   });
 
   it('keeps fallbacks available and avoids repeating plot themes within one genre', () => {
