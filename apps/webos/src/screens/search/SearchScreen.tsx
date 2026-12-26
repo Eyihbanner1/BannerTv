@@ -1,8 +1,6 @@
 import {
   canPersonalizeCatalog,
   rankBrowseTitles,
-  recommendationScore,
-  titleKey,
   type WatchTaste,
   type CatalogSource,
   type DiscoverSource,
@@ -451,15 +449,9 @@ function Results({ term, text, sources, discover, sportsSources, onPick }: Resul
       (taste.seen.size > 0 || !!taste.vector?.size || taste.genres.length > 0),
     candidates,
   );
-  const matches = useMemo(() => {
-    if (!taste) return [];
-    return rankBrowseTitles(candidates, taste)
-      .filter((m) => !taste.seen.has(titleKey(m)) && recommendationScore(m, taste) > 0)
-      .map((m) => m.name);
-  }, [candidates, taste]);
   const suggestions = useMemo(
-    () => searchSuggestions(text, smart.multi, MAX_SUGGESTIONS, taste, matches),
-    [text, smart.multi, taste, matches],
+    () => searchSuggestions(text, smart.multi, MAX_SUGGESTIONS, taste, candidates),
+    [text, smart.multi, taste, candidates],
   );
   const firstSuggestion = suggestions[0]?.key;
   const [counts, setCounts] = useState<Readonly<Record<string, number>>>({});

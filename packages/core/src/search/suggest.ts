@@ -1,4 +1,12 @@
-import type { WatchTaste } from '../recommendations';
+import type { MetaPreview } from '@bannertv/protocol';
+import {
+  enrichedTitle,
+  recommendationGenreKey,
+  recommendationScore,
+  titleKey,
+  type WatchTaste,
+} from '../recommendations';
+import { features } from '../title-features';
 import { kidsTitleAllowed } from '../profiles/kids';
 import type { DiscoverSource } from '../addons/sources';
 import type { MultiAnswer } from './service';
@@ -111,6 +119,8 @@ export interface Suggestion {
 
 export interface SuggestionSources {
   taste?: WatchTaste | null;
+  /** Non-adult results for personalising the visible title suggestions. */
+  candidates?: readonly MetaPreview[];
   /** Relevant local title matches for this term, strongest first. */
   matches?: readonly string[];
   /** Recent searches, newest first. */
@@ -127,6 +137,64 @@ export interface SuggestionSources {
 
 function folded(text: string): string {
   return wordsOf(text).join(' ');
+}
+
+/** Pick from titles that can actually appear for the current text. The first
+ * keeps its full affinity. Further picks favour a different genre or theme. */
+function titleChoices(
+  items: readonly MetaPreview[],
+  taste: WatchTaste,
+  eligible: (name: string) => boolean,
+  max: number,
+): string[] {
+  if (max <= 0 || !items.length) return [];
+  const candidates = [];
+  for (const item of items) {
+    if (item.sport || (item.type !== 'movie' && item.type !== 'series')) continue;
+    const id = titleKey(item);
+    if (taste.seen.has(id) || !eligible(item.name)) continue;
+    const feedback = taste.feedback?.get(id);
+    if ((feedback?.ignored ?? 0) >= 3 && feedback?.reaction !== 'like') continue;
+    const score = recommendationScore(item, taste);
+    if (score <= 0) continue;
+    const detail = enrichedTitle(item, id, taste.metadata);
+    const tags = new Set(detail.genres.map(recommendationGenreKey).filter(Boolean));
+    features(detail).forEach((_, tag) => {
+      if (tag.startsWith('theme:')) tags.add(tag);
+    });
+    candidates.push({
+      name: item.name,
+      key: keyOf(wordsOf(item.name)),
+      score,
+      tags: Array.from(tags),
+    });
+  }
+
+  const chosen = new Map<string, string>();
+  const covered = new Set<string>();
+  while (chosen.size < max) {
+    let best;
+    let high = 0;
+    for (const candidate of candidates) {
+      if (chosen.has(candidate.key)) continue;
+      const { tags } = candidate;
+      const shared = tags.filter((tag) => covered.has(tag)).length;
+      // Reserve extra slots for titles that add a genre or theme.
+      if (chosen.size >= 2 && shared === tags.length) continue;
+      // Unknown genres don't count as evidence of variety. Cap the discount
+      // so a weak match cannot win solely because its tags are different.
+      const overlap = !tags.length && covered.size ? 3 : shared;
+      const score = candidate.score / (1 + Math.min(3, overlap) * 1.5);
+      if (score > high) {
+        high = score;
+        best = candidate;
+      }
+    }
+    if (!best) break;
+    chosen.set(best.key, best.name);
+    for (const tag of best.tags) covered.add(tag);
+  }
+  return Array.from(chosen.values());
 }
 
 /**
@@ -154,11 +222,20 @@ export function suggestions(text: string, sources: SuggestionSources = {}): Sugg
 
   const recent = (sources.recent ?? []).filter(begins);
   const taste = sources.kids ? undefined : sources.taste;
+  let titles: string[] = [];
   if (taste) {
     if (recent[0]) add(recent[0], recent[0], 'recent');
+    titles = titleChoices(
+      sources.candidates ?? [],
+      taste,
+      (name) => begins(name) && !seen.has(keyOf(wordsOf(name))),
+      max - found.length,
+    );
     const limit = Math.min(max, found.length + 2);
+    // Leave room for a title when several actors or genre names also match.
+    const hintLimit = titles.length ? Math.min(limit, found.length + 1) : limit;
     const offer = (name: string, kind: Suggestion['kind']) => {
-      if (found.length < limit && begins(name)) add(name, name, kind);
+      if (found.length < hintLimit && begins(name)) add(name, name, kind);
     };
     for (const person of taste.people ?? []) offer(person, 'person');
     const phrases: readonly [string, string][] = [
@@ -178,7 +255,10 @@ export function suggestions(text: string, sources: SuggestionSources = {}): Sugg
     for (const [key, label] of phrases)
       if ((taste.vector?.get('theme:' + key) ?? 0) > 0) offer(label, 'phrase');
     for (const genre of taste.genres.slice(0, 8)) offer(genre, 'phrase');
-    for (const title of sources.matches ?? []) offer(title, 'title');
+    for (const title of titles.slice(0, 2)) add(title, title, 'title');
+    for (const title of sources.matches ?? []) {
+      if (found.length < limit && begins(title)) add(title, title, 'title');
+    }
   }
   for (const term of recent) add(term, term, 'recent');
   if (!sources.kids && sources.remote) {
@@ -201,5 +281,6 @@ export function suggestions(text: string, sources: SuggestionSources = {}): Sugg
     }
   }
   for (const name of sources.known ?? []) if (begins(name)) add(name, name, 'known');
+  for (const title of titles.slice(2)) add(title, title, 'title');
   return found;
 }

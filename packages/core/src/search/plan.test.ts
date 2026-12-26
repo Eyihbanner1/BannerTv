@@ -379,3 +379,102 @@ describe('personalised search', () => {
     ).toHaveLength(1);
   });
 });
+
+describe('Visible title suggestions', () => {
+  const title = (id: string, genres: string[]) => ({ ...meta(id, 'Moon ' + id), genres });
+  const taste = buildWatchTaste([], () => undefined, {
+    metadata: new Map([['movie:Comedy', { genres: ['Comedy'] }]]),
+    preferences: [
+      {
+        key: 'movie:seed',
+        reaction: 'like',
+        traits: {
+          genres: ['Drama', 'Crime', 'Comedy', 'Adventure'],
+          cast: ['Jamie Lane', 'James North'],
+        },
+      },
+      { key: 'movie:Disliked', reaction: 'dislike', traits: {} },
+      { key: 'movie:Ignored', ignored: 3, traits: {} },
+    ],
+  });
+  const lead = title('Lead', ['Drama', 'Crime']);
+  const similar = title('Again', ['CRIME', 'drama']);
+  const comedy = title('Comedy', []);
+  const adventure = title('Quest', ['Adventure']);
+  const candidates = [lead, similar, comedy, adventure];
+
+  it('uses the second slot immediately and fills spare places with additional interests', () => {
+    const picks = (max: number) =>
+      suggestions('moon', { taste, candidates, max }).map((x) => x.label);
+    expect(picks(1)).toEqual([lead.name]);
+    expect(picks(2)).toEqual([lead.name, comedy.name]);
+    expect(picks(4)).toEqual([lead.name, comedy.name, adventure.name]);
+    expect(picks(0)).toEqual([]);
+    expect(comedy.genres).toEqual([]);
+    expect(candidates[1]).toBe(similar);
+  });
+
+  it('keeps the latest recent and a person, then makes both title choices visible', () => {
+    const mixed = candidates.map((x) => ({ ...x, name: 'Jam ' + x.id }));
+    const result = suggestions('jam', {
+      taste,
+      candidates: mixed,
+      max: 4,
+      recent: ['Jam yesterday', 'Jam today'],
+    });
+    expect(result.map((x) => x.label)).toEqual([
+      'Jam yesterday',
+      'James North',
+      'Jam Lead',
+      'Jam Comedy',
+    ]);
+    expect(result.map((x) => x.kind)).toEqual(['recent', 'person', 'title', 'title']);
+  });
+
+  it('excludes ineligible and nonmatching candidates and deduplicates across providers', () => {
+    const unseen = { ...taste, seen: new Set(['movie:Seen']) };
+    const pool = [
+      ...['Seen', 'Disliked', 'Ignored'].map((id) => title(id, ['Crime', 'Drama', 'Comedy'])),
+      { ...lead, name: 'Moon' },
+      { ...lead, name: 'Moonlight', sport: { live: true } },
+      { ...lead, name: 'Honeymoon' },
+      { ...lead, name: 'Moon TV', type: 'channel' },
+      title('No match', ['Western']),
+      lead,
+      { ...lead, id: 'copy', name: 'MOON LEAD!' },
+      similar,
+    ];
+    const picks = suggestions('moon', { taste: unseen, candidates: pool, max: 4 });
+    expect(picks.map((x) => x.label)).toEqual([lead.name, similar.name]);
+    expect(suggestions('moon', { taste: unseen, candidates: pool, kids: true })).toEqual(
+      suggestions('moon', { kids: true }),
+    );
+    expect(suggestions('moon', { candidates: pool })).toEqual(suggestions('moon'));
+    expect(suggestions('m', { taste, candidates: pool })).toEqual([]);
+  });
+
+  it('keeps fallbacks available and avoids repeating plot themes within one genre', () => {
+    const items = [lead, similar, adventure].map((x, i) => ({
+      ...x,
+      genres: ['Drama'],
+      description:
+        i === 2 ? 'Time travel to a distant galaxy' : 'A detective investigates a murder',
+    }));
+    const picks = suggestions('moon', {
+      taste,
+      candidates: items,
+      max: 4,
+      remote: {
+        people: [{ id: 7, name: 'Moon Kim', knownFor: [] }],
+        titles: [],
+      },
+      known: ['Moon Saved'],
+    });
+    expect(picks.map((x) => x.label)).toEqual([
+      lead.name,
+      adventure.name,
+      'Moon Kim',
+      'Moon Saved',
+    ]);
+  });
+});
