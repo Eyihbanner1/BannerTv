@@ -1680,6 +1680,9 @@ test('after 90 minutes with nothing pressed the next episode asks "Still watchin
   await expect(still).toBeVisible({ timeout: 20000 });
   await expectFocus(page, 'player-still-play');
   await expect(still.getByText('The next episode of Morevna Project is ready.')).toBeVisible();
+  // Keep both the vertical drawer path and the original horizontal shortcut.
+  await press(page, 'ArrowDown', 'player-still-stop');
+  await press(page, 'ArrowUp', 'player-still-play');
   // Stop goes back to the series.
   await press(page, 'ArrowRight', 'player-still-stop');
   await page.keyboard.press('Enter');

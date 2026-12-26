@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/Button';
 import { Overlay } from '../../components/Overlay';
+import { choiceArrows } from './choice-arrows';
 import styles from './PlayerScreen.module.css';
 
 /**
@@ -33,12 +34,14 @@ export function StillWatching({
       <div className={styles.problemActions}>
         <Button
           focusKey="player-still-play"
+          onArrowPress={choiceArrows}
           variant="primary"
           label={t('player.stillWatching.play')}
           onPress={onPlay}
         />
         <Button
           focusKey="player-still-stop"
+          onArrowPress={choiceArrows}
           label={t('player.stillWatching.stop')}
           onPress={onStop}
         />

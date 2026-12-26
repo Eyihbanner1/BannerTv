@@ -27,13 +27,6 @@ import { subdlSettingsValue } from './settings/subdl-status';
 import styles from './Screen.module.css';
 import settings from './SettingsScreen.module.css';
 
-// These two service shortcuts share the same leftward route on TVs
-// with either, both, or neither of the optional accounts.
-function serviceArrow(direction: string) {
-  if (direction !== 'left') return true;
-  void setFocus('settings-diagnostics');
-  return false;
-}
 const glyphs: Record<string, string> = {
   'settings-stream-choice': 'M7 4l13 8-13 8Z',
   'settings-probing': 'M3 11h4l3-8 4 18 3-10h4',
@@ -158,6 +151,30 @@ function FullSettings() {
   // The account is Main's to manage: other profiles, kids or not, never see it (ADR 0006).
   const isMain = activeProfileId.get() === MAIN_PROFILE_ID;
   const showUpdates = homebrewUpdatesShown();
+  // The update status can span several lines. Distance-based navigation can
+  // otherwise jump across the gutter to Playback Lab instead of scrolling.
+  const rightColumn = [
+    'profiles',
+    'home-rows',
+    ...(isMain && section.shown ? ['account'] : []),
+    'subdl',
+    ...(service.trakt ? ['trakt'] : []),
+    ...(service.tmdb ? ['tmdb'] : []),
+    ...(showUpdates ? ['homebrew'] : []),
+    'phone-watch',
+    'metadata',
+    'about',
+  ];
+  const columnArrow = (key: string) => (direction: string) => {
+    if (direction === 'left' && (key === 'trakt' || key === 'tmdb')) {
+      void setFocus('settings-diagnostics');
+      return false;
+    }
+    if (direction !== 'up' && direction !== 'down') return true;
+    const next = rightColumn[rightColumn.indexOf(key) + (direction === 'down' ? 1 : -1)];
+    if (next) void setFocus('settings-' + next);
+    return false;
+  };
   useEffect(() => {
     if (isMain) checkAccountSection();
   }, [isMain]);
@@ -236,17 +253,20 @@ function FullSettings() {
         <h2 className={settings.heading}>{t('settings.people')}</h2>
         <Setting
           focusKey="settings-profiles"
+          onArrowPress={columnArrow('profiles')}
           label={t('profiles.title')}
           onPress={() => push({ name: 'profiles' })}
         />
         <Setting
           focusKey="settings-home-rows"
+          onArrowPress={columnArrow('home-rows')}
           label={t('homeRows.title')}
           onPress={() => push({ name: 'home-rows' })}
         />
         {isMain && section.shown && (
           <Setting
             focusKey="settings-account"
+            onArrowPress={columnArrow('account')}
             label={t('settings.account')}
             onPress={() => push({ name: 'account' })}
           />
@@ -254,6 +274,7 @@ function FullSettings() {
         <h2 className={`${settings.heading} ${settings.later}`}>{t('settings.services')}</h2>
         <Setting
           focusKey="settings-subdl"
+          onArrowPress={columnArrow('subdl')}
           label={t('settings.subdl', {
             value: t(subdlValue === 'refused' ? 'settings.subdlRefused' : `common.${subdlValue}`),
           })}
@@ -262,7 +283,7 @@ function FullSettings() {
         {service.trakt && (
           <Setting
             focusKey="settings-trakt"
-            onArrowPress={serviceArrow}
+            onArrowPress={columnArrow('trakt')}
             label={t('settings.trakt')}
             onPress={() => push({ name: 'trakt' })}
           />
@@ -270,26 +291,29 @@ function FullSettings() {
         {service.tmdb && (
           <Setting
             focusKey="settings-tmdb"
-            onArrowPress={serviceArrow}
+            onArrowPress={columnArrow('tmdb')}
             checked={prefs.tmdb}
             label={t('settings.tmdb', { value: t(prefs.tmdb ? 'common.on' : 'common.off') })}
             onPress={() => setPreference('tmdb', !prefs.tmdb)}
           />
         )}
         {/* The app's own updates have their line in this part too, on the same TVs. */}
-        {showUpdates && <HomebrewUpdates />}
+        {showUpdates && <HomebrewUpdates onArrowPress={columnArrow('homebrew')} />}
         <Setting
           focusKey="settings-phone-watch"
+          onArrowPress={columnArrow('phone-watch')}
           label={t('phoneWatch.receive')}
           onPress={() => push({ name: 'phone-watch' })}
         />
         <Setting
           focusKey="settings-metadata"
+          onArrowPress={columnArrow('metadata')}
           label="Metadata & services"
           onPress={() => setOpen('metadata')}
         />
         <Setting
           focusKey="settings-about"
+          onArrowPress={columnArrow('about')}
           label="About & updates"
           onPress={() => setOpen('about')}
         />

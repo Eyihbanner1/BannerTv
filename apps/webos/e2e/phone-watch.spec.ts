@@ -73,4 +73,11 @@ test('the receiver remains reachable with every LG settings service enabled', as
   await expect
     .poll(() => receive.evaluate((el) => el.getBoundingClientRect().bottom))
     .toBeLessThanOrEqual(1080 - 54);
+  await press(page, 'ArrowUp', 'settings-homebrew');
+  await press(page, 'ArrowUp', 'settings-tmdb');
+  await press(page, 'ArrowDown', 'settings-homebrew');
+  await press(page, 'ArrowDown', 'settings-phone-watch');
+  await press(page, 'ArrowDown', 'settings-metadata');
+  await press(page, 'ArrowDown', 'settings-about');
+  await press(page, 'ArrowUp', 'settings-metadata');
 });

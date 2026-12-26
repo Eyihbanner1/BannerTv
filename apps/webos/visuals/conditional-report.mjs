@@ -1,5 +1,7 @@
 // Run from apps/webos after the standard review and the CINEMATIC_STATES=all pass.
 // The screen and control identities are fixed before looking at geometry.
+import console from 'node:console';
+import process from 'node:process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 const root = resolve('out/cinematic-review');
@@ -463,5 +465,3 @@ if (aligned !== 42 || new Set(rows.map((row) => row.id)).size !== 42) {
   console.error(rows.filter((r) => !r.aligned));
   process.exitCode = 1;
 }
-import console from 'node:console';
-import process from 'node:process';
