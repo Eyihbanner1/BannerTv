@@ -47,11 +47,16 @@ const PATHS = {
 
 /** Line glyphs for the tab bar and the player's calm controls, drawn on the same grid. */
 const STROKES = {
+  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l4 2',
+  library: 'M4 4v16M9 4v16M14 5l4-1 4 15-4 1z',
+  settings:
+    'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M9 4l1-2h4l1 2 2 1 2-.4 2.2 3.6-1.6 2V14l1.6 2-2.2 3.6-2-.6-2 1-1 2h-4l-1-2-2-1-2 .6L2.8 16l1.6-2v-3.8l-1.6-2L5 4.6 7 5z',
+  compass: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M16 8l-2.5 5.5L8 16l2.5-5.5Z',
   info: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 11v5m0-9v.2',
   rows: 'M3 6h5m4 0h9M3 17h10m4 0h4M8 3v6m9 5v6',
   home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-4-4',
-  sports: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 3v18M3 12h18',
+  sports: 'M6 3h12v6a6 6 0 1 1-12 0ZM6 5H2v2c0 3 2 5 5 5M18 5h4v2c0 3-2 5-5 5M12 15v5m-5 1h10',
   bookmark: 'M6 3h12v18l-6-4-6 4z',
   browse: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   person: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c1-4 4-6 8-6s7 2 8 6',

@@ -561,3 +561,32 @@ test('a service without Search’s routes leaves Search to the addons', async ({
   expect(tmdb.searches).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test('Cinematic keypad keeps focus through the search pause and hands back to the native field', async ({
+  page,
+}) => {
+  await mockAddons(page);
+  await page.goto(APP_URL);
+  await expectFocus(page, FIRST_ROW + '-tile-0');
+  await openSection(page, 'search');
+  await press(page, 'ArrowDown', 'search-key-A');
+  await press(page, 'Enter', 'search-key-A');
+  await press(page, 'ArrowRight', 'search-key-B');
+  await press(page, 'Enter', 'search-key-B');
+  const field = page.getByRole('textbox', { name: 'Search' });
+  await expect(field).toHaveValue('AB');
+  await page.waitForTimeout(600);
+  await expectFocus(page, 'search-key-B');
+  await page.locator('[data-focus-key="search-key-erase"]').click();
+  await expect(field).toHaveValue('A');
+  await page.locator('[data-focus-key="search-key-clearText"]').click();
+  await expect(field).toHaveValue('');
+  for (const letter of 'SINTEL')
+    await page.locator('[data-focus-key="search-key-' + letter + '"]').click();
+  await page.locator('[data-focus-key="search-key-submit"]').click();
+  await expectFocus(page, FIELD);
+  await expect(field).toHaveValue('SINTEL');
+  await expect(page.locator('[data-focus-key="search-key-A"]')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(field).toBeFocused();
+});

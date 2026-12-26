@@ -5,6 +5,7 @@ import {
   type SportsSetting,
 } from '@bannertv/core';
 import {
+  doesFocusableExist,
   FocusContext,
   getCurrentFocusKey,
   setFocus,
@@ -30,8 +31,9 @@ import { SourceResult } from './SourceResult';
 import { clearInstallRequest, installRequested } from './install-request';
 import styles from './AddonsScreen.module.css';
 
-const CARD_STEP = 176;
-const VISIBLE_CARDS = 4;
+const CARD_STEP = 216;
+const VISIBLE_ROWS = 3;
+const FILTERS = ['all', 'enabled', 'disabled'] as const;
 const ADD_BUTTON = 'addons-add';
 
 // What each resource gives the user, in the order they are listed.
@@ -56,6 +58,7 @@ interface AddonCardProps {
   addon: InstalledAddon;
   index: number;
   count: number;
+  onArrowPress: (direction: string) => boolean;
   onFocus: () => void;
   onMove: (offset: number) => void;
   /** Absent when the addon has no settings page, or no phone can reach the TV. */
@@ -94,7 +97,7 @@ function AddonCard(props: AddonCardProps) {
   return (
     <div
       className={off ? `${styles.card} ${styles.off}` : styles.card}
-      style={{ top: index * CARD_STEP }}
+      style={{ top: Math.floor(index / 2) * CARD_STEP, left: (index % 2) * 816 }}
     >
       <div className={styles.logo} style={{ backgroundImage: fallbackArt(index, 135) }}>
         <Artwork
@@ -127,6 +130,7 @@ function AddonCard(props: AddonCardProps) {
         {/* First, so every other button keeps its place and the way to it. */}
         <Button
           focusKey={`${id}-switch`}
+          onArrowPress={props.onArrowPress}
           label={t(off ? 'addonState.switchOnLabel' : 'addonState.switchOffLabel', {
             name: manifest.name,
           })}
@@ -137,6 +141,7 @@ function AddonCard(props: AddonCardProps) {
         </Button>
         <Button
           focusKey={`${id}-up`}
+          onArrowPress={props.onArrowPress}
           label={t('addons.moveUp', { name: manifest.name })}
           onFocus={onFocus}
           onPress={() => index > 0 && onMove(-1)}
@@ -145,6 +150,7 @@ function AddonCard(props: AddonCardProps) {
         </Button>
         <Button
           focusKey={`${id}-down`}
+          onArrowPress={props.onArrowPress}
           label={t('addons.moveDown', { name: manifest.name })}
           onFocus={onFocus}
           onPress={() => index < count - 1 && onMove(1)}
@@ -156,6 +162,7 @@ function AddonCard(props: AddonCardProps) {
         {onSettings && (
           <Button
             focusKey={`${id}-settings`}
+            onArrowPress={props.onArrowPress}
             label={t('addons.settingsLabel', { name: manifest.name })}
             onFocus={onFocus}
             onPress={onSettings}
@@ -166,6 +173,7 @@ function AddonCard(props: AddonCardProps) {
         {onSports && (
           <Button
             focusKey={`${id}-sports`}
+            onArrowPress={props.onArrowPress}
             label={t('addons.sportsLabel', {
               name: manifest.name,
               value: t(`addons.sportsValue.${sportsSetting(addon)}`),
@@ -179,6 +187,7 @@ function AddonCard(props: AddonCardProps) {
         {answering !== undefined && (
           <Button
             focusKey={checkKey(addon)}
+            onArrowPress={props.onArrowPress}
             label={t('addonState.checkNowLabel', { name: manifest.name })}
             onFocus={onFocus}
             onPress={onCheck}
@@ -188,6 +197,7 @@ function AddonCard(props: AddonCardProps) {
         )}
         <Button
           focusKey={`${id}-remove`}
+          onArrowPress={props.onArrowPress}
           label={t('addons.removeLabel', { name: manifest.name })}
           onFocus={onFocus}
           onPress={onRemove}
@@ -206,8 +216,12 @@ function AddonCard(props: AddonCardProps) {
 export function AddonsScreen() {
   const { t } = useTranslation();
   // Every install, those switched off included: this is where they are switched on again.
-  const { ready, addons } = useSyncExternalStore(allAddons.subscribe, allAddons.get);
+  const { ready, addons: installed } = useSyncExternalStore(allAddons.subscribe, allAddons.get);
   const { off } = useSyncExternalStore(addonSwitches.subscribe, addonSwitches.get);
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
+  const addons = installed.filter(
+    (a) => filter === 'all' || off.has(installIdOf(a)) === (filter === 'disabled'),
+  );
   const [focusedUrl, setFocusedUrl] = useState<string | null>(null);
   const [installing, setInstalling] = useState(installRequested);
   const [firstInstall, setFirstInstall] = useState(installing);
@@ -234,15 +248,33 @@ export function AddonsScreen() {
     ready,
   );
 
-  // The focused card stays in view, one card below the top when it can.
+  // The focused row stays in view, one row below the top when it can.
   const focusedIndex = Math.max(
     0,
     addons.findIndex((a) => a.transportUrl === focusedUrl),
   );
-  const anchor = Math.max(0, Math.min(focusedIndex - 1, addons.length - VISIBLE_CARDS));
+  const anchor = Math.max(
+    0,
+    Math.min(Math.floor(focusedIndex / 2) - 1, Math.ceil(addons.length / 2) - VISIBLE_ROWS),
+  );
+
+  // Up and Down follow provider priority, including across the column break.
+  // Keep the same action if available. Never land on Remove as a fallback.
+  const vertical = (index: number, direction: string) => {
+    if (direction !== 'up' && direction !== 'down') return true;
+    const next = addons[index + (direction === 'up' ? -1 : 1)];
+    if (next) {
+      const current = getCurrentFocusKey();
+      const target = addonFocusId(next.transportUrl) + current.slice(current.lastIndexOf('-'));
+      void setFocus(doesFocusableExist(target) ? target : upKey(next));
+    } else if (direction === 'up') void setFocus(ADD_BUTTON);
+    return false;
+  };
 
   const move = (addon: InstalledAddon, offset: number, key: string) => {
-    allAddons.move(addon.transportUrl, offset);
+    const destination = addons[addons.indexOf(addon) + offset];
+    if (!destination) return;
+    allAddons.move(addon.transportUrl, installed.indexOf(destination) - installed.indexOf(addon));
     // React moves the card's element, which drops DOM focus; give it back.
     void setFocus(key);
   };
@@ -283,6 +315,9 @@ export function AddonsScreen() {
   const toggle = (addon: InstalledAddon) => {
     const name = addon.manifest.name;
     const switchingOff = !off.has(installIdOf(addon));
+    // Keep the focused switch present when its provider changes group.
+    setFocusedUrl(addon.transportUrl);
+    setFilter('all');
     switchAddon(addon, switchingOff);
     if (!switchingOff) setNotice(t('addonState.switchedOn', { name }));
     else {
@@ -305,17 +340,34 @@ export function AddonsScreen() {
   return (
     <div className={styles.screen}>
       <div className={styles.header}>
-        <h1 className={styles.title}>{t('rail.addons')}</h1>
+        <h1 className={styles.title}>{t('addons.title')}</h1>
         <p className={styles.lead}>{notice ?? t('addons.lead')}</p>
-        <Button
-          variant="primary"
-          focusKey={ADD_BUTTON}
-          label={t('addons.add')}
-          onPress={() => setInstalling(true)}
-        />
+        <div className={styles.filters}>
+          {FILTERS.map((value) => (
+            <Button
+              key={value}
+              focusKey={`addons-filter-${value}`}
+              variant={value === filter ? 'primary' : 'secondary'}
+              label={t(`addons.filters.${value}`)}
+              onPress={() => {
+                setFilter(value);
+                setFocusedUrl(null);
+                setNotice(null);
+              }}
+              onArrowPress={(direction) => {
+                if (direction !== 'down' || !addons[0]) return true;
+                void setFocus(upKey(addons[0]));
+                return false;
+              }}
+            />
+          ))}
+        </div>
+        <Button focusKey={ADD_BUTTON} label={t('addons.add')} onPress={() => setInstalling(true)}>
+          ＋ {t('addons.installAction')}
+        </Button>
       </div>
       {ready && addons.length === 0 ? (
-        <p className={styles.empty}>{t('addons.none')}</p>
+        <p className={styles.empty}>{t(installed.length ? 'addons.noMatches' : 'addons.none')}</p>
       ) : (
         <FocusContext.Provider value={focusKey}>
           <div ref={ref} className={styles.list}>
@@ -329,6 +381,7 @@ export function AddonsScreen() {
                   addon={addon}
                   index={index}
                   count={addons.length}
+                  onArrowPress={(direction) => vertical(index, direction)}
                   onFocus={() => {
                     if (canSlide()) setFocusedUrl(addon.transportUrl);
                   }}
@@ -359,6 +412,7 @@ export function AddonsScreen() {
           returnFocusKey={ADD_BUTTON}
           focusAfterInstall={(addon) => (firstInstall ? 'source-browse' : upKey(addon))}
           onInstalled={(addon, updated, dropped) => {
+            setFilter('all');
             setFocusedUrl(addon.transportUrl);
             const hasCatalog = addon.manifest.catalogs.length > 0;
             const done = t(
@@ -395,6 +449,7 @@ export function AddonsScreen() {
           // The new settings may come without a settings page, and so without the button.
           focusAfterUpdate={(addon) => (hasSettings(addon) ? settingsKey(addon) : upKey(addon))}
           onUpdated={(addon, dropped) => {
+            setFilter('all');
             setFocusedUrl(addon.transportUrl);
             const done = t('addons.configure.updated', { name: addon.manifest.name });
             setNotice(dropped ? `${done} ${t('addons.phone.dropped')}` : done);

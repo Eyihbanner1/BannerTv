@@ -1,3 +1,4 @@
+import { Masthead } from '../ui/Masthead';
 import { PageGlow } from '../ui/PageGlow';
 import { historyView, kidsTitleAllowed, libraryView, type LibraryKind } from '@bannertv/core';
 import { useCalendar } from '@tv/data/calendar';
@@ -97,17 +98,25 @@ export function LibraryScreen() {
   const header = (
     <View style={[styles.header, { paddingTop: insets.top + space.m }]}>
       <PageGlow />
+      <Masthead />
       <Text style={styles.title} accessibilityRole="header">
-        {t('phone.tabs.library')}
+        {t('rail.library')}
       </Text>
       <View style={styles.shows}>
-        <Chip label={t('library.myList')} on={show === 'list'} onPress={() => setShow('list')} />
         <Chip
+          tab
+          label={t('library.myList')}
+          on={show === 'list'}
+          onPress={() => setShow('list')}
+        />
+        <Chip
+          tab
           label={t('library.history')}
           on={show === 'history'}
           onPress={() => setShow('history')}
         />
         <Chip
+          tab
           label={t('calendar.show')}
           on={show === 'calendar'}
           onPress={() => setShow('calendar')}
@@ -148,7 +157,13 @@ export function LibraryScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   header: { paddingBottom: space.m, gap: space.m },
-  title: { ...type.display, color: colors.text, paddingHorizontal: gutter },
+  title: {
+    ...type.display,
+    fontSize: 26,
+    lineHeight: 32,
+    color: colors.text,
+    paddingHorizontal: gutter,
+  },
   // With large text the three go onto a second line rather than off the screen.
   shows: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, paddingHorizontal: gutter },
   lead: { ...type.meta, color: colors.textMuted, paddingHorizontal: gutter },

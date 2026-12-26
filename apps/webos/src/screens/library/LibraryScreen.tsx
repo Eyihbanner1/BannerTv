@@ -8,7 +8,7 @@ import {
   libraryView,
   type PagerState,
 } from '@bannertv/core';
-import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
+import { FocusContext, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../../components/Button';
@@ -17,6 +17,7 @@ import { isWatched } from '../../data/marks';
 import { useScreenFocus } from '../../app/use-screen-focus';
 import type { MenuOption } from '../../components/Menu';
 import { Picker } from '../../components/Picker';
+import { Pressable } from '../../components/Pressable';
 import { useCalendar } from '../../data/calendar';
 import { library, watchedSet } from '../../data/library';
 import {
@@ -42,6 +43,10 @@ interface LibraryChoice {
 
 // Kept for the run, so the Library opens as it was left.
 let lastChoice: LibraryChoice = { show: 'list', kind: 'all', sort: 'added' };
+
+function rememberChoice(choice: LibraryChoice) {
+  lastChoice = choice;
+}
 
 const subscribeAll = (listener: () => void) => {
   const undo = [
@@ -69,7 +74,9 @@ export function LibraryScreen() {
     preferredChildFocusKey: 'library-show',
     saveLastFocusedChild: false,
   });
-  const [choice, setChoice] = useState(lastChoice);
+  const [choice, setChoice] = useState<LibraryChoice>(() =>
+    lastChoice.show === 'next' && isKidsProfile() ? { ...lastChoice, show: 'list' } : lastChoice,
+  );
   const [loaded, setLoaded] = useState(false);
   const version = useSyncExternalStore(subscribeAll, versions);
   const showCalendar = choice.show === 'calendar';
@@ -140,8 +147,9 @@ export function LibraryScreen() {
 
   const choose = (change: Partial<LibraryChoice>) => {
     setFixed(undefined);
-    lastChoice = { ...choice, ...change };
-    setChoice(lastChoice);
+    const next = { ...choice, ...change };
+    rememberChoice(next);
+    setChoice(next);
   };
 
   const showOptions: MenuOption[] = [
@@ -164,18 +172,43 @@ export function LibraryScreen() {
   return (
     <div className={discover.screen}>
       <FocusContext.Provider value={focusKey}>
-        <div ref={ref} className={discover.header}>
+        <div ref={ref} className={discover.libraryHeader}>
           <h1 className={discover.title}>{t('rail.library')}</h1>
-          <div className={discover.pickers}>
-            <Picker
-              focusKey="library-show"
-              label={t('library.show')}
-              options={showOptions}
-              value={choice.show}
-              onChange={(show) => choose({ show: show as LibraryShow })}
-            />
+          <div className={discover.tabs}>
+            {showOptions
+              .filter((option) => option.value !== 'next' || choosing)
+              .map((option) =>
+                option.value === show ? (
+                  <Picker
+                    key="active"
+                    focusKey="library-show"
+                    appearance="tab"
+                    label={t('library.show')}
+                    options={showOptions}
+                    value={choice.show}
+                    onChange={(show) => choose({ show: show as LibraryShow })}
+                  />
+                ) : (
+                  <Pressable
+                    key={option.value}
+                    focusKey={`library-tab-${option.value}`}
+                    className={discover.tab}
+                    focusedClassName={discover.tabFocus}
+                    label={option.label}
+                    onPress={() => {
+                      choose({ show: option.value as LibraryShow });
+                      void setFocus('library-show');
+                    }}
+                  >
+                    {option.label}
+                  </Pressable>
+                ),
+              )}
+          </div>
+          <div className={discover.libraryFilters}>
             <Picker
               focusKey="library-kind"
+              appearance="chip"
               label={t('library.kind')}
               options={kindOptions}
               value={choice.kind}
@@ -184,20 +217,21 @@ export function LibraryScreen() {
             {choice.show === 'list' && (
               <Picker
                 focusKey="library-sort"
+                appearance="chip"
                 label={t('library.sort')}
                 options={sortOptions}
                 value={choice.sort}
                 onChange={(sort) => choose({ sort: sort as LibrarySort })}
               />
             )}
+            {!kids && (show === 'list' || choosing) && (
+              <Button
+                focusKey="library-next"
+                label={t(choosing ? 'library.myList' : 'library.next')}
+                onPress={() => choose({ show: choosing ? 'list' : 'next' })}
+              />
+            )}
           </div>
-          {!kids && (show === 'list' || choosing) && (
-            <Button
-              focusKey="library-next"
-              label={t(choosing ? 'library.myList' : 'library.next')}
-              onPress={() => choose({ show: choosing ? 'list' : 'next' })}
-            />
-          )}
         </div>
       </FocusContext.Provider>
       {loaded && showCalendar && !calendarReady && (

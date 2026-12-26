@@ -1,7 +1,9 @@
+import { Masthead } from '../ui/Masthead';
 import { PageGlow } from '../ui/PageGlow';
 import {
   type CatalogSource,
   type DiscoverSource,
+  canPersonalizeCatalog,
   discoverSources,
   kidsSearchSources,
   type PlannedRow,
@@ -33,7 +35,9 @@ import { sportsState } from '@tv/data/sports';
 import { memo, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MetaPreview } from '@bannertv/protocol';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useIsFocused } from 'expo-router';
+import { useDiscoverPage } from '@tv/data/use-discover-page';
+import { FlatList, ScrollView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { openCatalog, openTitle } from '../nav/routes';
 import { reportTyping } from '../runtime/whereabouts';
@@ -726,6 +730,24 @@ function Results({
   );
 }
 
+function BrowseShelf({ source }: { source: DiscoverSource }) {
+  const { t } = useTranslation();
+  const active = useIsFocused();
+  const { state } = useDiscoverPage(source, undefined, null, active);
+  const items = useMemo(
+    () => state.items.slice(0, 10).map((item) => ({ item, key: item.type + '-' + item.id })),
+    [state.items],
+  );
+  return items.length ? (
+    <Row
+      title={source.catalog.name + ' ' + typeLabel(t, source.catalog.type)}
+      items={items}
+      shape={source.catalog.type === 'movie' ? 'poster' : 'landscape'}
+      onPress={({ item }) => openTitle(item)}
+    />
+  ) : null;
+}
+
 export function SearchScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -798,6 +820,7 @@ export function SearchScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top + space.m }]}>
       <PageGlow />
+      <Masthead search={false} />
       <Text style={styles.title} accessibilityRole="header">
         {t('phone.tabs.search')}
       </Text>
@@ -858,32 +881,46 @@ export function SearchScreen() {
           discover={discover}
           onPick={pick}
         />
-      ) : recent.length > 0 ? (
-        <View style={styles.recent}>
-          <Text style={styles.heading}>{t('search.recent')}</Text>
-          {recent.map((entry) => (
-            <Pressable
-              key={entry}
-              onPress={() => {
-                setText(entry);
-                setTerm(entry);
-              }}
-              style={({ pressed }) => [styles.recentRow, pressed && styles.pressed]}
-              accessibilityRole="button"
-            >
-              <Icon name="search" size={18} color={colors.textSubtle} />
-              <Text style={styles.recentText}>{entry}</Text>
-            </Pressable>
-          ))}
-          <Button
-            kind="quiet"
-            label={t('search.clearRecent')}
-            onPress={() => recentSearches.clear()}
-            style={styles.clear}
-          />
-        </View>
       ) : (
-        <Message lead={t('search.hint')} />
+        <ScrollView keyboardShouldPersistTaps="handled">
+          {recent.length > 0 && (
+            <View style={styles.recent}>
+              <Text style={styles.heading}>{t('search.recent')}</Text>
+              {recent.map((entry) => (
+                <Pressable
+                  key={entry}
+                  onPress={() => {
+                    setText(entry);
+                    setTerm(entry);
+                  }}
+                  style={({ pressed }) => [styles.recentRow, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                >
+                  <Icon name="search" size={18} color={colors.textSubtle} />
+                  <Text style={styles.recentText}>{entry}</Text>
+                </Pressable>
+              ))}
+              <Button
+                kind="quiet"
+                label={t('search.clearRecent')}
+                onPress={() => recentSearches.clear()}
+                style={styles.clear}
+              />
+            </View>
+          )}
+          {!isKidsProfile() &&
+            ['movie', 'series'].map((type) => {
+              if (kind !== 'all' && kind !== type) return null;
+              const source = discover.find(
+                ({ catalog, addon }) =>
+                  catalog.type === type &&
+                  !addon.manifest.behaviorHints.adult &&
+                  canPersonalizeCatalog(catalog),
+              );
+              return source ? <BrowseShelf key={type} source={source} /> : null;
+            })}
+          {!recent.length && <Message lead={t('search.hint')} />}
+        </ScrollView>
       )}
     </View>
   );
@@ -891,7 +928,14 @@ export function SearchScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  title: { ...type.display, color: colors.text, paddingHorizontal: gutter, marginBottom: 14 },
+  title: {
+    ...type.display,
+    fontSize: 26,
+    lineHeight: 32,
+    color: colors.text,
+    paddingHorizontal: gutter,
+    marginBottom: 14,
+  },
   field: {
     marginHorizontal: gutter,
     minHeight: 52,
@@ -899,9 +943,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     backgroundColor: colors.control,
-    borderRadius: 32,
+    borderRadius: 10,
     paddingLeft: 14,
-    borderColor: colors.line,
+    borderColor: colors.prismTop,
     borderWidth: 1,
     paddingRight: 6,
   },

@@ -42,8 +42,8 @@
   width: 160px;
   height: 88px;
   margin: 0 12px 16px;
-  border-radius: 40px;
-  background: var(--bt-sheet-box);
+  border-radius: 15px;
+  background: var(--bt-chip);
   color: var(--bt-text);
   font: 700 40px/88px var(--bt-font);
   text-align: center;
@@ -57,7 +57,7 @@
 }
 
 .focused {
-  background: var(--bt-focus-fill);
+  background: var(--bt-focus);
   color: var(--bt-on-focus);
   box-shadow: var(--bt-focus-ring);
   transform: scale(var(--bt-focus-scale));

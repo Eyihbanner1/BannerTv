@@ -83,7 +83,7 @@ import { useQuery } from '../../data/use-query';
 import { markActivity, sinceInput } from '../../navigation/activity';
 import { KeyCode } from '../../navigation/keys';
 import { answeredOk, clickCameWithOk, okWentDownOn } from '../../navigation/ok-click';
-import { focusedKey, pressFocused } from '../../navigation/spatial';
+import { focusedKey, pressFocused, WHEEL_STEP_MS } from '../../navigation/spatial';
 import { useBack } from '../../navigation/use-back';
 import { inputMode } from '../../platform/input-mode';
 import { playTrailer } from '../../platform/youtube';
@@ -251,6 +251,7 @@ export function PlayerScreen(props: PlayerScreenProps) {
   const skipFocusFromRemote = useRef(false);
   // Whether the wheel has moved focus since the pointer last moved: OK is then the focused control's.
   const wheelMovedFocus = useRef(false);
+  const lastWheelStep = useRef(0);
   const lastAutoHide = useRef(0);
   const [leaveHint, setLeaveHint] = useState(false);
   const leaveTimer = useRef<number | undefined>(undefined);
@@ -1062,15 +1063,21 @@ export function PlayerScreen(props: PlayerScreenProps) {
     // Brought up by the pointer, the controls leave focus on the picture: a notch takes it to Pause.
     if (chrome && at !== 'player-surface') {
       armHide();
-      // Up stops at the bar, as the arrow does: the back arrow above it is the
-      // pointer's. Skip intro waiting above the bar is as far as Up goes.
-      if (event.deltaY < 0 && at === 'player-seek' && skipInControls) {
-        event.stopPropagation();
+      // Wheel navigation bypasses Pressable.onArrowPress. Follow the same
+      // logical order as the D-pad, independent of each control's position.
+      const down = event.deltaY > 0;
+      let next: string | null;
+      if (at === 'player-skip-chrome') next = down ? 'player-seek' : null;
+      else if (at === 'player-seek')
+        next = down ? 'player-play' : skipInControls ? 'player-skip-chrome' : null;
+      else if (at?.endsWith('-button')) next = down ? null : 'player-play';
+      else next = down ? 'player-tracks-button' : 'player-seek';
+      event.stopPropagation();
+      if (next && now - lastWheelStep.current >= WHEEL_STEP_MS) {
+        lastWheelStep.current = now;
         wheelMovedFocus.current = true;
-        void setFocus('player-skip-chrome');
-      } else if (event.deltaY < 0 && (at === 'player-seek' || at === 'player-skip-chrome'))
-        event.stopPropagation();
-      else wheelMovedFocus.current = true;
+        void setFocus(next);
+      }
       return;
     }
     // The notch is spent bringing them up, not on moving on from Pause as well.
@@ -1839,7 +1846,7 @@ export function PlayerScreen(props: PlayerScreenProps) {
 
       <PlayerControls
         // They make way for a sheet, and come back when it goes.
-        visible={chrome && !isSheet(panel)}
+        visible={chrome && (!isSheet(panel) || (panel === 'tracks' && sheetView === 'main'))}
         title={title}
         subtitle={subtitle}
         facts={facts}

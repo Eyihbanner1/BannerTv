@@ -17,6 +17,24 @@ const MY_LIST = {
   },
 };
 
+test('Library tabs open History and Calendar directly and keep the active tab focused', async ({
+  page,
+}) => {
+  await mockAddons(page);
+  await seedStreamAddon(page, MY_LIST);
+  await page.goto(APP_URL);
+  await expectFocus(page, 'home-my-list-tile-0');
+  await openSection(page, 'library');
+  await expectFocus(page, 'discover-tile-0');
+  await press(page, 'ArrowUp', 'library-show');
+  await press(page, 'ArrowRight', 'library-tab-history');
+  await press(page, 'Enter', 'library-show');
+  await expect(page.locator('[data-focus-key="library-show"]')).toContainText('History');
+  await press(page, 'ArrowRight', 'library-tab-calendar');
+  await press(page, 'Enter', 'library-show');
+  await expect(page.locator('[data-focus-key="library-show"]')).toContainText('Calendar');
+});
+
 async function openCalendar(page: Page): Promise<void> {
   await page.goto(APP_URL);
   await expectFocus(page, 'home-my-list-tile-0');

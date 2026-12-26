@@ -31,6 +31,10 @@ import { useScreenFocus } from '../../app/use-screen-focus';
 import { Button } from '../../components/Button';
 import { Row } from '../../components/Row';
 import { slideTrack } from '../../components/row-track';
+import { useScreenActive } from '../../app/screen-slot';
+import { useDiscoverPage } from '../../data/use-discover-page';
+import { Pressable } from '../../components/Pressable';
+import { Tile } from '../../components/Tile';
 import { TextField } from '../../components/TextField';
 import { addonCollection } from '../../data/addons';
 import { describeAddonError, typeLabel } from '../../data/describe';
@@ -712,6 +716,98 @@ function Results({ term, text, sources, discover, sportsSources, onPick }: Resul
   );
 }
 
+// Independent of the TV keyboard. While the remote is on the keypad, keep
+// the keys mounted through each keystroke. Search or OK on the field commits.
+function Keypad({
+  onChange,
+  submit,
+  text,
+}: {
+  onChange: (text: string) => void;
+  submit: () => void;
+  text: string;
+}) {
+  const { t } = useTranslation();
+  const keys = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890', 'space', 'erase', 'clearText', 'submit'];
+  return (
+    <div className={styles.keys}>
+      {keys.map((key) => {
+        const label = key.length === 1 ? key : t('search.' + key);
+        return (
+          <Pressable
+            key={key}
+            label={label}
+            focusKey={'search-key-' + key}
+            className={styles.key}
+            focusedClassName={styles.keyFocus}
+            onPress={() => {
+              if (key === 'submit') {
+                submit();
+                return;
+              }
+              onChange(
+                key === 'clearText'
+                  ? ''
+                  : key === 'erase'
+                    ? Array.from(text).slice(0, -1).join('')
+                    : text + (key === 'space' ? ' ' : key),
+              );
+            }}
+          >
+            {key === 'erase' ? '\u232b' : key === 'clearText' ? '\u00d7' : label}
+          </Pressable>
+        );
+      })}
+    </div>
+  );
+}
+
+function SearchShelf({ source }: { source: DiscoverSource }) {
+  const { t } = useTranslation();
+  const { state } = useDiscoverPage(source, undefined, null, useScreenActive());
+  const movies = source.catalog.type === 'movie';
+  if (!state.items.length) return null;
+  return (
+    <div className={movies ? styles.films : styles.shows}>
+      <h2>
+        {source.catalog.name} {typeLabel(t, source.catalog.type)}
+      </h2>
+      {state.items.slice(0, movies ? 4 : 3).map((item, i) => (
+        <Tile
+          key={item.id}
+          item={item}
+          index={i}
+          shape={movies ? 'poster' : 'landscape'}
+          left={i * (movies ? 256 : 342)}
+          top={72}
+          focusKey={'search-browse-' + source.catalog.type + '-' + i}
+          loadingLabel={item.name}
+          onTileFocus={() => undefined}
+          onTilePress={() => openDetails(item)}
+        />
+      ))}
+    </div>
+  );
+}
+
+function SearchBrowse({ sources }: { sources: readonly DiscoverSource[] }) {
+  // Only ordinary, unrestricted browse catalogues, never a search query.
+  if (isKidsProfile()) return null;
+  return (
+    <div className={styles.browse}>
+      {['movie', 'series'].map((type) => {
+        const source = sources.find(
+          ({ catalog, addon }) =>
+            catalog.type === type &&
+            !addon.manifest.behaviorHints.adult &&
+            canPersonalizeCatalog(catalog),
+        );
+        return source ? <SearchShelf key={type} source={source} /> : null;
+      })}
+    </div>
+  );
+}
+
 function RecentSearches({ onPick }: { onPick: (term: string) => void }) {
   const { t } = useTranslation();
   const terms = useSyncExternalStore(recentSearches.subscribe, recentSearches.get);
@@ -772,6 +868,8 @@ export function SearchScreen() {
     );
   }, [ready, collection.addons, sports.homeLeaveOut]);
   const [text, setText] = useState(memory.text);
+  const [keypad, setKeypad] = useState(false);
+  const recent = useSyncExternalStore(recentSearches.subscribe, recentSearches.get);
   const [term, setTerm] = useState(memory.term);
 
   useScreenFocus(SEARCH_FIELD);
@@ -787,10 +885,11 @@ export function SearchScreen() {
   }, []);
 
   useEffect(() => {
+    if (keypad) return;
     memory.text = text;
     const timer = setTimeout(() => search(termOf(text)), TYPING_PAUSE_MS);
     return () => clearTimeout(timer);
-  }, [text, search]);
+  }, [text, search, keypad]);
 
   // A recent search, a spelling or a genre: it goes in the box and is searched at once.
   const pick = useCallback(
@@ -799,6 +898,7 @@ export function SearchScreen() {
       // the button pressed goes with the old results: otherwise spatial
       // navigation puts focus back on the screen a moment later, mid-typing.
       void Promise.resolve(setFocus(SEARCH_FIELD)).then(() => {
+        setKeypad(false);
         setText(picked);
         search(termOf(picked));
       });
@@ -806,9 +906,34 @@ export function SearchScreen() {
     [search],
   );
 
+  const browsing = ready && (sources.length > 0 || !!sportsSources) && (keypad || (!term && !text));
+  const submit = () => {
+    const next = termOf(text);
+    setKeypad(false);
+    search(next);
+    if (next) recentSearches.add(next);
+  };
   let body;
   if (ready && sources.length === 0 && !sportsSources) {
     body = <p className={styles.message}>{t('search.noAddons')}</p>;
+  } else if (browsing) {
+    body = (
+      <>
+        <Keypad
+          text={text}
+          onChange={(next) => {
+            setKeypad(true);
+            setText(next);
+          }}
+          submit={() => {
+            void setFocus(SEARCH_FIELD);
+            submit();
+          }}
+        />
+        <RecentSearches onPick={pick} />
+        <SearchBrowse sources={discover} />
+      </>
+    );
   } else if (term === '') {
     body = <RecentSearches onPick={pick} />;
   } else if (ready) {
@@ -826,7 +951,7 @@ export function SearchScreen() {
   }
 
   return (
-    <div className={styles.screen}>
+    <div className={browsing ? [styles.screen, styles.landing].join(' ') : styles.screen}>
       <div className={styles.header}>
         <h1 className={styles.title}>{t('rail.search')}</h1>
         <div className={styles.field}>
@@ -838,12 +963,18 @@ export function SearchScreen() {
             label={t('search.label')}
             placeholder={t('search.placeholder')}
             value={text}
-            onChange={setText}
-            onSubmit={() => {
-              const next = termOf(text);
-              search(next);
-              if (next !== '') recentSearches.add(next);
+            onChange={(next) => {
+              setKeypad(false);
+              setText(next);
             }}
+            onArrowPress={(dir) => {
+              if (browsing && dir === 'down') {
+                void setFocus(recent.length ? 'search-recent-0' : 'search-key-A');
+                return false;
+              }
+              return true;
+            }}
+            onSubmit={submit}
           />
         </div>
       </div>

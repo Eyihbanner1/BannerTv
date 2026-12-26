@@ -13,6 +13,7 @@ export interface TileExtra {
   progress?: number;
   /** A short note such as "S1:E3", below the title. */
   note?: string;
+  remaining?: string;
 }
 
 // Brand violets, so tiles without artwork are easy to tell apart.
@@ -114,10 +115,14 @@ export const Tile = memo(function Tile({
             className={styles.image}
           />
           {extra ? (
-            <span className={styles.continueCaption}>
-              <span>{item.name}</span>
-              {note && <span className={styles.note}>{note}</span>}
-            </span>
+            <>
+              <span className={styles.shade} />
+              {extra.remaining && <span className={styles.remaining}>{extra.remaining}</span>}
+              <span className={styles.continueCaption}>
+                <span>{item.name}</span>
+                {note && <span className={styles.note}>{note}</span>}
+              </span>
+            </>
           ) : (
             <>
               <span className={styles.shade} />

@@ -227,7 +227,15 @@ export const ContinueRow = memo(function ContinueRow({
         const extra: TileExtra = {};
         const note = noteFor(t, item);
         if (note) extra.note = note;
-        if (item.progress !== undefined) extra.progress = item.progress;
+        if (item.progress !== undefined) {
+          extra.progress = item.progress;
+          const entry = progress.get(item.videoId);
+          if (entry && entry.duration > entry.position) {
+            extra.remaining = t('home.timeLeft', {
+              count: Math.ceil((entry.duration - entry.position) / 60),
+            });
+          }
+        }
         return extra;
       }),
     [items, t],

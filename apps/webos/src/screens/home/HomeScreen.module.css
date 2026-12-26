@@ -4,12 +4,15 @@
   left: 0;
   width: var(--bt-content-width);
   height: 1080px;
+  --bt-poster-window: 354px;
+  --bt-poster-height: 314px;
+  --bt-poster-width: 210px;
 }
 
 .rows {
   /* Leave the top of the next row in reach of the Magic Remote pointer. */
-  --bt-row-bottom: 16px;
-  height: 518px;
+  --bt-row-bottom: 4px;
+  height: 493px;
   overflow: hidden;
 }
 
@@ -51,4 +54,13 @@
 .emptyLead {
   max-width: 1100px;
   color: var(--bt-text-muted);
+}
+
+.withProgress .rows {
+  height: 394px;
+}
+.withProgress > section {
+  height: 686px;
+  padding-top: 181px;
+  --bt-dot-y: 586px;
 }

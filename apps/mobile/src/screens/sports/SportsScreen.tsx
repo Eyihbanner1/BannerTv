@@ -1,3 +1,4 @@
+import { Masthead } from '../../ui/Masthead';
 import { PageGlow } from '../../ui/PageGlow';
 import { buildDay, dayStrip, eventState, type SportsDay, type SportsGroup } from '@bannertv/core';
 import { sportsFeed, sportsState } from '@tv/data/sports';
@@ -114,6 +115,7 @@ export function SportsScreen() {
   const header = (
     <View style={[styles.header, { paddingTop: insets.top + space.l }]}>
       <PageGlow />
+      <Masthead />
       <Text style={styles.title} accessibilityRole="header">
         {t('rail.sports')}
       </Text>
@@ -173,7 +175,13 @@ export function SportsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   header: { gap: space.m },
-  title: { ...type.display, color: colors.text, paddingHorizontal: space.l },
+  title: {
+    ...type.display,
+    fontSize: 26,
+    lineHeight: 32,
+    color: colors.text,
+    paddingHorizontal: space.l,
+  },
   chip: {
     minHeight: touch.chip,
     justifyContent: 'center',

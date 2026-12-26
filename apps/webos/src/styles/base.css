@@ -11,24 +11,24 @@
   --bt-text: #faf9ff;
   --bt-text-muted: #c2bcd1;
   --bt-text-subtle: #a19bb4;
-  --bt-accent: #b89aff;
+  --bt-accent: #ac86ff;
   --bt-focus: #c7aaff;
   --bt-focus-fill: #faf9ff;
   --bt-on-focus: #1c1232;
   --bt-action: #6334cd;
-  --bt-action-focused: #7140d5;
-  --bt-text-title: 800 48px/1.15 var(--bt-font);
+  --bt-action-focused: #532f97;
+  --bt-text-title: 700 46px/1.17 var(--bt-font);
   --bt-text-display: 800 64px/1.1 var(--bt-font);
-  --bt-text-heading: 700 36px/1.2 var(--bt-font);
+  --bt-text-heading: 700 38px/1.2 var(--bt-font);
   --bt-text-label: 700 24px/1.3 var(--bt-font);
   --bt-sheet-scrim: rgba(16, 13, 26, 0.98);
-  --bt-sheet-box: rgba(211, 197, 255, 0.07);
+  --bt-sheet-box: rgba(255, 255, 255, 0.07);
   --bt-chip: rgba(221, 207, 255, 0.11);
-  --bt-edge: inset 0 0 0 2px var(--bt-sheet-line);
-  --bt-panel: linear-gradient(120deg, #211b32, #161221 74%);
+  --bt-edge: inset 0 0 0 1px var(--bt-sheet-line);
+  --bt-panel: linear-gradient(120deg, #211b32, #14101f 78%);
   --bt-selected: rgba(172, 134, 255, 0.22);
   --bt-glass: rgba(25, 21, 38, 0.92);
-  --bt-stage: radial-gradient(ellipse at 72% 0%, #211931, var(--bt-bg) 72%);
+  --bt-stage: radial-gradient(ellipse at 81% -28%, #33244c, transparent 58%), var(--bt-bg);
   --bt-art-shade:
     linear-gradient(90deg, var(--bt-bg) 0%, rgba(10, 8, 18, 0.82) 32%, rgba(10, 8, 18, 0.07) 82%),
     linear-gradient(0deg, var(--bt-bg) 1%, rgba(10, 8, 18, 0) 52%);
@@ -38,12 +38,13 @@
   --bt-rail-collapsed: 184px;
   --bt-rail-expanded: 440px;
   /* Screens sit right of the collapsed rail; this is their left padding inside it. */
-  --bt-content-inset: 32px;
+  --bt-content-inset: 25px;
   --bt-content-width: 1736px;
   --bt-tile-spacing: 24px;
-  --bt-focus-ring: 0 0 0 2px var(--bt-bg), 0 0 0 6px var(--bt-focus);
-  --bt-focus-scale: 1.08;
+  --bt-focus-ring: 0 0 0 4px var(--bt-bg), 0 0 0 8px var(--bt-focus);
+  --bt-focus-scale: 1.045;
   --bt-motion: 180ms;
+  --bt-heading-y: 154px;
 }
 
 * {

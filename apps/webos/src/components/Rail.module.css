@@ -8,7 +8,7 @@
   z-index: 10;
   width: var(--bt-rail-collapsed);
   height: 1080px;
-  padding: var(--bt-safe-y) 0 0 72px;
+  padding: 43px 0 0 46px;
 }
 
 .backdrop {
@@ -22,36 +22,38 @@
 }
 
 .expanded .backdrop {
-  width: var(--bt-rail-expanded);
-  background: var(--bt-panel);
-  box-shadow: 24px 0 64px rgba(0, 0, 0, 0.6);
+  width: 500px;
+  background: #171324;
+  box-shadow: 0 0 0 1920px rgba(8, 6, 17, 0.63);
 }
 
 .sections {
   position: relative;
-  width: 104px;
-  padding: 12px;
-  margin: -12px 0 0 -12px;
-  background: var(--bt-sheet-box);
-  box-shadow: var(--bt-edge);
-  border-radius: 52px;
+  width: 92px;
+  padding: 15px 12px;
+  margin: 0;
+  background: rgba(36, 30, 48, 0.67);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  border-radius: 46px;
 }
 
 .sections .item:last-child {
   margin-bottom: 0;
+  margin-top: 28px;
 }
 
 .expanded .sections {
-  width: 360px;
+  width: 414px;
   background: transparent;
   box-shadow: none;
+  padding-left: 0;
 }
 
 .logo {
   position: relative;
   display: block;
-  height: 72px;
-  margin: -8px 0 32px 4px;
+  height: 74px;
+  margin: 0 0 78px 26px;
   pointer-events: none;
 }
 
@@ -59,22 +61,26 @@
   position: relative;
   display: flex;
   align-items: center;
-  width: 80px;
-  height: 80px;
-  margin-bottom: 12px;
+  width: 68px;
+  height: 68px;
+  margin-bottom: 14px;
   padding: 0 16px;
   border-radius: 40px;
-  color: var(--bt-text-subtle);
+  color: #d4cedf;
   white-space: nowrap;
   overflow: hidden;
 }
 
 .expanded .item {
-  width: 336px;
+  width: 406px;
+  padding-left: 25px;
+  border-radius: 16px;
 }
 
 .item svg {
   flex: none;
+  width: 36px;
+  height: 36px;
 }
 
 .active {
@@ -90,7 +96,7 @@
 
 .label {
   margin-left: 24px;
-  font: var(--bt-text-heading);
+  font: 650 31px/1.2 var(--bt-font);
   opacity: 0;
 }
 
@@ -100,7 +106,8 @@
 
 /* Below the sections, apart from them. */
 .profile {
-  margin-top: 22px;
+  margin: 18px 0 0 0;
+  padding: 0 10px;
 }
 
 /* The same width as a section's icon, so the labels line up. */
@@ -108,4 +115,75 @@
   flex: none;
   width: 48px;
   height: 48px;
+}
+
+.sections::after {
+  content: '';
+  position: absolute;
+  height: 1px;
+  width: 38px;
+  bottom: 97px;
+  left: 27px;
+  background: rgba(255, 255, 255, 0.18);
+}
+.expanded .sections::after {
+  width: 280px;
+}
+.corner {
+  position: absolute;
+  top: 45px;
+  left: 1630px;
+  width: 218px;
+  height: 66px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  font: 650 30px/1 var(--bt-font);
+  pointer-events: none;
+}
+.corner time {
+  margin-right: 30px;
+  text-shadow: 0 2px 8px #080710;
+}
+.rail:not(.expanded) .profile {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.details:not(.expanded) .backdrop,
+.details:not(.expanded) .logo,
+.details:not(.expanded) .sections {
+  opacity: 0;
+}
+.details:not(.expanded) .sections:hover {
+  opacity: 1;
+}
+.back {
+  position: absolute;
+  top: 42px;
+  left: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  width: 74px;
+  height: 74px;
+  background: var(--bt-chip);
+  color: var(--bt-text);
+  border: 0;
+  cursor: pointer;
+}
+.back:hover {
+  color: var(--bt-on-focus);
+  background: var(--bt-focus);
+}
+
+.expanded .active:not(.focused) {
+  background: var(--bt-chip);
+  color: var(--bt-text);
+}
+.expanded .focused {
+  background: var(--bt-selected);
+  box-shadow: inset 0 0 0 3px var(--bt-focus);
+  color: var(--bt-text);
 }

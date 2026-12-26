@@ -58,6 +58,7 @@
     "off": "Off"
   },
   "rail": {
+    "goBack": "Back",
     "label": "Main menu",
     "home": "Home",
     "search": "Search",
@@ -76,6 +77,10 @@
   },
   "home": {
     "details": "Details",
+    "moreInfo": "More info",
+    "resume": "Resume",
+    "timeLeft": "{{count}} min left",
+    "showTitle": "Show title {{count}}",
     "heroLoading": "Loading your catalogs",
     "noAddons": "Nothing to show yet",
     "noAddonsLead": "None of your addons has a catalog. Add one, such as Cinemeta, to fill Home.",
@@ -94,6 +99,10 @@
     "sportsOnlyLead": "Your addons only list sport, which has its own place in the menu. Add an addon such as Cinemeta for films and series."
   },
   "search": {
+    "space": "Space",
+    "erase": "Backspace",
+    "clearText": "Clear text",
+    "submit": "Search",
     "label": "Search",
     "placeholder": "Search for a film or series",
     "hint": "Press OK on the box to type. The microphone key on the TV keyboard lets you speak instead.",
@@ -197,11 +206,21 @@
     "catalog": "Catalog",
     "genre": "Genre",
     "allGenres": "All genres",
+    "collections": {
+      "space": "Space & time",
+      "adventure": "Big adventures",
+      "afterDark": "After dark",
+      "family": "Family night"
+    },
     "empty": "This catalog has nothing to show yet.",
     "noCatalogs": "None of your addons has a catalog to browse. Add one, such as Cinemeta, in Addons."
   },
   "addons": {
-    "lead": "Addons give BannerTV its catalogs, titles, streams and subtitles. Higher addons answer first, and their rows come first on Home.",
+    "title": "Add-ons",
+    "lead": "Profiles share these sources. Earlier sources answer first and appear first on Home.",
+    "installAction": "Install",
+    "filters": { "all": "All", "enabled": "Enabled", "disabled": "Disabled" },
+    "noMatches": "No add-ons match this filter.",
     "add": "Add an addon",
     "none": "You have no addons, so Home is empty. Add one, such as Cinemeta, with its address.",
     "version": "v{{version}}",
@@ -328,6 +347,7 @@
     "play": "Play",
     "pause": "Pause",
     "audioAndSubtitles": "Audio & subtitles",
+    "moreTools": "More",
     "quality": "Quality",
     "otherQuality": "Other",
     "sources": "Sources",

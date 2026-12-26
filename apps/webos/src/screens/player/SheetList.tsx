@@ -131,6 +131,7 @@ export function SheetList({
   remember,
   visible,
   rowHeight = ROW_HEIGHT,
+  onListFocus,
   className,
 }: {
   focusKey: string;
@@ -140,6 +141,7 @@ export function SheetList({
   /** Back to the row last focused, rather than the preferred one. */
   remember: boolean;
   visible: number;
+  onListFocus?: () => void;
   /** Taller for rows with a body. */
   rowHeight?: number;
   className?: string;
@@ -213,9 +215,10 @@ export function SheetList({
       else if (layout.node.matches(':hover')) {
         setPlace({ anchor: shown, focused: row.focusKey, pointedAt: index });
       }
+      onListFocus?.();
       row.onFocus?.();
     },
-    [setPlace],
+    [onListFocus, setPlace],
   );
   const onRowPress = useCallback((index: number) => latest.current.rows[index]?.onPress(), []);
 

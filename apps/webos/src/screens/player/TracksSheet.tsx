@@ -2,6 +2,7 @@ import { languageKey, languageName, numberBySource, type StreamEntry } from '@ba
 import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { clickCameWithOk } from '../../navigation/ok-click';
 import { Overlay } from '../../components/Overlay';
 import { Pressable } from '../../components/Pressable';
 import { preferences } from '../../data/preferences';
@@ -44,8 +45,8 @@ import type { MatchResult, SubtitleChoice, Subtitles } from './use-subtitles';
 import styles from './TracksSheet.module.css';
 
 /**
- * What the sheet shows: audio, subtitles and the chosen language's settings side
- * by side, or one of those settings on its own: the language's versions, its
+ * What the sheet shows: audio, subtitles and the chosen language's settings as
+ * tabs, or one of those settings on its own: the language's versions, its
  * timing, or how subtitles look.
  */
 export type SheetView = 'main' | 'versions' | 'timing' | 'style';
@@ -115,20 +116,60 @@ function SettingBody({ name, value }: { name: string; value: string }) {
   );
 }
 
+function TrackTabs({
+  tab,
+  tabs,
+}: {
+  tab: string;
+  tabs: readonly { id: string; label: string; target: string | undefined }[];
+}) {
+  return (
+    <div className={styles.tabs}>
+      {tabs.map(({ id, label, target }) => (
+        <button
+          key={id}
+          type="button"
+          tabIndex={-1}
+          disabled={!target}
+          aria-pressed={tab === id}
+          onClick={() => {
+            if (target && !clickCameWithOk()) void setFocus(target);
+          }}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+function Shortcuts({ settingRows }: { settingRows: SheetRow[] }) {
+  return (
+    <div className={styles.shortcuts}>
+      {settingRows.map((row) => (
+        <button
+          key={row.focusKey}
+          type="button"
+          tabIndex={-1}
+          onClick={() => {
+            if (!clickCameWithOk()) row.onPress();
+          }}
+        >
+          {row.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /**
- * Audio and subtitles in a sheet that rises from the bottom and leaves the
- * picture above it clear, the subtitle line lifted just above it. Three
- * columns side by side: the audio, the subtitle languages, and the chosen
- * language's settings (its version, timing, and how subtitles look). A
- * language starts on its best version; the versions, each with what is known
- * of it and its release name in full in a box beside them, are one step in,
- * as are timing and style. Back goes from a setting to the columns, then
- * closes. Rows keep their places while the sheet is open, as more addons
- * answer.
+ * A single visible pane with three adjacent focus groups. The remote moves
+ * left and right between the lists as before. The pointer can pick a tab
+ * directly. Detailed version, timing and style views keep the extra width.
  */
 export function TracksSheet(props: TracksSheetProps) {
   const { audio, subtitles, entry, view, onView, onAudio, audioSwitch } = props;
   const { t } = useTranslation();
+  const [tab, setTab] = useState<'audio' | 'languages' | 'settings'>('languages');
   const styleSummary = useStyleSummary();
   const { choice } = subtitles;
   // The language last chosen comes first, as it was when the sheet opened.
@@ -354,53 +395,84 @@ export function TracksSheet(props: TracksSheetProps) {
       },
     ];
 
+    const preferredAudio =
+      audioRows.find((row) => row.selected)?.focusKey ?? audioRows[0]?.focusKey;
+    const tabs = [
+      { id: 'languages', label: t('player.subtitles'), target: languageFocus },
+      { id: 'audio', label: t('player.audio'), target: preferredAudio },
+      { id: 'settings', label: t('rail.settings'), target: settingRows[0]!.focusKey },
+    ] as const;
     content = (
-      <Pane focusKey={`${SHEET}-columns`} preferred={languageFocus} className={styles.columns}>
-        <div className={`${styles.column} ${styles.audio}`}>
-          <h2 className={styles.heading}>{t('player.audio')}</h2>
-          {audioRows.length > 0 ? (
-            <SheetList
-              focusKey={`${SHEET}-audio-list`}
-              rows={audioRows}
-              preferred={audioRows.find((row) => row.selected)?.focusKey ?? audioRows[0]!.focusKey}
-              remember={false}
-              visible={VISIBLE}
-            />
-          ) : (
-            <Note>{t('player.noAudioChoice')}</Note>
-          )}
+      <div className={styles.drawer}>
+        <div className={styles.drawerTitle}>
+          <h1>{t('player.audioAndSubtitles')}</h1>
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={() => {
+              if (!clickCameWithOk()) props.onClose();
+            }}
+          >
+            {t('common.done')}
+          </button>
         </div>
-        <div className={`${styles.column} ${styles.languages}`}>
-          <h2 className={styles.heading}>
-            {t('player.subtitles')}
-            {status && <span className={styles.status}>{status}</span>}
-          </h2>
-          <SheetList
-            focusKey={`${SHEET}-langs`}
-            rows={languageRows}
-            preferred={languageFocus}
-            remember
-            visible={VISIBLE}
-          />
-          {groups.length === 0 && <Note>{status ?? t('player.noSubtitles')}</Note>}
+        <TrackTabs tab={tab} tabs={tabs} />
+        <div className={styles.viewport} data-tab={tab}>
+          <Pane focusKey={`${SHEET}-columns`} preferred={languageFocus} className={styles.columns}>
+            <div className={`${styles.column} ${styles.audio}`}>
+              <h2 className={styles.heading}>{t('player.audio')}</h2>
+              {audioRows.length > 0 ? (
+                <SheetList
+                  focusKey={`${SHEET}-audio-list`}
+                  rows={audioRows}
+                  onListFocus={() => setTab('audio')}
+                  preferred={
+                    audioRows.find((row) => row.selected)?.focusKey ?? audioRows[0]!.focusKey
+                  }
+                  remember={false}
+                  visible={VISIBLE}
+                />
+              ) : (
+                <Note>{t('player.noAudioChoice')}</Note>
+              )}
+            </div>
+            <div className={`${styles.column} ${styles.languages}`}>
+              <h2 className={styles.heading}>
+                {t('player.subtitles')}
+                {status && <span className={styles.status}>{status}</span>}
+              </h2>
+              <SheetList
+                focusKey={`${SHEET}-langs`}
+                rows={languageRows}
+                onListFocus={() => setTab('languages')}
+                preferred={languageFocus}
+                remember
+                visible={VISIBLE}
+              />
+              {groups.length === 0 && <Note>{status ?? t('player.noSubtitles')}</Note>}
+            </div>
+            <div className={styles.divider} />
+            <div className={`${styles.column} ${styles.settings}`}>
+              <h2 className={styles.heading}>
+                {chosenGroup
+                  ? t('player.languageSubtitles', { language: chosenGroup.name })
+                  : t('player.subtitleSettings')}
+              </h2>
+              <SheetList
+                focusKey={`${SHEET}-settings`}
+                rows={settingRows}
+                onListFocus={() => setTab('settings')}
+                preferred={settingRows[0]!.focusKey}
+                remember={false}
+                visible={3}
+                rowHeight={TALL_ROW}
+              />
+            </div>
+          </Pane>
         </div>
-        <div className={styles.divider} />
-        <div className={`${styles.column} ${styles.settings}`}>
-          <h2 className={styles.heading}>
-            {chosenGroup
-              ? t('player.languageSubtitles', { language: chosenGroup.name })
-              : t('player.subtitleSettings')}
-          </h2>
-          <SheetList
-            focusKey={`${SHEET}-settings`}
-            rows={settingRows}
-            preferred={settingRows[0]!.focusKey}
-            remember={false}
-            visible={3}
-            rowHeight={TALL_ROW}
-          />
-        </div>
-      </Pane>
+        {!preferredAudio && <p className={styles.audioNote}>{t('player.noAudioChoice')}</p>}
+        {tab === 'languages' && <Shortcuts settingRows={settingRows} />}
+      </div>
     );
   } else if (view === 'versions') {
     const group = chosenGroup ?? groups[0];
@@ -726,7 +798,7 @@ export function TracksSheet(props: TracksSheetProps) {
       returnFocusKey={props.returnFocusKey}
       onClose={props.onClose}
       onBack={back}
-      placement="bottom"
+      placement={view === 'main' ? 'side' : 'bottom'}
     >
       {/* Each view's choices register afresh: a focusable keeps the key it was first given. */}
       <Fragment key={view}>{content}</Fragment>

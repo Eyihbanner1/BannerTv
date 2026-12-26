@@ -372,6 +372,8 @@ test('What to watch next keeps a late credit after leaving Home and preserves My
   await expect(first).toHaveAttribute('aria-label', north.name);
   await expect.poll(() => credits.includes(river.id)).toBe(true);
   await press(page, 'ArrowUp', 'library-show');
+  await press(page, 'ArrowRight', 'library-tab-history');
+  await press(page, 'ArrowRight', 'library-tab-calendar');
   await press(page, 'ArrowRight', 'library-kind');
   await press(page, 'ArrowRight', 'library-sort');
   await press(page, 'ArrowRight', 'library-next');

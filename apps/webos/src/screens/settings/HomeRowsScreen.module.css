@@ -17,8 +17,8 @@
   width: 1560px;
   height: 96px;
   padding: 0 24px;
-  border-radius: 20px;
-  background: var(--bt-panel);
+  border-radius: 16px;
+  background: var(--bt-sheet-box);
   display: flex;
   align-items: center;
   box-shadow: var(--bt-edge);

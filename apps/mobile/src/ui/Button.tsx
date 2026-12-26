@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
-import { Icon, type IconName } from './icons';
+import { Icon, type IconName, OutlineIcon } from './icons';
 import { colors, space, touch, type } from './theme';
 
 /** `play` is the light fill the design keeps for Play and Resume; `primary` is the brand violet. */
@@ -10,6 +10,7 @@ export function Button({
   label,
   onPress,
   kind = 'secondary',
+  info = false,
   icon,
   disabled = false,
   busy = false,
@@ -20,6 +21,7 @@ export function Button({
   onPress: () => void;
   kind?: Kind;
   icon?: IconName;
+  info?: boolean;
   disabled?: boolean;
   busy?: boolean;
   style?: ViewStyle;
@@ -53,6 +55,8 @@ export function Button({
     >
       {busy ? (
         <ActivityIndicator color={textColour} size="small" />
+      ) : info ? (
+        <OutlineIcon name="info" size={18} color={textColour} />
       ) : icon ? (
         <Icon name={icon} size={20} color={textColour} />
       ) : null}
@@ -112,7 +116,7 @@ const styles = StyleSheet.create({
   base: {
     minHeight: touch.min,
     paddingHorizontal: space.l,
-    borderRadius: 999,
+    borderRadius: 11,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -122,7 +126,7 @@ const styles = StyleSheet.create({
   playPressed: { backgroundColor: colors.textSoft },
   primary: { backgroundColor: colors.action },
   primaryPressed: { backgroundColor: colors.actionPressed },
-  secondary: { backgroundColor: colors.surface2, borderColor: colors.line, borderWidth: 1 },
+  secondary: { backgroundColor: 'rgba(255,255,255,.14)', borderColor: colors.line, borderWidth: 1 },
   quiet: { backgroundColor: 'transparent' },
   pressed: { opacity: 0.75 },
   disabled: { opacity: 0.45 },
@@ -136,11 +140,11 @@ const styles = StyleSheet.create({
     gap: space.m,
     backgroundColor: colors.sheet,
   },
-  rowPressed: { backgroundColor: colors.raised },
+  rowPressed: { backgroundColor: colors.selected },
   // The title keeps close to half the row, and a long value ("As high as the phone shows")
   // takes two lines beside it: with large text it squeezed the title to a letter a line.
   rowText: { flex: 1, minWidth: '45%', gap: 2 },
-  rowTitle: { ...type.body, color: colors.text },
+  rowTitle: { ...type.body, fontWeight: '600', color: colors.text },
   rowDetail: { ...type.meta, color: colors.textMuted },
   rowValue: {
     ...type.label,

@@ -256,3 +256,22 @@ async function expectEndsAt(page: Page): Promise<void> {
   });
   expect(expected).toContain(await shown.textContent());
 }
+
+test('Start over from Player tools seeks within the current episode and keeps it paused', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await mockAddons(page);
+  await seedStreamAddon(page, {});
+  await mockPlayback(page, { streams: STREAMS });
+  await openApp(page);
+  await playFirstEpisode(page);
+  await page.getByLabel('Pause', { exact: true }).first().click();
+  await expect.poll(() => videoValue(page, 'paused')).toBe(1);
+  await openMore(page);
+  await panel(page).getByRole('button', { name: 'Start over', exact: true }).click();
+  await expect(panel(page)).toHaveCount(0);
+  await expect.poll(() => videoValue(page, 'currentTime')).toBe(0);
+  expect(await videoValue(page, 'paused')).toBe(1);
+  expect(errors).toEqual([]);
+});

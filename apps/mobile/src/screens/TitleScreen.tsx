@@ -56,30 +56,33 @@ import { colors, gutter, radius, space, touch, type } from '../ui/theme';
 import { Row, type RowItem } from '../ui/Row';
 import { phoneArt } from '../ui/Tile';
 
-/** A square-ish button in the row of three under Play: My List, All streams and so on. */
+/** Icon-only list toggle retains the title-specific spoken label. */
 function ActionTile({
   label,
   icon,
   onPress,
   accessibilityLabel,
+  compact = false,
 }: {
   label: string;
   icon: IconName;
   onPress: () => void;
   accessibilityLabel?: string;
+  compact?: boolean;
 }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]}
+      style={({ pressed }) => [
+        styles.tile,
+        compact && styles.compact,
+        pressed && styles.tilePressed,
+      ]}
     >
       <Icon name={icon} size={20} color={colors.text} />
-      {/* Two lines for large text: "All streams" and "On My List" never lose their ends. */}
-      <Text style={styles.tileLabel} numberOfLines={2}>
-        {label}
-      </Text>
+      {!compact && <Text style={styles.tileLabel}>{label}</Text>}
     </Pressable>
   );
 }
@@ -290,7 +293,8 @@ export function TitleScreen({
 }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
+  const compactActions = width / Math.max(1, fontScale) >= 378;
   const query = useMemo(() => addonClient.meta(titleType, id), [titleType, id]);
   const state = useQuery(query);
   const meta: MetaDetail | undefined = state.data;
@@ -407,6 +411,12 @@ export function TitleScreen({
   const facts = [...metaFacts(t, item), extra?.network].filter(Boolean).join(' · ');
   const certificate = extra?.certificate;
   const saved = library.has(item.id);
+  const logoSrc = phoneArt(item.logo) ?? tmdbImageUrl(extra?.logoPath, 'w500');
+  const title = (
+    <Text style={styles.name} accessibilityRole="header">
+      {item.name}
+    </Text>
+  );
   const trailer = item.trailers[0];
   const heroHeight = Math.max(phone.backdropH, Math.round((width * 9) / 16) + insets.top);
 
@@ -435,59 +445,81 @@ export function TitleScreen({
         </Pressable>
       </View>
       <View style={styles.body}>
-        <Text style={styles.name} accessibilityRole="header">
-          {item.name}
-        </Text>
+        {logoSrc ? (
+          <View accessible accessibilityRole="header" accessibilityLabel={item.name}>
+            <Artwork
+              key={logoSrc}
+              src={logoSrc}
+              retrySrc={item.logo}
+              seed={item.id}
+              style={styles.logo}
+              contentFit="contain"
+              backdrop={false}
+              fallback={title}
+            />
+          </View>
+        ) : (
+          title
+        )}
         {facts || certificate ? (
           <View style={styles.factsRow}>
             {facts ? <Text style={styles.factsLine}>{facts}</Text> : null}
             {certificate ? <Text style={styles.certificate}>{certificate}</Text> : null}
           </View>
         ) : null}
-        <GenreLinks item={item} type={titleType} />
+        {item.description ? (
+          <Pressable onPress={() => setExpanded((open) => !open)} accessibilityRole="button">
+            <Text style={styles.description} numberOfLines={expanded ? undefined : 3}>
+              {item.description}
+            </Text>
+          </Pressable>
+        ) : null}
 
         {kids && kidsDecided && !kidsAllowed ? (
           <Text style={styles.notice}>{t('kids.notForKids')}</Text>
         ) : null}
 
         <View style={styles.actions}>
-          {watchVideoId !== null ? (
-            <Button
-              kind="play"
-              icon="play"
-              label={
-                resumeAt === undefined
-                  ? t('details.watch')
-                  : t('details.resumeFrom', { time: formatTime(resumeAt) })
-              }
-              onPress={() => play(watchVideoId)}
-              style={styles.main}
-            />
-          ) : null}
-          {start ? (
-            <Button
-              kind="play"
-              icon="play"
-              label={startLabel(t, start)}
-              onPress={() => play(start.video.id, start.kind === 'again' ? 0 : undefined)}
-              style={styles.main}
-            />
-          ) : null}
-          {primaryVideoId !== null && kidsAllowed ? (
-            <StreamReady type={titleType} videoId={primaryVideoId} />
-          ) : null}
-          {primaryHandoff && (
-            <Button label={t('phoneWatch.send')} onPress={() => setHandoff(primaryHandoff)} />
-          )}
-          <View style={styles.actionRow}>
-            {watchVideoId !== null && resumeAt !== undefined ? (
+          <View style={styles.primaryRow}>
+            {watchVideoId !== null ? (
+              <Button
+                kind="play"
+                icon="play"
+                label={
+                  resumeAt === undefined
+                    ? t('phone.play')
+                    : t('details.resumeFrom', { time: formatTime(resumeAt) })
+                }
+                accessibilityLabel={
+                  resumeAt === undefined
+                    ? t('details.watch')
+                    : t('details.resumeFrom', { time: formatTime(resumeAt) })
+                }
+                onPress={() => play(watchVideoId)}
+                style={styles.main}
+              />
+            ) : null}
+            {start ? (
+              <Button
+                kind="play"
+                icon="play"
+                label={startLabel(t, start)}
+                onPress={() => play(start.video.id, start.kind === 'again' ? 0 : undefined)}
+                style={styles.main}
+              />
+            ) : null}
+            {watchVideoId !== null ? (
               <ActionTile
-                icon="replay10"
-                label={t('details.startOver')}
-                onPress={() => play(watchVideoId, 0)}
+                icon="layers"
+                label={compactActions ? t('phone.sources') : t('details.allStreams')}
+                accessibilityLabel={t('details.allStreams')}
+                onPress={() =>
+                  openStreams({ type: titleType, metaId: id, videoId: watchVideoId, preview: item })
+                }
               />
             ) : null}
             <ActionTile
+              compact={compactActions}
               icon={saved ? 'check' : 'plus'}
               label={saved ? t('library.remove') : t('library.add')}
               accessibilityLabel={
@@ -497,6 +529,27 @@ export function TitleScreen({
               }
               onPress={() => void (saved ? library.remove(item.id) : library.add(meta ?? item))}
             />
+          </View>
+          {primaryVideoId !== null && kidsAllowed ? (
+            <StreamReady type={titleType} videoId={primaryVideoId} />
+          ) : null}
+          <View style={styles.actionRow}>
+            {primaryHandoff && (
+              <Button
+                label={t('phoneWatch.send')}
+                kind="quiet"
+                style={styles.handoff}
+                onPress={() => setHandoff(primaryHandoff)}
+              />
+            )}
+
+            {watchVideoId !== null && resumeAt !== undefined ? (
+              <ActionTile
+                icon="replay10"
+                label={t('details.startOver')}
+                onPress={() => play(watchVideoId, 0)}
+              />
+            ) : null}
             {watchVideoId !== null ? (
               <ActionTile
                 icon={isWatched(watchVideoId) ? 'check' : 'unchecked'}
@@ -516,15 +569,6 @@ export function TitleScreen({
                 onPress={() => void playTrailer(trailer)}
               />
             ) : null}
-            {watchVideoId !== null ? (
-              <ActionTile
-                icon="layers"
-                label={t('details.allStreams')}
-                onPress={() =>
-                  openStreams({ type: titleType, metaId: id, videoId: watchVideoId, preview: item })
-                }
-              />
-            ) : null}
           </View>
         </View>
 
@@ -535,13 +579,7 @@ export function TitleScreen({
           </View>
         ) : null}
 
-        {item.description ? (
-          <Pressable onPress={() => setExpanded((open) => !open)} accessibilityRole="button">
-            <Text style={styles.description} numberOfLines={expanded ? undefined : 4}>
-              {item.description}
-            </Text>
-          </Pressable>
-        ) : null}
+        <GenreLinks item={item} type={titleType} />
         <CastList people={extra?.cast} names={meta?.cast ?? []} />
         {meta && meta.directors.length > 0 ? (
           <Text style={styles.facts}>
@@ -667,10 +705,11 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     borderWidth: 1,
   },
-  body: { paddingHorizontal: gutter, paddingTop: 0, gap: space.m, marginTop: -36 },
+  body: { paddingHorizontal: gutter, gap: space.s, marginTop: -58 },
+  logo: { width: 205, height: 61, justifyContent: 'center' },
   name: { ...type.display, color: colors.text },
   factsRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.m },
-  factsLine: { ...type.label, fontWeight: '700', color: colors.prismTop, flexShrink: 1 },
+  factsLine: { ...type.meta, fontWeight: '600', color: colors.text, flexShrink: 1 },
   certificate: {
     ...type.small,
     fontWeight: '700',
@@ -684,7 +723,10 @@ const styles = StyleSheet.create({
   facts: { ...type.meta, color: colors.textMuted },
   notice: { ...type.body, color: colors.text },
   actions: { gap: space.s },
-  main: { alignSelf: 'stretch', minHeight: touch.play, borderRadius: 32 },
+  primaryRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, alignItems: 'stretch' },
+  main: { flexGrow: 1, minHeight: touch.min, borderRadius: 10, paddingHorizontal: 12 },
+  compact: { width: touch.min, flexGrow: 0, paddingHorizontal: 0 },
+  handoff: { minHeight: touch.min, paddingHorizontal: space.s, alignSelf: 'flex-start' },
   actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   ready: { flexDirection: 'row', alignItems: 'center', gap: space.s, paddingVertical: 2 },
   readyDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.textSubtle },
@@ -692,23 +734,36 @@ const styles = StyleSheet.create({
   readyDotOff: { backgroundColor: colors.danger },
   readyText: { ...type.meta, fontWeight: '600', color: colors.textSoft, flexShrink: 1 },
   tile: {
-    flexBasis: '31%',
+    flexDirection: 'row',
     flexGrow: 1,
-    minHeight: 64,
+    maxWidth: '100%',
+    minHeight: touch.min,
     paddingVertical: space.s,
     borderRadius: radius.l,
-    backgroundColor: colors.surface1,
+    backgroundColor: 'rgba(255,255,255,.1)',
     alignItems: 'center',
     justifyContent: 'center',
     gap: space.xs,
-    paddingHorizontal: space.xs,
+    paddingHorizontal: space.s,
     borderColor: colors.line,
     borderWidth: 1,
   },
   tilePressed: { backgroundColor: colors.raised },
-  tileLabel: { ...type.meta, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  tileLabel: {
+    ...type.meta,
+    flexShrink: 1,
+    fontWeight: '700',
+    color: colors.text,
+    textAlign: 'center',
+  },
   failed: { gap: space.s, alignItems: 'flex-start' },
-  description: { ...type.body, lineHeight: 23, color: colors.textSoft, marginTop: space.xs },
+  description: {
+    ...type.meta,
+    fontSize: 15,
+    lineHeight: 20,
+    color: colors.textSoft,
+    marginBottom: space.s,
+  },
   seasons: { marginTop: space.l },
   sectionTitle: { ...type.heading, color: colors.text, marginTop: space.l },
   episode: {

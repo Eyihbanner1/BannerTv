@@ -84,9 +84,9 @@
   height: 152px;
   padding: 16px 24px;
   box-sizing: border-box;
-  border-radius: 22px;
+  border-radius: 16px;
   display: flex;
-  background: var(--bt-panel);
+  background: var(--bt-sheet-box);
   box-shadow: var(--bt-edge);
 }
 
@@ -95,8 +95,8 @@
 }
 
 .focused {
-  background: var(--bt-surface-3);
-  box-shadow: var(--bt-focus-ring);
+  background: var(--bt-selected);
+  box-shadow: inset 0 0 0 3px var(--bt-focus);
   opacity: 1;
 }
 

@@ -1,4 +1,4 @@
-import { color, font as fontToken, phone, phoneType, touch } from '@brand/tokens/design';
+import { color, font as fontToken, phoneType, touch } from '@brand/tokens/design';
 
 /** Cinematic palette, matched to the TV surfaces in webos/src/styles/base.css. */
 export const colors = {
@@ -12,7 +12,7 @@ export const colors = {
   textSoft: '#E3DEED',
   textMuted: '#C2BCD1',
   textSubtle: '#A19BB4',
-  accent: '#B89AFF',
+  accent: '#AC86FF',
   action: '#6334CD',
   actionPressed: '#7140D5',
   prismTop: '#C7AAFF',
@@ -22,7 +22,7 @@ export const colors = {
   control: 'rgba(17,14,27,0.68)',
   /** The light "Play" fill and the text on it. */
   playFill: '#FAF9FF',
-  onPlay: '#1C1232',
+  onPlay: '#171122',
   playerBg: color.playerBg,
   playerDim: color.playerDim,
   controlPress: color.controlPress,
@@ -37,13 +37,19 @@ export const font = fontToken.family;
 export const type = {
   display: {
     fontFamily: font,
-    fontWeight: '800',
+    fontWeight: '700',
     fontSize: phoneType.display,
     letterSpacing: -0.7,
     lineHeight: 36,
   },
-  title: { fontFamily: font, fontWeight: '800', fontSize: phoneType.heroTitle, lineHeight: 32 },
-  heading: { fontFamily: font, fontWeight: '700', fontSize: phoneType.heading, lineHeight: 24 },
+  title: { fontFamily: font, fontWeight: '700', fontSize: phoneType.heroTitle, lineHeight: 32 },
+  heading: {
+    fontFamily: font,
+    fontWeight: '700',
+    fontSize: 19,
+    letterSpacing: -0.3,
+    lineHeight: 24,
+  },
   body: { fontFamily: font, fontWeight: '500', fontSize: phoneType.body, lineHeight: 22 },
   label: { fontFamily: font, fontWeight: '700', fontSize: phoneType.label, lineHeight: 18 },
   meta: { fontFamily: font, fontWeight: '500', fontSize: phoneType.meta, lineHeight: 18 },
@@ -62,9 +68,9 @@ export const type = {
 export const space = { xs: 4, s: 8, m: 12, l: 16, xl: 24, xxl: 32 } as const;
 
 /** The page's side margin. */
-export const gutter = phone.gutter;
+export const gutter = 18;
 
-export const radius = { s: 6, m: 10, l: 16, xl: 20, pill: 999 } as const;
+export const radius = { s: 7, m: 11, l: 15, xl: 21, pill: 999 } as const;
 
 /** Every tap target is at least `touch.min` high and wide. */
 export { touch };

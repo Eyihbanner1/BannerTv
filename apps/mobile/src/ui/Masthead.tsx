@@ -1,0 +1,67 @@
+import { activeProfile, profiles } from '@tv/data/profiles';
+import { router } from 'expo-router';
+import { useSyncExternalStore } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Avatar } from './Avatar';
+import { OutlineIcon } from './icons';
+import { PrismMark } from './PrismMark';
+import { colors, gutter, touch, type } from './theme';
+
+/** Keep the phone clock and connectivity indicators in the system safe area. */
+export function Masthead({ search = true, padded = true }: { search?: boolean; padded?: boolean }) {
+  const { t } = useTranslation();
+  useSyncExternalStore(profiles.subscribe, profiles.get);
+  const viewer = activeProfile();
+  const word = t('phone.appName');
+  return (
+    <View style={[styles.bar, padded && styles.pad]}>
+      <PrismMark size={27} />
+      <Text style={styles.brand} numberOfLines={1} maxFontSizeMultiplier={1.2} adjustsFontSizeToFit>
+        {word.slice(0, -2)}
+        <Text style={styles.suffix}>{word.slice(-2)}</Text>
+      </Text>
+      {search && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('phone.tabs.search')}
+          style={styles.target}
+          onPress={() => router.navigate('/search')}
+        >
+          <OutlineIcon name="search" color={colors.text} size={21} />
+        </Pressable>
+      )}
+      {viewer ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('phone.switchProfile')}
+          style={styles.target}
+          onPress={() => router.push('/profiles')}
+        >
+          <Avatar profile={viewer} size={32} round />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+const styles = StyleSheet.create({
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: touch.min,
+    marginTop: 12,
+    marginBottom: 8,
+  },
+  pad: { paddingHorizontal: gutter },
+  brand: {
+    ...type.title,
+    fontWeight: '700',
+    fontSize: 22,
+    letterSpacing: -0.8,
+    color: colors.text,
+    marginLeft: 3,
+    flex: 1,
+  },
+  suffix: { color: colors.prismTop },
+  target: { width: touch.min, height: touch.min, alignItems: 'center', justifyContent: 'center' },
+});

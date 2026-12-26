@@ -17,15 +17,15 @@
 }
 
 .focused {
-  background: var(--bt-action-focused);
-  color: #fff;
+  background: var(--bt-surface-3);
+  color: var(--bt-text);
   box-shadow: var(--bt-focus-ring);
   transform: scale(var(--bt-focus-scale));
 }
 
 .block {
   display: block;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
   text-align: left;
   border-radius: 16px;
 }

@@ -40,7 +40,7 @@ export function Hero({
   const card = [
     styles.card,
     {
-      minHeight: insets.top + Math.min(462, Math.max(372, width * 1.04)),
+      minHeight: Math.max(24, insets.top) + Math.min(424, Math.max(324, width * 0.91)),
       paddingTop: insets.top + 96,
     },
   ];
@@ -87,7 +87,7 @@ export function Hero({
             'rgba(11,8,21,0.76)',
             colors.bg,
           ]}
-          locations={[0, 0.28, 0.38, 0.69, 0.97]}
+          locations={[0, 0.28, 0.47, 0.77, 1]}
           style={StyleSheet.absoluteFill}
         />
       </Pressable>
@@ -115,7 +115,7 @@ export function Hero({
       <View style={styles.buttons}>
         {play && (
           <Button
-            label={t('phone.play')}
+            label={resume?.startAt ? t('home.resume') : t('phone.play')}
             icon="play"
             kind="play"
             accessibilityLabel={`${t('phone.play')} ${item.name}`}
@@ -135,7 +135,9 @@ export function Hero({
           </Pressable>
         ) : (
           <Button
-            label={t('home.details')}
+            info
+            label={t('home.moreInfo')}
+            accessibilityLabel={t('home.details')}
             kind={play ? 'secondary' : 'play'}
             onPress={details}
             style={play ? styles.secondary : styles.button}
@@ -171,31 +173,31 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   loading: { ...type.body, color: colors.textMuted, padding: space.xl },
-  caption: { alignItems: 'center', gap: space.m, marginBottom: space.l, width: '100%' },
+  caption: { alignItems: 'center', gap: 13, marginBottom: 15, width: '100%' },
   name: { ...type.display, color: colors.text, textAlign: 'center' },
-  logo: { width: '80%', maxWidth: 296, height: 86, justifyContent: 'center' },
+  logo: { width: '72%', maxWidth: 218, height: 61, justifyContent: 'center' },
   facts: { ...type.meta, color: colors.textSoft, textAlign: 'center' },
   buttons: {
     flexDirection: 'row',
     gap: 10,
     width: '100%',
-    maxWidth: 360,
+    maxWidth: 308,
     justifyContent: 'center',
   },
-  button: { flex: 1, maxWidth: 184, borderRadius: radius.pill, paddingHorizontal: space.s },
+  button: { flex: 1, maxWidth: 154, borderRadius: radius.m, paddingHorizontal: space.s },
   secondary: {
     flex: 1,
-    borderRadius: radius.pill,
+    borderRadius: radius.m,
     paddingHorizontal: space.s,
-    backgroundColor: colors.controlPress,
+    backgroundColor: 'rgba(255,255,255,.14)',
   },
   list: {
     width: touch.min,
     height: touch.min,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.pill,
-    backgroundColor: colors.controlPress,
+    borderRadius: radius.m,
+    backgroundColor: 'rgba(255,255,255,.14)',
   },
   pressed: { opacity: 0.65 },
 });

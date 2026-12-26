@@ -10,10 +10,20 @@ interface PickerProps {
   options: readonly MenuOption[];
   value: string | undefined;
   onChange: (value: string) => void;
+  appearance?: 'tab' | 'chip';
+  onArrowPress?: (direction: string) => boolean;
 }
 
 /** A button showing the current choice; OK opens the menu of options. */
-export function Picker({ focusKey, label, options, value, onChange }: PickerProps) {
+export function Picker({
+  focusKey,
+  label,
+  options,
+  value,
+  onChange,
+  appearance,
+  onArrowPress,
+}: PickerProps) {
   const [open, setOpen] = useState(false);
   const current = options.find((option) => option.value === value);
   const text = current ? current.label : '';
@@ -23,11 +33,12 @@ export function Picker({ focusKey, label, options, value, onChange }: PickerProp
       <Pressable
         focusKey={focusKey}
         label={`${label}: ${text}`}
-        className={styles.picker}
+        className={appearance ? styles[appearance] : styles.picker}
         focusedClassName={styles.focused}
         onPress={() => setOpen(true)}
+        onArrowPress={onArrowPress}
       >
-        <span className={styles.label}>{label}</span>
+        {!appearance && <span className={styles.label}>{label}</span>}
         <span className={styles.value}>{text}</span>
       </Pressable>
       {open && (

@@ -47,6 +47,25 @@ test('Discover ranks each page for the profile without losing titles or moving t
   await expect(tile(15)).toHaveAttribute('aria-label', 'Film 15');
 });
 
+test('Discover collections select a supported genre and return the remote to its menu', async ({
+  page,
+}) => {
+  const requests = await mockAddons(page);
+  await page.goto(APP_URL);
+  await expectFocus(page, `${FIRST_ROW}-tile-0`);
+  await openSection(page, 'discover');
+  await expectFocus(page, 'discover-tile-0');
+  await expect(picker(page, 'collection-space')).toBeVisible();
+  await press(page, 'ArrowUp', 'discover-type');
+  await press(page, 'ArrowRight', 'discover-catalog');
+  await press(page, 'ArrowDown', 'discover-collection-space');
+  await press(page, 'ArrowRight', 'discover-collection-adventure');
+  await press(page, 'Enter', 'discover-genre');
+  await expect(picker(page, 'genre')).toHaveAttribute('aria-label', 'Genre: Adventure');
+  await expect.poll(() => requests.catalogs).toContain('movie/top/genre=Adventure');
+  await expect(picker(page, 'collection-space')).toHaveCount(0);
+});
+
 test('Discover pages through a catalog and filters it by genre', async ({ page }) => {
   const requests = await mockAddons(page);
   await page.goto(APP_URL);

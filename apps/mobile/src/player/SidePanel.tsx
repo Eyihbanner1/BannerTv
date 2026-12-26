@@ -13,7 +13,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { OutlineIcon } from '../ui/icons';
+import { Icon, type IconName, OutlineIcon } from '../ui/icons';
 import { colors, space, touch, type } from '../ui/theme';
 import { drawsPanelBody } from './panel-body';
 
@@ -74,7 +74,7 @@ export function SidePanel({
 
   const panelWidth = full
     ? width
-    : Math.min(phone.sideSheetW + insets.right, Math.round(width * 0.62));
+    : Math.min((width >= 700 ? 455 : phone.sideSheetW) + insets.right, Math.round(width * 0.62));
   return (
     <Modal
       visible={visible}
@@ -101,8 +101,8 @@ export function SidePanel({
               width: panelWidth,
               ...(full ? { paddingLeft: Math.max(insets.left, space.xl) } : {}),
               paddingRight: Math.max(insets.right, space.xl),
-              paddingTop: Math.max(insets.top, 18),
-              paddingBottom: Math.max(insets.bottom, 18),
+              paddingTop: Math.max(insets.top, 10),
+              paddingBottom: Math.max(insets.bottom, 10),
               opacity: slide,
               transform: [{ translateX: slideX }],
             },
@@ -147,6 +147,7 @@ export function PanelColumn({ title, children }: { title?: string; children: Rea
 export function PanelOption({
   label,
   detail,
+  icon,
   selected = false,
   onPress,
   disabled = false,
@@ -156,6 +157,7 @@ export function PanelOption({
 }: {
   label: string;
   detail?: string;
+  icon?: IconName;
   selected?: boolean;
   onPress: () => void;
   disabled?: boolean;
@@ -177,6 +179,7 @@ export function PanelOption({
         (disabled || dim) && styles.optionDisabled,
       ]}
     >
+      {icon ? <Icon name={icon} size={18} color={colors.prismTop} /> : null}
       <View style={styles.optionText}>
         <Text
           style={[styles.optionLabel, selected && styles.optionLabelSelected]}
@@ -210,11 +213,11 @@ const styles = StyleSheet.create({
     top: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: colors.sheet,
+    backgroundColor: 'rgba(18,16,30,0.975)',
     borderTopLeftRadius: phone.sideSheetRadius,
     borderBottomLeftRadius: phone.sideSheetRadius,
-    paddingLeft: space.xl,
-    gap: 14,
+    paddingLeft: space.l,
+    gap: 8,
     borderLeftWidth: 1,
     borderColor: colors.line,
   },
@@ -222,15 +225,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingBottom: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
+    paddingBottom: 0,
   },
   title: { ...type.heading, fontWeight: '800', color: colors.text, flexShrink: 1 },
   close: {
     width: touch.min,
     height: touch.min,
-    marginRight: -space.m,
+    marginRight: -space.s,
+    backgroundColor: colors.surface2,
+    borderRadius: touch.min / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -240,16 +243,19 @@ const styles = StyleSheet.create({
   option: {
     minHeight: touch.min,
     paddingHorizontal: space.m,
-    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,.06)',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: 'transparent',
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.s,
   },
-  optionSelected: { backgroundColor: colors.selected },
+  optionSelected: { backgroundColor: colors.selected, borderColor: colors.prismTop },
   optionPressed: { backgroundColor: colors.surface2 },
   optionDisabled: { opacity: 0.45 },
   optionText: { flex: 1, paddingVertical: space.xs },
-  optionLabel: { ...type.label, fontWeight: '500', color: colors.textSoft },
+  optionLabel: { ...type.label, fontWeight: '600', color: colors.text },
   optionLabelSelected: { fontWeight: '700', color: colors.prismTop },
   optionDetail: { ...type.small, color: colors.textMuted },
 });

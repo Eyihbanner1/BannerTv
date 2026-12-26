@@ -17,12 +17,7 @@
   right: -280px;
   width: 1400px;
   height: 1100px;
-  background: radial-gradient(
-    closest-side,
-    rgba(172, 134, 255, 0.24),
-    rgba(105, 65, 184, 0.1) 55%,
-    transparent
-  );
+  background: radial-gradient(closest-side, rgba(172, 134, 255, 0.2), transparent);
 }
 
 .body {
@@ -40,7 +35,7 @@
 
 .title {
   margin-bottom: 24px;
-  font: var(--bt-text-display);
+  font: 700 64px/1.1 var(--bt-font);
   letter-spacing: -1.6px;
 }
 

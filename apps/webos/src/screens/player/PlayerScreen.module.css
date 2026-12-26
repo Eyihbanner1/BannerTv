@@ -233,36 +233,36 @@
   left: 0;
   width: 1920px;
   height: 300px;
-  background: linear-gradient(180deg, rgba(6, 4, 12, 0.94), rgba(6, 4, 12, 0.54) 52%, transparent);
+  background: linear-gradient(180deg, rgba(1, 1, 5, 0.76), transparent);
 }
 
 .backButton {
   position: absolute;
-  top: 72px;
-  left: 108px;
+  top: 54px;
+  left: 72px;
 }
 
 .heading {
   position: absolute;
-  top: 64px;
-  left: 214px;
-  width: 1240px;
+  top: 68px;
+  left: 173px;
+  width: 1040px;
 }
 
 .title {
   margin: 0;
-  font: var(--bt-text-title);
+  font: 700 38px/1.15 var(--bt-font);
   color: var(--bt-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  letter-spacing: -0.9px;
+  letter-spacing: -0.4px;
   text-shadow: 0 3px 16px rgba(0, 0, 0, 0.4);
 }
 
 .subtitle {
   margin: 4px 0 0;
-  font: var(--bt-text-body);
+  font: 500 25px/1.2 var(--bt-font);
   color: #e1d9f2;
   white-space: nowrap;
   overflow: hidden;
@@ -270,19 +270,26 @@
 }
 
 .facts {
-  margin: 12px 0 0;
+  margin: 0;
+  position: absolute;
+  top: 0;
+  left: 1168px;
+  width: 318px;
+  text-align: right;
 }
 
 .fact {
   display: inline-block;
   margin-right: 12px;
-  padding: 2px 14px;
+  padding: 4px 10px;
   border: 2px solid rgba(255, 255, 255, 0.38);
-  border-radius: 24px;
-  font: var(--bt-text-label);
+  border-radius: 6px;
+  font: 650 22px/1.25 var(--bt-font);
   color: var(--bt-text);
   background: rgba(22, 18, 36, 0.62);
   border-color: rgba(255, 255, 255, 0.22);
+  margin: 0 0 6px 8px;
+  max-width: 310px;
 }
 
 .sportHealth {
@@ -310,44 +317,44 @@
 
 .clock {
   position: absolute;
-  top: 64px;
-  right: var(--bt-safe-x);
+  top: 52px;
+  right: 72px;
   text-align: right;
 }
 
 .now {
   margin: 0;
-  font: 700 40px/1.2 var(--bt-font);
+  font: 700 31px/1.2 var(--bt-font);
   color: var(--bt-text);
 }
 
 .endsAt {
   margin: 4px 0 0;
-  font: var(--bt-text-label);
-  color: var(--bt-focus);
+  font: 500 22px/1.25 var(--bt-font);
+  color: var(--bt-text-muted);
 }
 
 /* The bottom: the seek bar, the transport, then the tools. */
 .bottom {
   position: absolute;
-  top: 560px;
+  top: 515px;
   left: 0;
   width: 1920px;
-  height: 520px;
+  height: 565px;
   background: linear-gradient(
     0deg,
-    rgba(6, 4, 12, 0.98),
-    rgba(6, 4, 12, 0.78) 45%,
-    rgba(6, 4, 12, 0.49) 74%,
+    rgba(5, 4, 9, 0.96) 0%,
+    rgba(2, 2, 6, 0.8) 24%,
+    rgba(2, 2, 6, 0.35) 68%,
     transparent
   );
 }
 
 .seek {
   position: absolute;
-  top: 136px;
-  left: var(--bt-safe-x);
-  width: 1728px;
+  top: 351px;
+  left: 62px;
+  width: 1796px;
   display: flex;
   align-items: center;
   height: 64px;
@@ -362,8 +369,8 @@
 }
 
 .time {
-  width: 140px;
-  font: 600 28px/1.2 var(--bt-font);
+  width: 130px;
+  font: 600 26px/1.2 var(--bt-font);
   color: var(--bt-text);
   text-align: center;
   white-space: nowrap;
@@ -468,17 +475,17 @@
 /* Five places 170 px apart, centred on Play and Pause. */
 .transport {
   position: absolute;
-  top: 216px;
-  left: 535px;
-  width: 850px;
-  height: 160px;
+  top: -54px;
+  left: 500px;
+  width: 920px;
+  height: 184px;
 }
 
 .transportButton {
   position: absolute;
   top: 0;
-  width: 170px;
-  height: 160px;
+  width: 184px;
+  height: 184px;
 }
 
 /* Resting: a white icon on a faint disc, so it reads over a bright picture. */
@@ -487,19 +494,19 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 80px;
-  height: 80px;
-  margin: 14px auto 0;
+  width: 98px;
+  height: 98px;
+  margin: 18px auto 0;
   border-radius: 50%;
-  background: rgba(17, 14, 27, 0.72);
+  background: rgba(8, 6, 17, 0.42);
   color: var(--bt-text);
   transition: transform var(--bt-motion) ease-out;
-  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.33);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
 }
 
 .transportLarge .disc {
-  width: 108px;
-  height: 108px;
+  width: 134px;
+  height: 134px;
   margin-top: 0;
   background: var(--bt-focus-fill);
   color: var(--bt-on-focus);
@@ -510,11 +517,11 @@
 .transportName,
 .transportFocused .reason {
   position: absolute;
-  top: 128px;
-  left: -40px;
+  top: 152px;
+  left: -33px;
   width: 250px;
   overflow: hidden;
-  font: var(--bt-text-label);
+  font: 600 22px/1.25 var(--bt-font);
   color: var(--bt-text-muted);
   text-align: center;
   white-space: nowrap;
@@ -581,29 +588,35 @@
 /* The tools, centred under the transport, each saying what is on now. */
 .tools {
   position: absolute;
-  top: 404px;
-  left: 0;
-  width: 1920px;
+  top: 435px;
+  left: 96px;
+  width: 1728px;
   height: 60px;
-  text-align: center;
+  text-align: left;
   white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
 }
 
 .chip {
   position: relative;
   display: inline-block;
   height: 60px;
-  margin: 0 9px;
-  padding: 0 22px;
+  margin: 0 4px;
+  padding: 0 12px;
   box-sizing: border-box;
-  border: 2px solid rgba(255, 255, 255, 0.16);
-  border-radius: 30px;
-  background: var(--bt-chip);
-  font: var(--bt-text-label);
-  line-height: 56px;
+  border: none;
+  border-radius: 15px;
+  background: transparent;
+  font: 600 25px/56px var(--bt-font);
+
   color: var(--bt-text);
   vertical-align: top;
   border-color: rgba(255, 255, 255, 0.2);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .chip svg {
@@ -620,7 +633,7 @@
 
 .chipValue {
   font-weight: 500;
-  color: var(--bt-focus);
+  color: var(--bt-text);
 }
 
 /* A dimmed tool says why all the time, in place of a value, so the row never changes width. */
@@ -631,7 +644,7 @@
 }
 
 .chip.dim {
-  background: rgba(18, 14, 32, 0.5);
+  background: transparent;
 }
 
 .chip.dim svg,
@@ -655,19 +668,9 @@
 
 .chipFocused {
   border-color: var(--bt-action-focused);
-  background: var(--bt-action-focused);
+  background: rgba(255, 255, 255, 0.16);
   color: #fff;
-}
-
-.chipFocused::after {
-  content: '';
-  position: absolute;
-  top: -9px;
-  left: -9px;
-  right: -9px;
-  bottom: -9px;
-  border: 4px solid var(--bt-focus);
-  border-radius: 39px;
+  box-shadow: inset 0 0 0 3px var(--bt-focus);
 }
 
 .chipFocused .chipLabel {
@@ -697,7 +700,7 @@
   width: 760px;
   padding: 32px;
   box-sizing: border-box;
-  border-radius: 32px;
+  border-radius: 27px;
   background: var(--bt-glass);
   box-shadow:
     var(--bt-edge),
@@ -749,8 +752,8 @@
  */
 .skipInControls {
   position: absolute;
-  top: 40px;
-  right: var(--bt-safe-x);
+  top: 224px;
+  right: 78px;
 }
 
 /* Skip intro or Skip recap: one button in Up Next's corner, with no card behind it. */
@@ -788,4 +791,63 @@
 }
 .transportLarge.transportFocused .disc::after {
   border-width: 6px;
+}
+
+.backButton .disc {
+  width: 74px;
+  height: 74px;
+  margin: 0;
+}
+.transportName {
+  opacity: 0;
+}
+.transportFocused .transportName,
+.transportButton:hover .transportName {
+  opacity: 1;
+}
+.transportButton[data-focus-key='player-restart'] .disc,
+.transportButton[data-focus-key='player-next'] .disc,
+.transportButton[data-focus-key='player-live'] .disc {
+  width: 72px;
+  height: 72px;
+  margin-top: 31px;
+}
+.transportButton[data-focus-key='player-restart'] svg,
+.transportButton[data-focus-key='player-next'] svg,
+.transportButton[data-focus-key='player-live'] svg {
+  width: 36px;
+  height: 36px;
+}
+.chip[data-focus-key='player-streams-button'] {
+  margin-left: auto;
+}
+.chip:last-child:nth-child(3) {
+  margin-left: auto;
+}
+.chipFocused.dim {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  top: 52px;
+  left: 1252px;
+  min-width: 174px;
+  height: 64px;
+  border: 0;
+  border-radius: 32px;
+  background: var(--bt-glass);
+  color: var(--bt-text);
+  font: 600 26px/1 var(--bt-font);
+  cursor: pointer;
+}
+.more svg {
+  margin-right: 12px;
+}
+.more:hover {
+  background: var(--bt-focus-fill);
+  color: var(--bt-on-focus);
 }

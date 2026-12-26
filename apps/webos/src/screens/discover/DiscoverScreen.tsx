@@ -9,6 +9,12 @@ import {
   type WatchTaste,
 } from '@bannertv/core';
 import type { MetaPreview } from '@bannertv/protocol';
+import {
+  doesFocusableExist,
+  FocusContext,
+  setFocus,
+  useFocusable,
+} from '@noriginmedia/norigin-spatial-navigation';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { push, router } from '../../app/router';
@@ -16,6 +22,10 @@ import { useScreenActive } from '../../app/screen-slot';
 import { useScreenFocus } from '../../app/use-screen-focus';
 import type { MenuOption } from '../../components/Menu';
 import { Button } from '../../components/Button';
+import { Artwork } from '../../components/Artwork';
+import { artworkUrl } from '../../components/artwork-size';
+import { Pressable } from '../../components/Pressable';
+import { fallbackArt } from '../../components/Tile';
 import { useReleasesEnabled } from '../../data/releases';
 import { Picker } from '../../components/Picker';
 import { addonCollection } from '../../data/addons';
@@ -26,6 +36,8 @@ import { forgetFocus } from '../../navigation/focus-memory';
 import { eventForItem, noteFirstPage, prepareItems, sportsState } from '../../data/sports';
 import { openDetails } from '../home/Hero';
 import { gridTileKey, PosterGrid } from './PosterGrid';
+import { GRID_COLUMNS } from './grid-nav';
+import { canSlide } from '../../platform/input-mode';
 import { useDiscoverPage } from '../../data/use-discover-page';
 import styles from './DiscoverScreen.module.css';
 
@@ -42,6 +54,15 @@ const memories = new Map<string, Memory>();
 // See all can unmount underneath Details. The route (including Back to the same
 // entry) owns one taste snapshot, so watching a film cannot move the return tile.
 const visits = new WeakMap<object, Promise<WatchTaste | null>>();
+
+// Only offer shortcuts backed by this add-on's genre list. Cover images
+// come from the current page so browsing never needs extra catalog requests.
+const COLLECTIONS = [
+  ['Sci-Fi', 'space'],
+  ['Adventure', 'adventure'],
+  ['Thriller', 'afterDark'],
+  ['Family', 'family'],
+] as const;
 
 function memoryFor(key: string): Memory {
   let memory = memories.get(key);
@@ -70,6 +91,11 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
   const { t } = useTranslation();
   const active = useScreenActive();
   const showStreaming = useReleasesEnabled() && !preset;
+  const { ref, focusKey } = useFocusable<object, HTMLDivElement>({
+    focusKey: 'discover-controls',
+    preferredChildFocusKey: 'discover-type',
+    saveLastFocusedChild: false,
+  });
   const platforms = showStreaming ? (
     <Button
       label="Streaming"
@@ -132,6 +158,7 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
   } = useDiscoverPage(source, genre, personalize ? taste : null, active);
   // On return from a title, load enough pages to reach the tile left.
   const restoreTo = memoryFor(memoryKey).index;
+  const [atTop, setAtTop] = useState((restoreTo ?? 0) < GRID_COLUMNS);
   useEffect(() => {
     if (
       active &&
@@ -187,6 +214,7 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
     const memory = memoryFor(memoryKey);
     memory.selection = selection;
     memory.index = undefined;
+    setAtTop(true);
     setWanted(selection);
   };
 
@@ -219,44 +247,106 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
         )
       : [];
 
+  const usedCovers = new Set<string>();
+  const collections =
+    atTop &&
+    !preset &&
+    !genre &&
+    source &&
+    !isKidsProfile() &&
+    !source.addon.manifest.behaviorHints.adult &&
+    !sports.homeLeaveOut?.(source.addon, source.catalog) &&
+    (source.catalog.type === 'movie' || source.catalog.type === 'series') &&
+    items.length > 0
+      ? COLLECTIONS.filter(([target]) => source.genres.includes(target)).map(([target, key]) => {
+          const matches = items
+            .slice(0, 20)
+            .filter((item) => item.genres.includes(target) && (item.poster || item.background));
+          const sample = matches.find((item) => !usedCovers.has(item.id)) ?? matches[0];
+          if (sample) usedCovers.add(sample.id);
+          return { target, key, sample };
+        })
+      : [];
+
   return (
     <div className={styles.screen}>
-      <div className={styles.header}>
-        <h1 className={styles.title}>{t('rail.discover')}</h1>
-        {platforms}
-        {resolved && source && (
-          <div className={showStreaming ? styles.streamingPickers : styles.pickers}>
-            <Picker
-              focusKey="discover-type"
-              label={t('discover.type')}
-              options={typeOptions}
-              value={source.catalog.type}
-              onChange={(type) => choose({ type, transportUrl: '', catalogId: '' })}
-            />
-            <Picker
-              focusKey="discover-catalog"
-              label={t('discover.catalog')}
-              options={catalogOptions}
-              value={source.key}
-              onChange={(key) => {
-                const next = resolved.ofType.find((s) => s.key === key);
-                if (next) choose(discoverSelection(next, genre));
-              }}
-            />
-            {genreOptions.length > 0 && (
+      <FocusContext.Provider value={focusKey}>
+        <div ref={ref} className={styles.header}>
+          <h1 className={styles.title}>{t('rail.discover')}</h1>
+          {platforms}
+          {resolved && source && (
+            <div className={styles.pickers}>
               <Picker
-                focusKey="discover-genre"
-                label={t('discover.genre')}
-                options={genreOptions}
-                value={genre ?? ''}
-                onChange={(value) =>
-                  choose(discoverSelection(source, value === '' ? undefined : value))
-                }
+                focusKey="discover-type"
+                appearance="chip"
+                onArrowPress={(direction) => {
+                  if (direction !== 'down' || !doesFocusableExist(gridTileKey(0))) return true;
+                  void setFocus(gridTileKey(0));
+                  return false;
+                }}
+                label={t('discover.type')}
+                options={typeOptions}
+                value={source.catalog.type}
+                onChange={(type) => choose({ type, transportUrl: '', catalogId: '' })}
               />
-            )}
-          </div>
-        )}
-      </div>
+              <Picker
+                focusKey="discover-catalog"
+                appearance="chip"
+                label={t('discover.catalog')}
+                options={catalogOptions}
+                value={source.key}
+                onChange={(key) => {
+                  const next = resolved.ofType.find((s) => s.key === key);
+                  if (next) choose(discoverSelection(next, genre));
+                }}
+              />
+              {genreOptions.length > 0 && (
+                <Picker
+                  focusKey="discover-genre"
+                  appearance="chip"
+                  label={t('discover.genre')}
+                  options={genreOptions}
+                  value={genre ?? ''}
+                  onChange={(value) =>
+                    choose(discoverSelection(source, value === '' ? undefined : value))
+                  }
+                />
+              )}
+            </div>
+          )}
+          {source && collections.length > 0 && (
+            <>
+              <div className={styles.collections}>
+                {collections.map(({ target, key, sample }, index) => {
+                  const label = t(`discover.collections.${key}`);
+                  const image = sample?.poster ?? sample?.background;
+                  const src = artworkUrl(image, sample?.poster ? 'posterTile' : 'landscapeTile');
+                  return (
+                    <Pressable
+                      key={key}
+                      focusKey={`discover-collection-${key}`}
+                      label={`${label} · ${target}`}
+                      className={styles.collection}
+                      focusedClassName={styles.selected}
+                      style={{ backgroundImage: fallbackArt(index, 135) }}
+                      onPress={() => {
+                        void setFocus('discover-genre');
+                        choose(discoverSelection(source, target));
+                      }}
+                    >
+                      <Artwork key={src} src={src} retrySrc={image} className={styles.cover} />
+                      <span>{label}</span>
+                    </Pressable>
+                  );
+                })}
+              </div>
+              <h2 className={styles.shelf}>
+                {source.catalog.name} {typeLabel(t, source.catalog.type)}
+              </h2>
+            </>
+          )}
+        </div>
+      </FocusContext.Provider>
       {source && (
         <PosterGrid
           key={`${source.key}|${genre ?? ''}`}
@@ -269,6 +359,7 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
           onPress={onPress}
           onFocusTile={(index) => {
             memoryFor(memoryKey).index = index;
+            if (canSlide()) setAtTop(index < GRID_COLUMNS);
           }}
         />
       )}

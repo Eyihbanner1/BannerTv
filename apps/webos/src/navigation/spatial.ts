@@ -15,7 +15,7 @@ import { timeBack } from './back-timing';
 import { isBackKey, SPATIAL_KEY_MAP } from './keys';
 import { watchOkHold } from './ok-click';
 
-const WHEEL_STEP_MS = 150;
+export const WHEEL_STEP_MS = 150;
 /** Keys a timing mark names. Anything else, typing included, is "other", so marks never spell out an address. */
 const MARKED_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter'];
 // A focus change this soon after a wheel notch came from the wheel.
