@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, space, type } from './theme';
+import { colors, gutter, space, type } from './theme';
 
 /** A panel that slides up from the bottom; tapping outside or Back closes it. */
 export function Sheet({
@@ -76,8 +76,8 @@ const styles = StyleSheet.create({
   panel: {
     maxHeight: '80%',
     backgroundColor: colors.sheet,
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
+    borderTopLeftRadius: 23,
+    borderTopRightRadius: 23,
     paddingTop: 12,
     borderWidth: 1,
     borderColor: colors.line,
@@ -102,12 +102,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: space.m,
     gap: 2,
-    marginHorizontal: 8,
-    borderRadius: 14,
+    marginHorizontal: gutter,
+    marginBottom: space.s,
+    backgroundColor: 'rgba(255,255,255,.06)',
+    borderWidth: 1,
+    borderColor: 'transparent',
+    borderRadius: 10,
     minHeight: 48,
     justifyContent: 'center',
   },
-  optionSelected: { backgroundColor: colors.selected },
+  optionSelected: { backgroundColor: colors.selected, borderColor: colors.prismTop },
   optionPressed: { opacity: 0.7 },
   optionDisabled: { opacity: 0.45 },
   optionLabel: { ...type.body, color: colors.text },

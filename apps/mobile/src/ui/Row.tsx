@@ -98,7 +98,7 @@ function Separator() {
 }
 
 const styles = StyleSheet.create({
-  row: { paddingTop: 22, gap: 10 },
+  row: { paddingTop: 24, gap: 11 },
   header: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -108,9 +108,9 @@ const styles = StyleSheet.create({
   title: { ...type.heading, color: colors.text, flexShrink: 1 },
   tag: { ...type.small, color: colors.textSubtle, flexShrink: 1 },
   spacer: { flex: 1 },
-  seeAll: { ...type.label, color: colors.accent, paddingVertical: space.s },
+  seeAll: { ...type.label, color: colors.textMuted, paddingVertical: space.s },
   list: { paddingHorizontal: gutter },
-  separator: { width: 10 },
+  separator: { width: 11 },
   placeholders: { flexDirection: 'row', gap: 10, paddingHorizontal: gutter },
   placeholder: { backgroundColor: colors.surface2, borderRadius: radius.m },
 });

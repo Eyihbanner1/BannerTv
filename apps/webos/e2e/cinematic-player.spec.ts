@@ -52,8 +52,11 @@ test('player keeps seek, transport and tools visible and in remote order', async
   const seekBox = await bar.boundingBox();
   const playBox = await play.boundingBox();
   const tracksBox = await tracks.boundingBox();
-  expect(seekBox!.y + seekBox!.height).toBeLessThan(playBox!.y);
-  expect(playBox!.y + playBox!.height).toBeLessThan(tracksBox!.y);
+  expect(playBox!.y + playBox!.height).toBeLessThan(seekBox!.y);
+  expect(seekBox!.y + seekBox!.height).toBeLessThan(tracksBox!.y);
+  const disc = await play.locator('svg').boundingBox();
+  expect(Math.abs(disc!.x + disc!.width / 2 - 960)).toBeLessThan(3);
+  expect(Math.abs(disc!.y + disc!.height / 2 - 1080 * 0.49)).toBeLessThan(4);
   await press(page, 'ArrowUp', 'player-seek');
   await press(page, 'ArrowDown', 'player-play');
   await press(page, 'ArrowDown', 'player-tracks-button');
@@ -61,6 +64,21 @@ test('player keeps seek, transport and tools visible and in remote order', async
   await expect(
     page.locator('[data-focus-key^="player-tracks-lang-"]:visible').first(),
   ).toBeVisible();
+  const drawer = page.getByRole('dialog', { name: 'Audio & subtitles' });
+  const box = await drawer.boundingBox();
+  expect(box!.x).toBeGreaterThan(960);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(1920);
+  const languages = drawer.getByRole('button', { name: 'Subtitles', exact: true });
+  const settings = drawer.getByRole('button', { name: 'Settings', exact: true });
+  await expect(languages).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('ArrowRight');
+  await expect(settings).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-focused="true"]')).toBeInViewport();
+  // The LG emits a synthetic pointer click for the previous OK for up to 400ms.
+  await page.waitForTimeout(450);
+  await languages.click();
+  await expect(languages).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-focused="true"]')).toBeInViewport();
   await pressBack(page);
   await expect(tracks).toHaveAttribute('data-focused', 'true');
   await expect.poll(async () => (await video(page)).playing).toBe(false);

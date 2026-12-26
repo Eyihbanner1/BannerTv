@@ -1,20 +1,14 @@
 import type { ContinueItem } from '@bannertv/core';
 import type { MetaPreview } from '@bannertv/protocol';
 import { FocusContext, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
-import {
-  memo,
-  useEffect,
-  useLayoutEffect,
-  useReducer,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { memo, useEffect, useLayoutEffect, useReducer, useRef, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { push } from '../../app/router';
 import { useScreenActive } from '../../app/screen-slot';
 import { Artwork } from '../../components/Artwork';
 import { artworkUrl } from '../../components/artwork-size';
+import { rowPosition } from '../../components/row-position';
+import { Clock } from '../../components/Clock';
 import { Avatar } from '../../components/Avatar';
 import { Pressable } from '../../components/Pressable';
 import { metaFacts } from '../../data/describe';
@@ -110,13 +104,29 @@ const DETAILS = 'home-hero-details';
 const ROWS = 'home-hero-rows';
 const PROFILE = 'home-hero-profile';
 
-function Clock() {
-  const [time, setTime] = useState(() => new Date());
-  useEffect(() => {
-    const timer = setTimeout(() => setTime(new Date()), 60000 - (Date.now() % 60000));
-    return () => clearTimeout(timer);
-  }, [time]);
-  return <time className={styles.clock}>{time.toTimeString().slice(0, 5)}</time>;
+function HeroDots() {
+  const { t } = useTranslation();
+  const page = useSyncExternalStore(rowPosition.subscribe, rowPosition.get);
+  if (!page || page.end - page.first < 2) return null;
+  const start = Math.max(page.first, Math.min(page.index - 2, page.end - 5));
+  return (
+    <div className={styles.dots}>
+      {Array.from({ length: Math.min(5, page.end - start) }, (_, offset) => {
+        const i = start + offset;
+        return (
+          <button
+            type="button"
+            key={i}
+            tabIndex={-1}
+            aria-current={i === page.index ? 'true' : undefined}
+            className={i === page.index ? styles.current : undefined}
+            aria-label={t('home.showTitle', { count: i + 1 })}
+            onClick={() => void setFocus(page.key + '-tile-' + i)}
+          />
+        );
+      })}
+    </div>
+  );
 }
 
 function moveTo(key: string) {
@@ -187,7 +197,7 @@ export const Hero = memo(function Hero({
               {t('homeRows.title')}
             </Pressable>
           )}
-          {active && <Clock />}
+          {active && <Clock className={styles.clock} />}
           {profile &&
             (canSwitch && item ? (
               <Pressable
@@ -224,11 +234,15 @@ export const Hero = memo(function Hero({
               {play && (
                 <Pressable
                   focusKey="home-hero-play"
-                  label={t(starting ? 'player.starting' : 'player.play')}
+                  label={t(
+                    starting ? 'player.starting' : resume?.startAt ? 'home.resume' : 'player.play',
+                  )}
                   className={`${styles.action} ${styles.primary}`}
                   focusedClassName={styles.focused}
                   onFocus={showWaitingHero}
-                  onArrowPress={actionArrow}
+                  onArrowPress={(direction) =>
+                    direction === 'right' ? moveTo(DETAILS) : actionArrow(direction)
+                  }
                   onPress={play}
                 >
                   <svg
@@ -240,7 +254,9 @@ export const Hero = memo(function Hero({
                   >
                     <path d="M6 3.5v17l14-8.5z" />
                   </svg>
-                  {t(starting ? 'player.starting' : 'player.play')}
+                  {t(
+                    starting ? 'player.starting' : resume?.startAt ? 'home.resume' : 'player.play',
+                  )}
                 </Pressable>
               )}
               <Pressable
@@ -249,7 +265,9 @@ export const Hero = memo(function Hero({
                 className={play ? styles.action : `${styles.action} ${styles.primary}`}
                 focusedClassName={styles.focused}
                 onFocus={showWaitingHero}
-                onArrowPress={actionArrow}
+                onArrowPress={(direction) =>
+                  direction === 'left' && play ? moveTo('home-hero-play') : actionArrow(direction)
+                }
                 onPress={() => openDetails(heroItem.get() ?? item)}
               >
                 <svg
@@ -264,7 +282,7 @@ export const Hero = memo(function Hero({
                   <circle cx="12" cy="12" r="9" />
                   <path d="M12 11v6m0-10v2" />
                 </svg>
-                {t('home.details')}
+                {t('home.moreInfo')}
               </Pressable>
               <Pressable
                 focusKey="home-hero-list"
@@ -298,6 +316,7 @@ export const Hero = memo(function Hero({
             <p className={styles.facts}>{t('home.heroLoading')}</p>
           </div>
         )}
+        {active && item && !kids && <HeroDots />}
       </section>
     </FocusContext.Provider>
   );

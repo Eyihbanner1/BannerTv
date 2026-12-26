@@ -26,12 +26,15 @@ import { canSlide } from '../platform/input-mode';
 import { mark } from '../platform/marks';
 import { tuning } from '../platform/tuning';
 import { Button } from './Button';
+import { notePosition } from './row-position';
 import { MoreTile, Tile, type TileExtra, type TileShape } from './Tile';
 import styles from './Row.module.css';
 
 /** Tile pitch and how many fit across the 1704 px the row shows. */
 export const ROW_GEOMETRY = {
-  poster: { step: 220 + 24, visible: 7 },
+  // The next poster must start past x=1920 even on the 209px Home inset.
+  // A sliver of an eighth poster would force another decode on the LG.
+  poster: { step: 245, visible: 7 },
   landscape: { step: 384 + 24, visible: 4 },
 } as const;
 
@@ -127,8 +130,9 @@ export const Row = memo(function Row(props: RowProps) {
     visible: shown,
   } = props;
   const { t } = useTranslation();
-  const { step } = ROW_GEOMETRY[shape];
-  const visible = shown ?? ROW_GEOMETRY[shape].visible;
+  const geometry = extras ? { step: 333, visible: 5 } : ROW_GEOMETRY[shape];
+  const { step } = geometry;
+  const visible = shown ?? geometry.visible;
   const seeAll = onSeeAll !== undefined && items !== null && items.length > 0 && !error;
   const count = items ? items.length + (seeAll ? 1 : 0) : visible;
   const [scrolled, setAnchor] = useState(() => recallScroll(focusKey));
@@ -196,6 +200,7 @@ export const Row = memo(function Row(props: RowProps) {
       // fewer tiles than that keeps the tile focus landed on once it grows.
       if (canSlide() && index !== current.scrolled) scrollTo(index);
       const item = current.items ? current.items[index] : undefined;
+      notePosition(focusKey, index, current.first, current.last, current.items?.length ?? 0);
       if (ref.current) current.onItemFocus(item, ref.current);
     },
     [focusKey, scrollTo, ref],
@@ -220,6 +225,7 @@ export const Row = memo(function Row(props: RowProps) {
       return;
     }
     const item = items[index];
+    notePosition(focusKey, index, current.first, current.last, items.length);
     if (item && ref.current) current.onItemFocus(item, ref.current);
   }, [items, focusKey, ref]);
   const onTilePress = useCallback((index: number) => {

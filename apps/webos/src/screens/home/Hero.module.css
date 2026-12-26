@@ -1,7 +1,7 @@
 .hero {
   position: relative;
-  height: 562px;
-  padding: 126px 0 0 var(--bt-content-inset);
+  height: 587px;
+  padding: 148px 0 0 var(--bt-content-inset);
 }
 
 /* 16:9 backdrop in the top right, faded into the page on the left and bottom.
@@ -11,7 +11,7 @@
   top: 0;
   right: 0;
   width: 100%;
-  height: 852px;
+  height: 993px;
   overflow: hidden;
 }
 
@@ -64,33 +64,33 @@
   width: 100%;
   height: 100%;
   background:
-    linear-gradient(90deg, var(--bt-bg), rgba(11, 8, 21, 0.78) 25%, rgba(11, 8, 21, 0) 74%),
-    linear-gradient(0deg, var(--bt-bg) 2%, rgba(11, 8, 21, 0.84) 23%, rgba(11, 8, 21, 0) 61%),
-    linear-gradient(180deg, rgba(11, 8, 21, 0.68), rgba(11, 8, 21, 0) 26%);
+    linear-gradient(90deg, var(--bt-bg), rgba(10, 8, 18, 0.75) 26%, rgba(10, 8, 18, 0) 73%),
+    linear-gradient(0deg, var(--bt-bg) 9%, rgba(10, 8, 18, 0.75) 28%, rgba(10, 8, 18, 0) 63%),
+    linear-gradient(180deg, rgba(10, 8, 18, 0.55), rgba(10, 8, 18, 0) 24%);
 }
 
 .text {
   position: relative;
-  width: 844px;
+  width: 838px;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
 }
 
 .logoBox {
   display: flex;
   align-items: flex-end;
-  height: 130px;
-  margin-bottom: 14px;
+  height: 144px;
+  margin-bottom: 25px;
 }
 
 .logo {
-  max-width: 640px;
-  max-height: 130px;
+  max-width: 548px;
+  max-height: 144px;
   object-fit: contain;
   object-position: left bottom;
 }
 
 .title {
-  font: 700 62px/1.04 var(--bt-font);
+  font: 700 68px/1.03 var(--bt-font);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -99,7 +99,7 @@
 
 .facts {
   height: 39px;
-  font: var(--bt-text-body);
+  font: 600 26px/1.4 var(--bt-font);
   color: var(--bt-text);
   white-space: nowrap;
   overflow: hidden;
@@ -112,15 +112,16 @@
 }
 
 .description {
-  height: 108px;
-  margin: 8px 0 20px;
-  font: var(--bt-text-body);
-  line-height: 36px;
-  color: var(--bt-text);
+  height: 105px;
+  margin: 10px 0 15px;
+  font: 500 28px/35px var(--bt-font);
+
+  color: #e3deed;
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  width: 875px;
 }
 
 .actions,
@@ -128,6 +129,9 @@
   display: flex;
   align-items: center;
   text-shadow: none;
+  top: 44px;
+  right: 72px;
+  height: 66px;
 }
 
 .tools {
@@ -138,8 +142,8 @@
 }
 
 .clock {
-  margin: 0 28px 0 36px;
-  font: 700 28px/1 var(--bt-font);
+  margin: 0 30px 0 42px;
+  font: 650 30px/1 var(--bt-font);
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
 }
 
@@ -156,16 +160,20 @@
 }
 
 .action {
-  height: 80px;
-  min-width: 210px;
+  height: 74px;
+  min-width: 187px;
   margin-right: 20px;
-  padding: 0 36px;
+  padding: 0 30px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+  font: 700 29px/1 var(--bt-font);
 }
 
 .tool {
-  height: 56px;
-  padding: 0 24px;
-  font: var(--bt-text-label);
+  height: 62px;
+  padding: 0 26px;
+  font: 650 26px/1.1 var(--bt-font);
 }
 
 .tool svg,
@@ -179,7 +187,7 @@
 }
 
 .list {
-  min-width: 80px;
+  min-width: 74px;
   padding: 0;
 }
 
@@ -188,11 +196,9 @@
 }
 
 .focused {
-  background: var(--bt-action);
-  color: #fff;
-  box-shadow:
-    0 0 0 4px var(--bt-bg),
-    0 0 0 9px var(--bt-focus);
+  background: var(--bt-focus-fill);
+  color: var(--bt-on-focus);
+  box-shadow: var(--bt-focus-ring);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -208,4 +214,44 @@
 :global(.screen-covered) .loaded,
 :global(.is-browsing) .loaded {
   animation-play-state: paused;
+}
+
+.dots {
+  position: absolute;
+  right: 73px;
+  display: flex;
+  align-items: center;
+  top: var(--bt-dot-y, 517px);
+}
+.dots button {
+  width: 35px;
+  height: 46px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.dots button::before {
+  content: '';
+  display: block;
+  margin: auto;
+  width: 11px;
+  height: 11px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.52);
+}
+.dots button:hover::before {
+  background: white;
+}
+.dots .current {
+  width: 48px;
+}
+.dots .current::before {
+  width: 37px;
+  background: white;
+}
+
+.hero .dots button:focus {
+  outline: none;
 }

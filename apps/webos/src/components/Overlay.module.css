@@ -13,12 +13,12 @@
   left: 0;
   width: 1920px;
   height: 1080px;
-  background: rgba(5, 4, 11, 0.76);
+  background: rgba(8, 6, 17, 0.62);
 }
 
 .panel {
   position: absolute;
-  background: var(--bt-panel);
+  background: rgba(18, 16, 30, 0.985);
   box-shadow:
     var(--bt-edge),
     0 24px 96px rgba(0, 0, 0, 0.6);
@@ -27,10 +27,10 @@
 .side {
   top: 0;
   right: 0;
-  width: 720px;
+  width: 708px;
   height: 1080px;
-  padding: var(--bt-safe-y) var(--bt-safe-x) var(--bt-safe-y) 56px;
-  border-radius: 32px 0 0 32px;
+  padding: var(--bt-safe-y) 56px;
+  border-radius: 0;
 }
 
 .center {
@@ -38,7 +38,7 @@
   left: 360px;
   width: 1200px;
   padding: 56px 72px;
-  border-radius: 32px;
+  border-radius: 30px;
 }
 
 /* The picture above the sheet stays bright: what changes on it shows as it changes. */

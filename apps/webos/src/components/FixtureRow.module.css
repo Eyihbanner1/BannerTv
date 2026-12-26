@@ -10,11 +10,11 @@
   width: 384px;
   height: 176px;
   padding: 16px 20px 0;
-  border-radius: 22px;
+  border-radius: 16px;
   overflow: hidden;
   background-color: var(--bt-surface-2);
   transition: transform var(--bt-motion) ease-out;
-  background-image: linear-gradient(115deg, var(--bt-sheet-box), transparent);
+  background-image: linear-gradient(120deg, #302449 0%, #171324 90%);
   box-shadow: var(--bt-edge);
 }
 

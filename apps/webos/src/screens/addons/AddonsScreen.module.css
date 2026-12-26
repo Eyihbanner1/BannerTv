@@ -7,8 +7,8 @@
 }
 
 .header {
-  height: 336px;
-  padding: 72px var(--bt-safe-x) 0 var(--bt-content-inset);
+  height: 352px;
+  padding: var(--bt-heading-y) var(--bt-safe-x) 0 var(--bt-content-inset);
 }
 
 .title {
@@ -18,10 +18,17 @@
 }
 
 .lead {
-  max-width: 1300px;
-  height: 80px;
-  margin-bottom: 16px;
+  max-width: 1320px;
+  height: 68px;
+  overflow: hidden;
   color: var(--bt-text-muted);
+  font: var(--bt-text-label);
+}
+
+.filters > [role='button'] {
+  min-width: 84px;
+  margin-right: 18px;
+  padding: 12px 26px;
 }
 
 .empty {
@@ -33,7 +40,7 @@
 /* The padding leaves room for the focus scale. */
 .list {
   position: relative;
-  height: 744px;
+  height: 728px;
   padding: 16px 0 0 var(--bt-content-inset);
   overflow: hidden;
 }
@@ -46,11 +53,11 @@
 .card {
   position: absolute;
   left: 0;
-  width: 1608px;
-  height: 152px;
-  padding: 20px 24px;
-  border-radius: 24px;
-  background: var(--bt-panel);
+  width: 792px;
+  height: 196px;
+  padding: 12px 20px 74px;
+  border-radius: 18px;
+  background: var(--bt-sheet-box);
   display: flex;
   align-items: center;
   box-shadow: var(--bt-edge);
@@ -59,10 +66,10 @@
 .logo {
   position: relative;
   flex: none;
-  width: 112px;
-  height: 112px;
-  margin-right: 28px;
-  border-radius: 28px;
+  width: 88px;
+  height: 88px;
+  margin-right: 22px;
+  border-radius: 20px;
   overflow: hidden;
   box-shadow: var(--bt-edge);
 }
@@ -79,7 +86,7 @@
 
 .initial {
   display: block;
-  font: 700 56px/112px var(--bt-font);
+  font: 700 48px/88px var(--bt-font);
   text-align: center;
   color: #fff;
 }
@@ -87,7 +94,7 @@
 .text {
   flex: 1;
   min-width: 0;
-  margin-right: 24px;
+  margin-right: 8px;
 }
 
 .name {
@@ -151,16 +158,25 @@
 }
 
 .actions {
-  flex: none;
+  position: absolute;
+  bottom: 14px;
+  left: 18px;
+  right: 18px;
+  display: flex;
   white-space: nowrap;
 }
 
 /* Narrower than other buttons: a card can hold seven, with room left for its name. */
 .actions > * {
-  min-width: 140px;
-  margin-left: 16px;
-  padding-right: 28px;
-  padding-left: 28px;
+  min-width: 62px;
+  flex: 1 1 auto;
+  padding: 12px 7px;
+  font-size: 22px;
+  border-radius: 14px;
+}
+
+.actions > * + * {
+  margin-left: 12px;
 }
 
 .disabled {
@@ -261,4 +277,13 @@
   margin-top: 4px;
   font: 600 22px/1.4 var(--bt-font);
   color: var(--bt-accent);
+}
+
+.header > [role='button'] {
+  position: absolute;
+  top: 148px;
+  right: var(--bt-safe-x);
+  border-radius: 18px;
+  min-width: 180px;
+  background-color: var(--bt-chip);
 }

@@ -14,6 +14,7 @@ export function SeekBar({
   onScrubbing,
   onScrubAt,
   right,
+  inline = false,
 }: {
   position: number;
   duration: number;
@@ -23,6 +24,7 @@ export function SeekBar({
   /** Where the finger is, in seconds, while it is on the bar (for the scene preview); then null. */
   onScrubAt?: (seconds: number | null) => void;
   right?: ReactNode;
+  inline?: boolean;
 }) {
   const width = useRef(1);
   const [scrub, setScrub] = useState<number | null>(null);
@@ -37,15 +39,19 @@ export function SeekBar({
   };
 
   return (
-    <View style={styles.wrap}>
-      <View style={styles.above}>
-        <Text style={styles.time}>
-          {formatTime(shown)} / {known ? formatTime(duration) : '--:--'}
-        </Text>
-        {right}
-      </View>
+    <View style={[styles.wrap, inline && styles.inline]}>
+      {inline ? (
+        <Text style={styles.time}>{formatTime(shown)}</Text>
+      ) : (
+        <View style={styles.above}>
+          <Text style={styles.time}>
+            {formatTime(shown)} / {known ? formatTime(duration) : '--:--'}
+          </Text>
+          {right}
+        </View>
+      )}
       <View
-        style={styles.touch}
+        style={[styles.touch, inline && styles.stretch]}
         onLayout={(event: LayoutChangeEvent) => {
           width.current = Math.max(1, event.nativeEvent.layout.width);
         }}
@@ -78,6 +84,8 @@ export function SeekBar({
           <View pointerEvents="none" style={[styles.thumb, { left: `${fraction * 100}%` }]} />
         ) : null}
       </View>
+      {inline && <Text style={styles.time}>{known ? formatTime(duration) : '--:--'}</Text>}
+      {inline && right}
     </View>
   );
 }
@@ -85,6 +93,8 @@ export function SeekBar({
 const THUMB = 14;
 
 const styles = StyleSheet.create({
+  inline: { flexDirection: 'row', alignItems: 'center', gap: 13 },
+  stretch: { flex: 1 },
   wrap: { gap: space.xs },
   above: {
     flexDirection: 'row',

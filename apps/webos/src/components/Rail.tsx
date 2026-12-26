@@ -1,8 +1,10 @@
 import { FocusContext, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { currentSection, openSection, router, topRoute } from '../app/router';
+import { back, currentSection, openSection, router, topRoute, SECTIONS } from '../app/router';
 import { useVisibleSections } from '../app/sections';
+import { clickCameWithOk } from '../navigation/ok-click';
+import { Clock } from './Clock';
 import markUrl from '../../../../brand/logo/bannertv-mark.svg';
 import wordmarkUrl from '../../../../brand/logo/bannertv-lockup-horizontal.svg';
 import { activeProfile, profiles, profileSwitcher } from '../data/profiles';
@@ -21,7 +23,11 @@ export const RAIL_FOCUS_KEY = 'rail';
 export function Rail() {
   const { t } = useTranslation();
   const section = useSyncExternalStore(router.subscribe, () => currentSection());
-  const onHome = useSyncExternalStore(router.subscribe, () => topRoute().name === 'home');
+  const route = useSyncExternalStore(router.subscribe, () => topRoute().name);
+  const details = route === 'details' || route === 'event';
+  const masthead =
+    SECTIONS.some((item) => item === route) || route === 'catalog' || route === 'platforms';
+  const viewer = activeProfile();
   const sections = useVisibleSections();
   const { profiles: list } = useSyncExternalStore(profiles.subscribe, profiles.get);
   // With one profile there is nobody to switch to, so no avatar.
@@ -38,14 +44,44 @@ export function Rail() {
       <nav
         ref={ref}
         aria-label={t('rail.label')}
-        className={hasFocusedChild ? `${styles.rail} ${styles.expanded}` : styles.rail}
+        className={[styles.rail, hasFocusedChild && styles.expanded, details && styles.details]
+          .filter(Boolean)
+          .join(' ')}
       >
         <div className={styles.backdrop} />
         <img
           className={styles.logo}
-          src={onHome || hasFocusedChild ? wordmarkUrl : markUrl}
+          src={masthead || hasFocusedChild ? wordmarkUrl : markUrl}
           alt="BannerTV"
         />
+        {details && !hasFocusedChild && (
+          <button
+            className={styles.back}
+            tabIndex={-1}
+            aria-label={t('rail.goBack')}
+            onClick={() => {
+              if (!clickCameWithOk()) back();
+            }}
+          >
+            <svg
+              width="38"
+              height="38"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              aria-hidden="true"
+            >
+              <path d="M20 12H4m7-7-7 7 7 7" />
+            </svg>
+          </button>
+        )}
+        {(masthead || details) && route !== 'home' && viewer && (
+          <div className={styles.corner} aria-hidden="true">
+            <Clock />
+            <Avatar profile={viewer} size="small" />
+          </div>
+        )}
         <div className={styles.sections}>
           {sections.map((item) => (
             <Pressable

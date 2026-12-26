@@ -5,8 +5,8 @@
   max-width: 560px;
   margin-right: 20px;
   padding: 10px 64px 12px 28px;
-  border-radius: 20px;
-  background: var(--bt-panel);
+  border-radius: 15px;
+  background: var(--bt-sheet-box);
   white-space: nowrap;
   transition: transform var(--bt-motion) ease-out;
   box-shadow: var(--bt-edge);
@@ -25,10 +25,49 @@
   transform: rotate(45deg);
 }
 
+.chip,
+.tab {
+  display: inline-block;
+  vertical-align: top;
+  margin-right: 18px;
+  padding: 12px 22px;
+  border-radius: 32px;
+  background: var(--bt-chip);
+  max-width: 390px;
+}
+
+.chip .value {
+  font-size: 26px;
+  padding-right: 32px;
+}
+
+.chip::after {
+  content: '';
+  float: right;
+  width: 10px;
+  height: 10px;
+  margin: -24px 2px 0 14px;
+  border-right: 3px solid currentColor;
+  border-bottom: 3px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.tab {
+  border-radius: 4px;
+  padding: 10px 0;
+  margin-right: 36px;
+  background: transparent;
+  border-bottom: 5px solid var(--bt-focus);
+}
+
+.tab.focused {
+  box-shadow: 0 0 0 7px var(--bt-selected);
+}
+
 .focused {
-  background: var(--bt-surface-3);
-  box-shadow: var(--bt-focus-ring);
-  transform: scale(var(--bt-focus-scale));
+  background: var(--bt-selected);
+  box-shadow: inset 0 0 0 3px var(--bt-focus);
+  transform: none;
 }
 
 .label {

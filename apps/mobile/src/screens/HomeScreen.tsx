@@ -1,3 +1,4 @@
+import { useIsFocused } from 'expo-router';
 import {
   type BoardRow,
   buildBoard,
@@ -212,9 +213,11 @@ const MyListRow = memo(function MyListRow() {
 });
 
 export function HomeScreen() {
+  const isFocused = useIsFocused();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const narrow = useWindowDimensions().width < 360;
+  const { width, fontScale } = useWindowDimensions();
+  const narrow = width / Math.max(1, fontScale) < 378;
   const collection = useSyncExternalStore(addonCollection.subscribe, addonCollection.get);
   const sports = useSyncExternalStore(sportsState.subscribe, sportsState.get);
   const ready = collection.ready && sports.ready;
@@ -336,9 +339,13 @@ export function HomeScreen() {
         {!noRows && <Hero item={heroItem} resume={heroContinue} onDetails={openTitle} />}
         <View
           pointerEvents="box-none"
-          style={[styles.topBar, !noRows && styles.overArt, { paddingTop: insets.top + space.m }]}
+          style={[
+            styles.topBar,
+            !noRows && styles.overArt,
+            { paddingTop: Math.max(insets.top + 5, 31) },
+          ]}
         >
-          <PrismMark size={28} />
+          <PrismMark size={narrow ? 24 : 27} />
           <Text
             style={[styles.wordmark, narrow && styles.smallWordmark]}
             accessibilityRole="header"
@@ -346,7 +353,8 @@ export function HomeScreen() {
             adjustsFontSizeToFit
             maxFontSizeMultiplier={narrow ? 1 : 1.2}
           >
-            {t('phone.appName')}
+            {t('phone.appName').slice(0, -2)}
+            <Text style={styles.wordmarkTv}>{t('phone.appName').slice(-2)}</Text>
           </Text>
           <View style={styles.spacer} />
           {!kids && (
@@ -354,9 +362,14 @@ export function HomeScreen() {
               onPress={() => router.push('/home-rows')}
               accessibilityRole="button"
               accessibilityLabel={t('homeRows.title')}
-              style={({ pressed }) => [styles.profile, pressed && styles.pressed]}
+              style={({ pressed }) => [
+                styles.profile,
+                !narrow && styles.rowsControl,
+                pressed && styles.pressed,
+              ]}
             >
-              <OutlineIcon name="rows" size={24} color={colors.text} />
+              <OutlineIcon name="rows" size={narrow ? 23 : 16} color={colors.text} />
+              {isFocused && !narrow && <Text style={styles.rowsLabel}>{t('homeRows.title')}</Text>}
             </Pressable>
           )}
           <Pressable
@@ -365,7 +378,7 @@ export function HomeScreen() {
             accessibilityLabel={t('rail.discover')}
             style={({ pressed }) => [styles.profile, pressed && styles.pressed]}
           >
-            <OutlineIcon name="browse" size={26} color={colors.text} />
+            <OutlineIcon name="compass" size={23} color={colors.text} />
           </Pressable>
           {profile ? (
             <Pressable
@@ -374,7 +387,7 @@ export function HomeScreen() {
               accessibilityLabel={t('phone.switchProfile')}
               style={({ pressed }) => [styles.profile, pressed && styles.pressed]}
             >
-              <Avatar profile={profile} size={40} round />
+              <Avatar profile={profile} size={32} round />
             </Pressable>
           ) : null}
         </View>
@@ -422,6 +435,7 @@ export function HomeScreen() {
     [
       insets.top,
       narrow,
+      isFocused,
       profile,
       t,
       noRows,
@@ -506,7 +520,24 @@ const styles = StyleSheet.create({
     paddingBottom: space.s,
   },
   overArt: { position: 'absolute', top: 0, left: 0, right: 0 },
-  wordmark: { ...type.title, fontSize: 22, lineHeight: 28, color: colors.text, flexShrink: 1 },
+  wordmarkTv: { color: '#B796FF' },
+  rowsLabel: { ...type.small, fontWeight: '700', color: colors.text },
+  rowsControl: {
+    width: 103,
+    flexDirection: 'row',
+    gap: 6,
+    backgroundColor: colors.control,
+    borderColor: colors.line,
+    borderWidth: 1,
+  },
+  wordmark: {
+    ...type.title,
+    fontSize: 23,
+    letterSpacing: -0.7,
+    lineHeight: 28,
+    color: colors.text,
+    flexShrink: 1,
+  },
   smallWordmark: { fontSize: 18 },
   spacer: { flexGrow: 1 },
   pressed: { backgroundColor: colors.controlPress },

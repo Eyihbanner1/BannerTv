@@ -627,7 +627,8 @@ test('Show in Sports: No puts the catalogs back on Home, and removing the addon 
   await startWithSports(page);
   await openSection(page, 'addons');
   await expectFocusLabel(page, 'Move Cinemeta up');
-  await pressTo(page, 'ArrowDown', 'Move Test Sports down');
+  await pressTo(page, 'ArrowDown', 'Move Test Sports up');
+  await pressTo(page, 'ArrowRight', 'Move Test Sports down');
   await pressTo(page, 'ArrowRight', 'Show Test Sports in Sports: Automatic');
   await page.keyboard.press('Enter');
   await expect(page.getByText('Show Test Sports in Sports')).toBeVisible();
@@ -659,7 +660,8 @@ test('Show in Sports: No puts the catalogs back on Home, and removing the addon 
 
   // Removed while set to No: its setting goes, and so do the kick-offs kept for it.
   await openSection(page, 'addons');
-  await pressTo(page, 'ArrowDown', 'Move Test Sports down');
+  await pressTo(page, 'ArrowDown', 'Move Test Sports up');
+  await pressTo(page, 'ArrowRight', 'Move Test Sports down');
   await pressTo(page, 'ArrowRight', 'Show Test Sports in Sports: No');
   await removeAddon(page, 'Test Sports');
   await expect.poll(() => readKv(page, 'sports.settings')).toEqual({});
@@ -690,7 +692,8 @@ test('removing the last sports addon takes Sports out of the rail', async ({ pag
   await startWithSports(page);
   await openSection(page, 'addons');
   await expectFocusLabel(page, 'Move Cinemeta up');
-  await pressTo(page, 'ArrowDown', 'Move Test Sports down');
+  await pressTo(page, 'ArrowDown', 'Move Test Sports up');
+  await pressTo(page, 'ArrowRight', 'Move Test Sports down');
   await pressTo(page, 'ArrowRight', 'Show Test Sports in Sports: Automatic');
   expect(await railSections(page)).toContain('sports');
   await removeAddon(page, 'Test Sports');

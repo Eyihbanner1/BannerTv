@@ -59,6 +59,29 @@ test('Addons moves and removes addons, and asks before removing', async ({ page 
   await expectFocusLabel(page, 'Remove Cinemeta');
 });
 
+test('Add-on filters preserve priority, switch focus and remote access to Install', async ({
+  page,
+}) => {
+  await mockAddons(page);
+  await page.goto(APP_URL);
+  await expectFocus(page, `${FIRST_ROW}-tile-0`);
+  await openSection(page, 'addons');
+  await pressTo(page, 'ArrowDown', 'Move OpenSubtitles v3 up');
+  await pressTo(page, 'ArrowLeft', 'OpenSubtitles v3 is on. Switch it off');
+  await page.keyboard.press('Enter');
+  await expectFocusLabel(page, 'OpenSubtitles v3 is off. Switch it on');
+  await pressTo(page, 'ArrowUp', 'Cinemeta is on. Switch it off');
+  await press(page, 'ArrowUp', 'addons-add');
+  await press(page, 'ArrowLeft', 'addons-filter-disabled');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Remove Cinemeta' })).toHaveCount(0);
+  await pressTo(page, 'ArrowDown', 'Move OpenSubtitles v3 up');
+  await pressTo(page, 'ArrowLeft', 'OpenSubtitles v3 is off. Switch it on');
+  await page.keyboard.press('Enter');
+  await expectFocusLabel(page, 'OpenSubtitles v3 is on. Switch it off');
+  await expect(page.getByRole('button', { name: 'Remove Cinemeta' })).toBeVisible();
+});
+
 test('an addon can be added by its address', async ({ page }) => {
   await mockAddons(page);
   await page.goto(APP_URL);

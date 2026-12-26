@@ -12,7 +12,7 @@ import { OutlineIcon, type OutlineName } from '../../ui/icons';
 import { colors, font, touch } from '../../ui/theme';
 
 /** The bar's height above the phone's gesture area. */
-const BAR_HEIGHT = 64;
+const BAR_HEIGHT = 68;
 /**
  * How far the phone's text size may grow the labels. Past this "Settings" ran out of room as
  * "Settin…" across five tabs on a 360-wide phone, and the label began to leave the bar.
@@ -98,11 +98,15 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="library"
-        options={{ title: t('phone.tabs.library'), tabBarIcon: icon('bookmark') }}
+        options={{
+          title: t('rail.library'),
+          tabBarAccessibilityLabel: t('phone.tabs.library'),
+          tabBarIcon: icon('library'),
+        }}
       />
       <Tabs.Screen
         name="settings"
-        options={{ title: t('phone.tabs.settings'), tabBarIcon: icon('person') }}
+        options={{ title: t('phone.tabs.settings'), tabBarIcon: icon('settings') }}
       />
     </Tabs>
   );

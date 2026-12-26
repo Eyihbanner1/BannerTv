@@ -1,3 +1,5 @@
+import { Icon, type IconName } from '../ui/icons';
+import { Masthead } from '../ui/Masthead';
 import { PageGlow } from '../ui/PageGlow';
 import { MAIN_PROFILE_ID } from '@bannertv/core';
 import { serviceStatus } from '@tv/data/api';
@@ -11,13 +13,21 @@ import { androidHelperState } from '@tv/platform/android';
 import { subdlSettingsValue } from '@tv/screens/settings/subdl-status';
 import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Alert,
   Pressable,
   RefreshControl,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   Switch,
   Text,
@@ -35,7 +45,7 @@ import { EpisodeAlertsSection } from './EpisodeAlertsSection';
 import { ListRow } from '../ui/Button';
 import { SubtitleStyleChoices, useSubtitleStyle } from '../player/SubtitleStyle';
 import { Sheet, SheetOption } from '../ui/Sheet';
-import { colors, gutter, radius, space, touch, type } from '../ui/theme';
+import { colors, gutter, radius, space, type } from '../ui/theme';
 
 // No "Test links before playing": the phone has no player of its own to test a link with, as
 // the TV app on Android, where Automatic means off.
@@ -146,8 +156,42 @@ function ThisAppSection({ version }: { version: string }) {
   );
 }
 
+function Shortcut({
+  title,
+  icon,
+  value,
+  onPress,
+}: {
+  title: string;
+  icon: IconName;
+  value?: string | undefined;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={value ? title + ', ' + value : undefined}
+      onPress={onPress}
+      style={({ pressed }) => [styles.shortcut, pressed && styles.activeTile]}
+    >
+      <Icon name={icon} color={colors.prismTop} size={19} />
+      <View style={styles.tileText}>
+        <Text style={styles.tileTitle}>{title}</Text>
+        {value ? <Text style={styles.tileDetail}>{value}</Text> : null}
+      </View>
+    </Pressable>
+  );
+}
+
 /** Settings: who is watching, the account, addons, playback and the build. */
 export function SettingsScreen() {
+  const scroll = useRef<ScrollViewInstance>(null);
+  const offsets = useRef<Record<string, number>>({});
+  const jump = (id: string) =>
+    scroll.current?.scrollTo({
+      y: Math.max(0, (offsets.current[id] ?? 0) - insets.top - space.l),
+      animated: true,
+    });
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const prefs = useSyncExternalStore(preferences.subscribe, preferences.get);
@@ -201,6 +245,7 @@ export function SettingsScreen() {
 
   return (
     <ScrollView
+      ref={scroll}
       style={styles.screen}
       contentContainerStyle={[styles.content, { paddingTop: insets.top + space.m }]}
       refreshControl={
@@ -214,9 +259,78 @@ export function SettingsScreen() {
       }
     >
       <PageGlow />
+      <Masthead padded={false} />
       <Text style={styles.title} accessibilityRole="header">
         {t('phone.tabs.settings')}
       </Text>
+
+      {!kids && (
+        <View style={styles.grid}>
+          <Shortcut
+            icon="person"
+            title={t('profiles.title')}
+            value={t('phone.profilesCount', { count: list.length })}
+            onPress={() => router.push('/manage-profiles')}
+          />
+          <Shortcut
+            icon="list"
+            title={t('homeRows.title')}
+            onPress={() => router.push('/home-rows')}
+          />
+          <Shortcut icon="play" title={t('phone.playback')} onPress={() => jump('playback')} />
+          <Shortcut
+            icon="hd"
+            title={t('phone.pictureShortcut')}
+            onPress={() => jump('languages')}
+          />
+          <Shortcut
+            icon="subtitles"
+            title={t('phone.subtitleStyle')}
+            onPress={() => setStyling(true)}
+          />
+          {services.trakt ? (
+            <Shortcut
+              title={t('phone.trakt')}
+              icon="check"
+              {...(trakt.status === 'signedIn'
+                ? { value: trakt.username ?? t('trakt.signedIn') }
+                : {})}
+              onPress={() => router.push('/trakt')}
+            />
+          ) : null}
+          {isMain && section.shown ? (
+            <Shortcut
+              title={t('phone.account')}
+              icon="lock"
+              {...(accountDetail ? { value: accountDetail } : {})}
+              onPress={() => router.push('/account')}
+            />
+          ) : null}
+          <Shortcut
+            icon="layers"
+            title={t('phone.addons')}
+            value={
+              addons.ready ? t('phone.addonsCount', { count: addons.addons.length }) : undefined
+            }
+            onPress={() => router.push('/addons')}
+          />
+          <Shortcut
+            icon="cloud"
+            title={t('phone.metadataShortcut')}
+            onPress={() => jump('services')}
+          />
+          {helper && (
+            <Shortcut
+              icon="movie"
+              title={t('settings.streamHelper')}
+              value={helper.on ? t('common.on') : t('common.off')}
+              onPress={() => router.push('/stream-helper')}
+            />
+          )}
+          <Shortcut icon="bell" title={t('phone.alertShortcut')} onPress={() => jump('alerts')} />
+          <Shortcut icon="settings" title={t('phone.aboutShortcut')} onPress={() => jump('app')} />
+        </View>
+      )}
 
       {profile ? (
         <View style={styles.profileCard}>
@@ -229,17 +343,6 @@ export function SettingsScreen() {
               {isMain && accountDetail ? accountDetail : t('phone.profile')}
             </Text>
           </View>
-          {list.length > 1 ? (
-            <Pressable
-              onPress={() => router.push('/profiles')}
-              accessibilityRole="button"
-              accessibilityLabel={t('phone.switchProfile')}
-              hitSlop={(touch.min - touch.chip) / 2}
-              style={({ pressed }) => [styles.switch, pressed && styles.switchPressed]}
-            >
-              <Text style={styles.switchText}>{t('phone.switch')}</Text>
-            </Pressable>
-          ) : null}
         </View>
       ) : null}
 
@@ -247,67 +350,52 @@ export function SettingsScreen() {
         <Text style={styles.lead}>{t('settings.kidsLead')}</Text>
       ) : (
         <>
-          <Section title={t('phone.playback')}>
-            <ListRow
-              title={t('settings.streamChoiceTitle')}
-              value={valueOf('streamChoice', prefs.streamChoice)}
-              onPress={() => setChoosing('streamChoice')}
-            />
-            <ListRow
-              title={t('phone.subtitleStyle')}
-              value={t('player.styleSummary', {
-                size: t(`player.styleValue.size.${look.size}`),
-                colour: t(`player.styleColourInline.${look.colour}`),
-              })}
-              onPress={() => setStyling(true)}
-            />
-            <Toggle
-              title={t('phone.stillWatchingSetting')}
-              value={prefs.stillWatching}
-              onChange={(next) => setPreference('stillWatching', next)}
-            />
-            <Toggle
-              title={t('phone.nextAtCreditsSetting')}
-              value={prefs.nextAtCredits}
-              onChange={(next) => setPreference('nextAtCredits', next)}
-            />
-          </Section>
-
-          <LanguagesSection />
-
-          <Section title={t('phone.libraryAndAccounts')}>
-            <ListRow
-              title={t('profiles.title')}
-              value={t('phone.profilesCount', { count: list.length })}
-              onPress={() => router.push('/manage-profiles')}
-            />
-            <ListRow
-              title={t('phone.addons')}
-              {...(addons.ready
-                ? { value: t('phone.addonsCount', { count: addons.addons.length }) }
-                : {})}
-              onPress={() => router.push('/addons')}
-            />
-            <ListRow title={t('homeRows.title')} onPress={() => router.push('/home-rows')} />
-            {services.trakt ? (
+          <View
+            onLayout={({ nativeEvent }) => {
+              offsets.current.playback = nativeEvent.layout.y;
+            }}
+          >
+            <Section title={t('phone.playback')}>
               <ListRow
-                title={t('phone.trakt')}
-                {...(trakt.status === 'signedIn'
-                  ? { value: trakt.username ?? t('trakt.signedIn') }
-                  : {})}
-                onPress={() => router.push('/trakt')}
+                title={t('settings.streamChoiceTitle')}
+                value={valueOf('streamChoice', prefs.streamChoice)}
+                onPress={() => setChoosing('streamChoice')}
               />
-            ) : null}
-            {isMain && section.shown ? (
               <ListRow
-                title={t('phone.account')}
-                {...(accountDetail ? { value: accountDetail } : {})}
-                onPress={() => router.push('/account')}
+                title={t('phone.subtitleStyle')}
+                value={t('player.styleSummary', {
+                  size: t(`player.styleValue.size.${look.size}`),
+                  colour: t(`player.styleColourInline.${look.colour}`),
+                })}
+                onPress={() => setStyling(true)}
               />
-            ) : null}
-          </Section>
+              <Toggle
+                title={t('phone.stillWatchingSetting')}
+                value={prefs.stillWatching}
+                onChange={(next) => setPreference('stillWatching', next)}
+              />
+              <Toggle
+                title={t('phone.nextAtCreditsSetting')}
+                value={prefs.nextAtCredits}
+                onChange={(next) => setPreference('nextAtCredits', next)}
+              />
+            </Section>
+          </View>
+          <View
+            onLayout={({ nativeEvent }) => {
+              offsets.current.languages = nativeEvent.layout.y;
+            }}
+          >
+            <LanguagesSection />
+          </View>
 
-          <EpisodeAlertsSection />
+          <View
+            onLayout={({ nativeEvent }) => {
+              offsets.current.alerts = nativeEvent.layout.y;
+            }}
+          >
+            <EpisodeAlertsSection />
+          </View>
 
           {helper ? (
             <Section title={t('phone.yourTv')}>
@@ -320,29 +408,42 @@ export function SettingsScreen() {
             </Section>
           ) : null}
 
-          <Section title={t('settings.services')}>
-            <ListRow
-              title={t('settings.subdl', {
-                value: t(
-                  subdlValue === 'refused' ? 'settings.subdlRefused' : `common.${subdlValue}`,
-                ),
-              })}
-              detail={t('phone.subdlDetail')}
-              onPress={() => router.push('/subdl')}
-            />
-            {services.tmdb ? (
-              <Toggle
-                title={t('settings.tmdb', { value: prefs.tmdb ? t('common.on') : t('common.off') })}
-                value={prefs.tmdb}
-                onChange={(next) => setPreference('tmdb', next)}
+          <View
+            onLayout={({ nativeEvent }) => {
+              offsets.current.services = nativeEvent.layout.y;
+            }}
+          >
+            <Section title={t('settings.services')}>
+              <ListRow
+                title={t('settings.subdl', {
+                  value: t(
+                    subdlValue === 'refused' ? 'settings.subdlRefused' : `common.${subdlValue}`,
+                  ),
+                })}
+                detail={t('phone.subdlDetail')}
+                onPress={() => router.push('/subdl')}
               />
-            ) : null}
-            {services.tmdb && prefs.tmdb ? (
-              <Text style={styles.credit}>{t('settings.tmdbCredit')}</Text>
-            ) : null}
-          </Section>
-
-          <ThisAppSection version={version} />
+              {services.tmdb ? (
+                <Toggle
+                  title={t('settings.tmdb', {
+                    value: prefs.tmdb ? t('common.on') : t('common.off'),
+                  })}
+                  value={prefs.tmdb}
+                  onChange={(next) => setPreference('tmdb', next)}
+                />
+              ) : null}
+              {services.tmdb && prefs.tmdb ? (
+                <Text style={styles.credit}>{t('settings.tmdbCredit')}</Text>
+              ) : null}
+            </Section>
+          </View>
+          <View
+            onLayout={({ nativeEvent }) => {
+              offsets.current.app = nativeEvent.layout.y;
+            }}
+          >
+            <ThisAppSection version={version} />
+          </View>
         </>
       )}
 
@@ -383,8 +484,24 @@ export function SettingsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: gutter, paddingBottom: space.xxl * 2, gap: 22 },
-  title: { ...type.display, color: colors.text, marginBottom: -6 },
+  title: { ...type.display, fontSize: 26, lineHeight: 32, color: colors.text, marginBottom: -6 },
   lead: { ...type.body, color: colors.textMuted },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
+  shortcut: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,.065)',
+    borderRadius: 10,
+    minHeight: 68,
+    width: '48.5%',
+    paddingHorizontal: space.m,
+    paddingVertical: space.s,
+    gap: space.s,
+  },
+  tileText: { flex: 1 },
+  tileTitle: { ...type.meta, fontWeight: '600', color: colors.text },
+  tileDetail: { ...type.small, color: colors.textMuted, marginTop: 3 },
+  activeTile: { backgroundColor: colors.selected },
   profileCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -398,15 +515,6 @@ const styles = StyleSheet.create({
   profileText: { flex: 1, gap: 2 },
   profileName: { ...type.heading, fontSize: 19, color: colors.text },
   profileDetail: { ...type.meta, color: colors.textMuted },
-  switch: {
-    minHeight: touch.chip,
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-    borderRadius: radius.pill,
-    backgroundColor: colors.prismTop,
-  },
-  switchPressed: { backgroundColor: colors.playFill, opacity: 0.8 },
-  switchText: { ...type.meta, fontWeight: '700', color: colors.onPlay },
   section: { gap: space.s },
   sectionTitle: { ...type.overline, color: colors.prismTop },
   // The 1-unit gaps show the raised colour behind the rows: the dividers.

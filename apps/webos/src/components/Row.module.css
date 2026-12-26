@@ -7,6 +7,9 @@
   font: var(--bt-text-heading);
   color: var(--bt-text);
   white-space: nowrap;
+  letter-spacing: -0.4px;
+  margin-bottom: 4px;
+  line-height: 46px;
 }
 
 .tag {
@@ -24,7 +27,7 @@
 }
 
 .poster {
-  height: 370px;
+  height: var(--bt-poster-window, 370px);
 }
 
 .landscape {
@@ -33,7 +36,7 @@
 
 /* Space below the landscape artwork for the title and episode. */
 .continueWatching {
-  height: 336px;
+  height: 307px;
 }
 
 .track {

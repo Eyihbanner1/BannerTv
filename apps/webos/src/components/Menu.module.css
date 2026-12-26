@@ -1,6 +1,6 @@
 .title {
-  margin-bottom: 24px;
-  font: var(--bt-text-heading);
+  margin-bottom: 30px;
+  font: 700 38px/1.18 var(--bt-font);
 }
 
 .list {
@@ -21,12 +21,13 @@
   height: 76px;
   padding: 0 64px 0 28px;
   border-radius: 16px;
-  font: var(--bt-text-body);
+  font: 600 28px/76px var(--bt-font);
   line-height: 76px;
-  color: var(--bt-text-muted);
+  color: var(--bt-text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  background: var(--bt-sheet-box);
 }
 
 .label {
@@ -56,8 +57,8 @@
 }
 
 .focused {
-  background: var(--bt-surface-3);
-  box-shadow: var(--bt-focus-ring);
+  background: var(--bt-selected);
+  box-shadow: inset 0 0 0 3px var(--bt-focus);
   color: var(--bt-text);
 }
 

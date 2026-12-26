@@ -7,8 +7,8 @@
 }
 
 .header {
-  height: 260px;
-  padding: 72px var(--bt-safe-x) 0 var(--bt-content-inset);
+  height: 338px;
+  padding: var(--bt-heading-y) var(--bt-safe-x) 0 var(--bt-content-inset);
 }
 
 .title {
@@ -36,11 +36,11 @@
 }
 
 .field > div {
-  border-radius: 44px;
+  border-radius: 18px;
 }
 
 .results {
-  height: 820px;
+  height: 742px;
   overflow: hidden;
 }
 
@@ -130,4 +130,90 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.landing .field {
+  width: 564px;
+}
+.landing .field input {
+  font-size: 26px;
+}
+.keys {
+  display: grid;
+  grid-template-columns: repeat(6, 82px);
+  grid-auto-rows: 68px;
+  grid-column-gap: 14px;
+  grid-row-gap: 10px;
+  margin: 14px 0 0 var(--bt-content-inset);
+  width: 562px;
+}
+.key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bt-sheet-box);
+  border-radius: 10px;
+  font: 600 30px/1 var(--bt-font);
+}
+.keyFocus {
+  background: var(--bt-focus);
+  color: var(--bt-on-focus);
+  box-shadow: var(--bt-focus-ring);
+}
+.key:nth-last-child(4) {
+  grid-column: span 4;
+}
+.key:last-child {
+  grid-column: span 6;
+  background: var(--bt-chip);
+  border-radius: 34px;
+}
+.key:last-child.keyFocus {
+  background: var(--bt-focus);
+}
+.browse {
+  position: absolute;
+  top: var(--bt-heading-y);
+  left: 656px;
+  width: 1024px;
+}
+.browse h2 {
+  font: var(--bt-text-heading);
+}
+.films,
+.shows {
+  position: relative;
+}
+.films {
+  height: 463px;
+  --bt-poster-width: 235px;
+  --bt-poster-height: 348px;
+}
+.shows [role='button'] {
+  width: 322px;
+  height: 181px;
+}
+.landing .message {
+  font: 500 22px/1.3 var(--bt-font);
+  max-width: 600px;
+}
+.landing .recent {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  width: 1640px;
+  padding-top: 14px;
+}
+.landing .chip,
+.landing .clear,
+.landing .heading {
+  margin: 0 12px 10px 0;
+}
+.landing .recent [role='button'] {
+  min-width: 0;
+  max-width: 264px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 11px 24px;
 }

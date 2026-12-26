@@ -5,11 +5,14 @@
 
 .name {
   margin-left: 24px;
+  font: 600 30px/1.2 var(--bt-font);
 }
 
 .note {
   margin-left: 24px;
   opacity: 0.7;
+  font: var(--bt-text-label);
+  color: var(--bt-focus);
 }
 
 /* The profiles, and beside them a note when the account has more than this screen shows. */

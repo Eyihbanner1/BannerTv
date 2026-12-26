@@ -27,6 +27,8 @@ interface TextFieldProps {
   onChange: (value: string) => void;
   /** OK on the keyboard (Enter on a PC). */
   onSubmit?: () => void;
+  /** Only outside the native keyboard. */
+  onArrowPress?: (direction: string) => boolean;
 }
 
 /**
@@ -46,6 +48,7 @@ export function TextField({
   type = 'text',
   onChange,
   onSubmit,
+  onArrowPress,
 }: TextFieldProps) {
   const input = useRef<HTMLInputElement>(null);
   const editAfterFocus = useRef(false);
@@ -63,7 +66,7 @@ export function TextField({
       answeredOk();
       input.current?.focus();
     },
-    onArrowPress: () => slot.get(),
+    onArrowPress: (direction) => slot.get() && (editing || (onArrowPress?.(direction) ?? true)),
     // A click on a box that did not have focus: type once spatial navigation has focused it.
     onFocus: () => {
       if (!editAfterFocus.current) return;

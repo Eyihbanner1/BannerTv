@@ -1,3 +1,4 @@
+import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import type { ComponentProps } from 'react';
 import { MAIN_PROFILE_ID } from '@bannertv/core';
 import { useEffect, useState, useSyncExternalStore } from 'react';
@@ -20,12 +21,50 @@ import { subdlSettingsValue } from './settings/subdl-status';
 import styles from './Screen.module.css';
 import settings from './SettingsScreen.module.css';
 
+// These two service shortcuts share the same leftward route on TVs
+// with either, both, or neither of the optional accounts.
+function serviceArrow(direction: string) {
+  if (direction !== 'left') return true;
+  void setFocus('settings-diagnostics');
+  return false;
+}
+const glyphs: Record<string, string> = {
+  'settings-stream-choice': 'M7 4l13 8-13 8Z',
+  'settings-probing': 'M3 11h4l3-8 4 18 3-10h4',
+  'settings-subtitle-style': 'M2 5h20v14H2zM5 12h2m3 0h9M5 15h8m3 0h3',
+  'settings-still-watching': 'M2 12Q12 -3 22 12Q12 27 2 12ZM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
+  'settings-next-at-credits': 'M5 5l11 7-11 7ZM19 5v14',
+  'settings-diagnostics': 'M2 12h5l3-9 4 18 3-9h5',
+  'settings-lab': 'M8 3h8m-6 0v7L4 20h16l-6-10V3M8 14h8',
+  'settings-stream-helper': 'M4 5h16v12H4zM7 21h10m-5-4v4',
+  'settings-languages': 'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q6 7 0 14',
+  'settings-recommendations': 'M12 21L4 13C-2 5 7 0 12 7C17 0 26 5 20 13Z',
+  'settings-profiles':
+    'M8 11a4 4 0 1 0 0-8a4 4 0 1 0 0 8ZM1 21a7 7 0 0 1 14 0m0-17q7 4 0 7m2 3q5 1 5 7',
+  'settings-home-rows': 'M3 4h18v6H3zM3 14h18v6H3z',
+  'settings-account': 'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3',
+  'settings-subdl': 'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
+  'settings-trakt': 'M3 12l6 6L21 5',
+  'settings-tmdb': 'M3 4h18v16H3zM3 10h18M7 4v6m5-6v6m5-6v6',
+  'settings-phone-watch': 'M6 2h12v20H6zM11 19h2',
+};
 // Keep the full translated label (including the current value) for the remote
 // and screen readers. The indicator is just a second, visual cue.
 function Setting({ checked, ...button }: ComponentProps<typeof Button> & { checked?: boolean }) {
   return (
     <Button block {...button}>
       <span className={settings.setting}>
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d={glyphs[button.focusKey]} />
+        </svg>
         <span>{button.label}</span>
         {checked === undefined ? (
           <span aria-hidden="true" className={settings.arrow} />
@@ -51,7 +90,7 @@ function KidsSettings() {
   const [open, setOpen] = useState(false);
   useScreenFocus('settings-subtitle-style');
   return (
-    <div className={styles.screen}>
+    <div className={[styles.screen, settings.page].join(' ')}>
       <h1 className={styles.title}>{t('rail.settings')}</h1>
       <p className={styles.lead}>{t('settings.kidsLead')}</p>
       <div className={styles.column}>
@@ -98,7 +137,7 @@ function FullSettings() {
   }, [isMain]);
 
   return (
-    <div className={styles.screen}>
+    <div className={[styles.screen, settings.page].join(' ')}>
       <h1 className={styles.title}>{t('rail.settings')}</h1>
       <p className={`${styles.lead} ${settings.lead}`}>{t('settings.lead')}</p>
       <div className={`${styles.column} ${settings.left}`}>
@@ -197,6 +236,7 @@ function FullSettings() {
         {service.trakt && (
           <Setting
             focusKey="settings-trakt"
+            onArrowPress={serviceArrow}
             label={t('settings.trakt')}
             onPress={() => push({ name: 'trakt' })}
           />
@@ -204,6 +244,7 @@ function FullSettings() {
         {service.tmdb && (
           <Setting
             focusKey="settings-tmdb"
+            onArrowPress={serviceArrow}
             checked={prefs.tmdb}
             label={t('settings.tmdb', { value: t(prefs.tmdb ? 'common.on' : 'common.off') })}
             onPress={() => setPreference('tmdb', !prefs.tmdb)}

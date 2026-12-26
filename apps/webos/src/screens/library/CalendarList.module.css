@@ -16,15 +16,15 @@
   right: 8px;
   height: 152px;
   padding: 8px 16px 8px 8px;
-  border-radius: 16px;
+  border-radius: 18px;
   display: flex;
   align-items: center;
-  background: var(--bt-panel);
+  background: var(--bt-sheet-box);
   box-shadow: var(--bt-edge);
 }
 
 .focused {
-  background: var(--bt-surface-3);
+  background: var(--bt-selected);
   box-shadow: var(--bt-focus-ring);
 }
 

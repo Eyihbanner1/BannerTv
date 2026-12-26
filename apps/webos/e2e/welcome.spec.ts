@@ -161,7 +161,7 @@ test('Add an addon on the welcome opens Addons with the dialog showing', async (
   await press(page, 'ArrowRight', 'welcome-add');
   await press(page, 'Enter', 'install-field');
   await expect(page.getByRole('dialog', { name: 'Add an addon' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Addons', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Add-ons', level: 1 })).toBeVisible();
   await pressBack(page);
   await expectFocus(page, 'addons-add');
 });

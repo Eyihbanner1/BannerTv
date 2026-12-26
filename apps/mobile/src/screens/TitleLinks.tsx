@@ -160,8 +160,16 @@ const styles = StyleSheet.create({
   },
   genreText: { ...type.meta, color: colors.textMuted },
   pressed: { backgroundColor: colors.raised },
-  heading: { ...type.label, color: colors.text, marginBottom: space.s },
-  person: { width: FACE + space.xl, alignItems: 'center', borderRadius: radius.m },
+  heading: {
+    ...type.label,
+    color: colors.text,
+    alignSelf: 'flex-start',
+    paddingBottom: 9,
+    borderBottomWidth: 2,
+    borderBottomColor: colors.prismTop,
+    marginBottom: space.l,
+  },
+  person: { width: FACE + space.l, alignItems: 'center', borderRadius: radius.m },
   face: {
     width: FACE,
     height: FACE,

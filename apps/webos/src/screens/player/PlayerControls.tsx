@@ -22,8 +22,8 @@ import styles from './PlayerScreen.module.css';
 const BAR_REACH_PX = 16;
 /** How often the clock is read while the controls show. */
 const CLOCK_TICK_MS = 5000;
-/** Where the transport sits: five places, 170 px apart, Play and Pause in the middle. */
-const TRANSPORT_SLOT_PX = 170;
+/** Where the transport sits: five places, 184 px apart, Play and Pause in the middle. */
+const TRANSPORT_SLOT_PX = 184;
 
 /** One control: a transport icon with its name under it, or a tool chip. */
 export interface PlayerAction {
@@ -124,7 +124,8 @@ function SeekBar({
       }
       // Up stops here, the back arrow above being the pointer's, unless Skip intro waits above.
       if (direction === 'up' && skipAbove) void setFocus(SKIP_KEY);
-      return direction === 'down';
+      if (direction === 'down') void setFocus('player-play');
+      return false;
     },
     // The Magic Remote OK over the bar also arrives as a click, which jumps:
     // the key press must not play or pause as well.
@@ -268,6 +269,15 @@ function classes(...names: (string | false | undefined)[]): string {
  * A round transport icon with its name under it. A control that can't be
  * used now stays in its place, dimmed, and says why when focused.
  */
+// Preserve the familiar remote order even with the controls in the centre.
+// Arrow navigation must not depend on the scrubber's distance from the picture.
+function transportArrow(direction: string) {
+  if (direction === 'up') void setFocus(SEEK_KEY);
+  else if (direction === 'down') void setFocus('player-tracks-button');
+  else return true;
+  return false;
+}
+
 function TransportButton({ action, index }: { action: PlayerAction; index: number }) {
   const large = action.icon === 'play' || action.icon === 'pause';
   const dim = action.unavailable !== undefined;
@@ -278,10 +288,11 @@ function TransportButton({ action, index }: { action: PlayerAction; index: numbe
       className={classes(styles.transportButton, large && styles.transportLarge, dim && styles.dim)}
       focusedClassName={styles.transportFocused}
       style={{ left: index * TRANSPORT_SLOT_PX }}
+      onArrowPress={transportArrow}
       onPress={dim ? undefined : action.onPress}
     >
       <span className={styles.disc}>
-        <PlayerIcon name={action.icon} size={large ? 60 : 45} />
+        <PlayerIcon name={action.icon} size={large ? 70 : 54} />
       </span>
       <span className={styles.transportName}>{action.label}</span>
       {dim && <span className={styles.reason}>{action.unavailable}</span>}
@@ -308,6 +319,11 @@ function ToolChip({ action }: { action: PlayerAction }) {
       }
       className={classes(styles.chip, dim && styles.dim)}
       focusedClassName={styles.chipFocused}
+      onArrowPress={(direction) => {
+        if (direction !== 'up') return true;
+        void setFocus('player-play');
+        return false;
+      }}
       onPress={dim ? undefined : action.onPress}
     >
       <PlayerIcon name={action.icon} size={32} />
@@ -354,8 +370,7 @@ function ControlRow({
 }
 
 /**
- * Two tiers over the bottom of the picture: the seek bar, the transport
- * with a name under each icon, and the tools saying what is on now. At the
+ * Centred transport controls above the timeline and playback tools. At the
  * top: a back arrow for the pointer, the title, three facts, the clock and
  * when it ends. Down from Pause reaches Audio and subtitles; Up from the
  * tools comes back to Pause. During an intro or recap, Skip intro waits just
@@ -376,6 +391,7 @@ export function PlayerControls(props: PlayerControlsProps) {
     // hidden, wherever focus went meanwhile (a busy TV runs it after the move).
     autoRestoreFocus: false,
   });
+  const more = tools.find((action) => action.focusKey === 'player-info-button');
   const now = useNow(visible);
   const shown = props.scrubTo ?? position;
   // Neither on a broadcast nor before the file gives its length. From the
@@ -442,6 +458,31 @@ export function PlayerControls(props: PlayerControlsProps) {
               </div>
             )}
           </div>
+          {more && (
+            <button
+              type="button"
+              role="button"
+              tabIndex={-1}
+              className={styles.more}
+              aria-label={t('player.moreTools')}
+              onClick={() => {
+                if (!clickCameWithOk()) more.onPress();
+              }}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="33"
+                height="33"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <circle cx="4" cy="12" r="2" />
+                <circle cx="12" cy="12" r="2" />
+                <circle cx="20" cy="12" r="2" />
+              </svg>
+              {t('player.moreTools')}
+            </button>
+          )}
           <div className={styles.clock}>
             <p className={styles.now}>{formatClock(now)}</p>
             {endsAt !== null && (

@@ -698,7 +698,13 @@ export function HomeScreen() {
   pushOwn(rows.length);
 
   return (
-    <div className={styles.home}>
+    <div
+      className={
+        continuing && (focusedRow ?? firstRow) === CONTINUE_ROW_KEY
+          ? `${styles.home} ${styles.withProgress}`
+          : styles.home
+      }
+    >
       <Hero continueItems={continuing ? continueItems : null} />
       <div className={styles.rows}>
         <div ref={trackRef} className={styles.track} onBlur={onRowBlur}>
