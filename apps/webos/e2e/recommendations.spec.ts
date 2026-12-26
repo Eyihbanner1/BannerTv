@@ -14,6 +14,7 @@ const titles = [seen, film, show, family];
 const north = { ...film, id: 'open:11', name: 'Case North' };
 const river = { ...film, id: 'open:12', name: 'Case River' };
 const exact = { ...family, id: 'open:13', name: 'Case' };
+const picnic = { ...film, id: 'open:14', name: 'Case Picnic', genres: ['Comedy'] };
 const history = {
   metaId: seen.id,
   videoId: seen.id,
@@ -29,6 +30,7 @@ async function mockCinema(
   page: Page,
   options: {
     rich?: boolean;
+    varied?: boolean;
     credits?: string[];
     waitForCredit?: Promise<void>;
     saved?: boolean;
@@ -49,7 +51,7 @@ async function mockCinema(
         })),
       ]
     : options.credits
-      ? [seen, north, river, exact, show]
+      ? [seen, north, river, exact, show, ...(options.varied ? [picnic] : [])]
       : titles;
   const manifest = {
     id: 'org.example.cinema',
@@ -69,7 +71,11 @@ async function mockCinema(
     })),
   };
   await mockAddons(page);
-  const watchedCard = options.rich ? { ...card, description: 'A spy thriller' } : card;
+  const watchedCard = options.rich
+    ? { ...card, description: 'A spy thriller' }
+    : options.varied
+      ? { ...card, genres: ['Mystery', 'Comedy'] }
+      : card;
   await seedStreamAddon(page, {
     progress: [history],
     played: [watchedCard],
@@ -417,4 +423,30 @@ test('Search suggests a favourite actor and promotes related films below the exa
     );
   }
   await expect(page.locator('[data-focus-key^="search-suggest-"]').first()).toHaveText(river.name);
+});
+
+test('the remote can choose a different genre in the second visible Search suggestion', async ({
+  page,
+}) => {
+  const credits: string[] = [];
+  await mockCinema(page, { credits, varied: true });
+  await page.goto(APP_URL);
+  await expect.poll(() => credits.includes(river.id)).toBe(true);
+  await openSection(page, 'search');
+  await expectFocus(page, 'search-field');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('case');
+  const choices = page.locator('[data-focus-key^="search-suggest-"]');
+  await expect(choices.nth(0)).toHaveText(river.name);
+  await expect(choices.nth(1)).toHaveText(picnic.name);
+  await expect(choices.nth(1)).toBeVisible();
+  await expect(
+    page.locator('[data-row-key="search-res-top"] [data-focus-key$="-tile-0"]'),
+  ).toHaveAttribute('aria-label', exact.name);
+  await page.keyboard.press('Enter');
+  await expectFocus(page, 'search-field');
+  await press(page, 'ArrowDown', 'search-suggest-caseriver');
+  await press(page, 'ArrowRight', 'search-suggest-casepicnic');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('input[aria-label="Search"]')).toHaveValue(picnic.name);
 });

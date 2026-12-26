@@ -526,11 +526,11 @@ export function searchSuggestions(
   multi: MultiAnswer | undefined,
   max: number,
   taste?: WatchTaste | null,
-  matches?: readonly string[],
+  candidates?: readonly MetaPreview[],
 ): Suggestion[] {
   return suggestions(text, {
     taste,
-    matches,
+    candidates,
     recent: recentSearches.get(),
     known: library.items().map((item) => item.name),
     remote: multi,
