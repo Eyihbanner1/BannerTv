@@ -6,7 +6,7 @@ import { discoverSources } from '../addons/sources';
 import { addonPhrases, planSearch } from './plan';
 import { buildWatchTaste } from '../recommendations';
 import { rankSearchPage, topResults } from './rank';
-import type { MultiAnswer } from './service';
+import { type MultiAnswer, readMultiAnswer } from './service';
 import { didYouMean, genreChips, suggestions } from './suggest';
 import { understand } from './understand';
 
@@ -495,6 +495,21 @@ describe('Visible title suggestions', () => {
       'Tom Abroad',
     ]);
     expect(suggestions('tom', { taste, candidates: [], remote, max: 4 })).toHaveLength(4);
+  });
+
+  it('fills a people-only TV row after skipping duplicate names, without leaking to kids', () => {
+    const names = ['Mira West', 'MIRA WEST!', 'Mira Dale', 'Mira Ray', 'Mira Lane'];
+    const remote = readMultiAnswer({
+      people: names.map((name, i) => ({ name, id: i + 1 })),
+      titles: [],
+    });
+    const sources = { taste, remote, max: 4, candidates: [] };
+    const row = suggestions('mira', sources);
+    expect(row.map((x) => x.label)).toEqual(['Mira West', 'Mira Dale', 'Mira Ray', 'Mira Lane']);
+    expect(row.every((x) => x.kind === 'person')).toBe(true);
+    expect(suggestions('mira', { ...sources, kids: true })).toEqual([]);
+    expect(suggestions('mira', { ...sources, taste: null })).toEqual(row.slice(0, 1));
+    expect(suggestions('mira', { ...sources, max: 2 })).toEqual(row.slice(0, 2));
   });
 
   it('keeps a single genuine title and relaxes the people limit if needed', () => {

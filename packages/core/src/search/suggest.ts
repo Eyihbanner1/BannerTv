@@ -366,12 +366,14 @@ export function suggestions(text: string, sources: SuggestionSources = {}): Sugg
   if (mix) {
     for (const title of mix.extra) addTitle(title);
     for (const term of recent) add(term, term, 'recent');
-    // In a thin pool, lift the people cap and keep the usual spelling suggestions.
-    for (const person of taste?.people ?? []) if (begins(person)) add(person, person, 'person');
+  }
+  // People can be the only matches, even before the first catalogue answers.
+  if (taste && found.length < max) {
+    for (const person of taste.people ?? []) if (begins(person)) add(person, person, 'person');
     for (const person of sources.remote?.people ?? []) {
       if (begins(person.name)) add(person.name, person.name, 'person');
     }
-    for (const title of sources.remote?.titles.slice(0, 3) ?? []) addTitle(title);
   }
+  if (mix) for (const title of sources.remote?.titles.slice(0, 3) ?? []) addTitle(title);
   return found;
 }
