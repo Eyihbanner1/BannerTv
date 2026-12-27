@@ -592,6 +592,23 @@ test('a crowded day, odd items and addons that fail or hang never break Sports',
   expect(realErrors(errors)).toEqual([]);
 });
 
+async function chooseSportsFilter(page: Page) {
+  const filter = page.locator('[data-focus-key="search-filter-sports"]');
+  await expect(filter).toBeVisible();
+  await expect(
+    page.locator('[data-row-key^="search-res-sports"],[data-focus-key="search-sports-addons"]'),
+  ).toHaveCount(0);
+  await expect(page.getByText(/Nothing in your sports addons/)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await press(page, 'ArrowRight', 'search-filter-all');
+  await press(page, 'ArrowRight', 'search-filter-movie');
+  await press(page, 'ArrowRight', 'search-filter-series');
+  if (await page.locator('[data-focus-key="search-filter-people"]').count())
+    await press(page, 'ArrowRight', 'search-filter-people');
+  await press(page, 'ArrowRight', 'search-filter-sports');
+  await press(page, 'Enter', 'search-filter-sports');
+}
+
 test('Search finds a team by its everyday name, and can ask the sports addons', async ({
   page,
 }) => {
@@ -607,6 +624,7 @@ test('Search finds a team by its everyday name, and can ask the sports addons', 
   await expectFocus(page, 'search-field');
   await page.keyboard.press('Enter');
   await page.keyboard.type('man city');
+  await chooseSportsFilter(page);
   const sports = page.locator('[data-row-key="search-res-sports"]');
   await expect(sports.locator('h2')).toHaveText('Sports');
   expect(await tileLabels(page, 'search-res-sports')).toEqual([
@@ -615,7 +633,6 @@ test('Search finds a team by its everyday name, and can ask the sports addons', 
   // The addon's own search is asked only from the button.
   expect(requests.all.filter((r) => r.includes('/catalog/sport/search'))).toEqual([]);
 
-  await page.keyboard.press('Escape');
   await press(page, 'ArrowDown', 'search-res-sports-tile-0');
   await press(page, 'ArrowDown', 'search-sports-addons');
   await page.keyboard.press('Enter');
@@ -1019,6 +1036,7 @@ test('Search answers from what the Live sport row fetched, and asks nothing itse
   const asked = requests.all.length;
   await page.keyboard.press('Enter');
   await page.keyboard.type('arsenal');
+  await chooseSportsFilter(page);
   await expect(page.locator('[data-row-key="search-res-sports"] h2')).toHaveText('Sports');
   expect(await tileLabels(page, 'search-res-sports')).toEqual([
     'Arsenal v Brighton, EFL Cup, live now',
@@ -1030,7 +1048,7 @@ test('Search answers from what the Live sport row fetched, and asks nothing itse
   expect(realErrors(errors)).toEqual([]);
 });
 
-test('sports rows coming and going above Search results leave the view on the focused row', async ({
+test('a sports search that returns no events restores filter focus and keeps films in All', async ({
   page,
 }) => {
   const errors = watchErrors(page);
@@ -1050,8 +1068,11 @@ test('sports rows coming and going above Search results leave the view on the fo
   await expectFocus(page, 'search-field');
   await page.keyboard.press('Enter');
   await page.keyboard.type('sintel');
+  const movie = page.locator('[data-focus-key="search-res-0-movie-top-tile-0"]');
+  await expect(movie).toBeVisible();
+  await chooseSportsFilter(page);
+  await expect(movie).toHaveCount(0);
   await expect(page.getByText("Nothing in your sports addons' lists matches.")).toBeVisible();
-  await page.keyboard.press('Escape');
   await press(page, 'ArrowDown', 'search-sports-addons');
   await page.keyboard.press('Enter');
   const addonRow = page.locator('[data-row-key^="search-res-sports-"]');
@@ -1059,20 +1080,19 @@ test('sports rows coming and going above Search results leave the view on the fo
   const addonKey = (await addonRow.getAttribute('data-row-key')) ?? '';
   await expectFocus(page, `${addonKey}-tile-0`);
 
-  // Down to the films: the view slides them to the top.
-  await page.keyboard.press('ArrowDown');
-  await expect(page.locator('[data-focused="true"]')).toHaveAttribute(
-    'data-focus-key',
-    /^search-res-0-movie-.+-tile-0$/,
-  );
-  const films = rowOf(await focusedKey(page));
-  await expect.poll(() => slidTo(page, films)).toBe(true);
-
-  // The addon answers: its row goes from above, and the films stay in view.
   release();
   await expect(addonRow).toHaveCount(0);
-  await expect.poll(() => slidTo(page, films)).toBe(true);
-  await expectFocus(page, `${films}-tile-0`);
+  await expectFocus(page, 'search-filter-sports');
+  if (await page.locator('[data-focus-key=search-filter-people]').count())
+    await press(page, 'ArrowLeft', 'search-filter-people');
+  await press(page, 'ArrowLeft', 'search-filter-series');
+  await press(page, 'ArrowLeft', 'search-filter-movie');
+  await press(page, 'ArrowLeft', 'search-filter-all');
+  await press(page, 'Enter', 'search-filter-all');
+  await expect(movie).toBeVisible();
+  await expect(page.locator('[data-focus-key="search-sports-addons"]')).toHaveCount(0);
+  await press(page, 'ArrowDown', 'search-play');
+  await press(page, 'ArrowDown', 'search-res-0-movie-top-tile-0');
   expect(realErrors(errors)).toEqual([]);
 });
 
@@ -1083,10 +1103,9 @@ test('a kick-off on another day keeps its time on a tile', async ({ page }) => {
   await expectFocus(page, 'search-field');
   await page.keyboard.press('Enter');
   await page.keyboard.type('wolves');
-  await expect(page.getByText("Nothing in your sports addons' lists matches.")).toBeVisible();
-  // The films found nothing either: Search says so, above the button.
   await expect(page.getByText('Nothing found for “wolves”.')).toBeVisible();
-  await page.keyboard.press('Escape');
+  await chooseSportsFilter(page);
+  await expect(page.getByText("Nothing in your sports addons' lists matches.")).toBeVisible();
   await press(page, 'ArrowDown', 'search-sports-addons');
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-focused="true"]')).toHaveAttribute(

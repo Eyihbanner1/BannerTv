@@ -44,6 +44,8 @@ interface TileProps {
   extra?: TileExtra;
   onArrowPress?: (direction: string) => boolean;
   badge?: string;
+  /** Optional second line below a poster, alongside its title. */
+  posterInfo?: string;
   /** Stable handlers that take the tile's index, so moving along a row redraws two tiles, not all. */
   onTileFocus: (index: number) => void;
   onTilePress: (index: number) => void;
@@ -67,6 +69,7 @@ export const Tile = memo(function Tile({
   extra,
   onArrowPress,
   badge,
+  posterInfo,
   onTileFocus,
   onTilePress,
   onTileLongPress,
@@ -81,6 +84,7 @@ export const Tile = memo(function Tile({
     styles[shape],
     !item && styles.loading,
     extra && styles.continuing,
+    posterInfo !== undefined && styles.labelled,
   ]
     .filter(Boolean)
     .join(' ');
@@ -107,8 +111,23 @@ export const Tile = memo(function Tile({
     >
       {item && shape === 'poster' && (
         <>
-          <span className={styles.caption}>{item.name}</span>
-          <Artwork key={poster} src={poster} retrySrc={item.poster} className={styles.image} />
+          {posterInfo === undefined ? (
+            <span className={styles.caption}>{item.name}</span>
+          ) : (
+            <span className={styles.posterLabel}>
+              <span>{item.name}</span>
+              <small>{posterInfo}</small>
+            </span>
+          )}
+          <Artwork
+            key={poster}
+            src={poster}
+            retrySrc={item.poster}
+            className={styles.image}
+            fallback={
+              posterInfo !== undefined && <span className={styles.caption}>{item.name}</span>
+            }
+          />
           {badge && <span className={styles.serviceBadge}>{badge}</span>}
         </>
       )}

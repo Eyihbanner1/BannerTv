@@ -231,3 +231,48 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Labelled posters keep the focus ring around the image. */
+.labelled {
+  overflow: visible;
+}
+.labelled .image {
+  border-radius: inherit;
+}
+.labelled .caption {
+  max-height: 100%;
+  border-radius: inherit;
+  overflow: hidden;
+}
+.labelled.focused {
+  transform: none;
+  box-shadow:
+    0 0 0 4px var(--bt-bg),
+    0 0 0 9px var(--bt-focus);
+}
+.posterLabel {
+  position: absolute;
+  top: 344px;
+  left: 0;
+  right: 0;
+  font: 700 26px/1.2 var(--bt-font);
+  color: var(--bt-text);
+}
+.posterLabel span,
+.posterLabel small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.posterLabel small {
+  font: 550 22px/1.2 var(--bt-font);
+  color: #bfb8cf;
+  margin-top: 6px;
+}
+.focused .posterLabel {
+  top: 350px;
+}
+.focused .posterLabel small {
+  margin-top: 3px;
+}

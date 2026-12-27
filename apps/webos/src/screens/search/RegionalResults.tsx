@@ -15,7 +15,7 @@ import {
 import { platforms, type Platform } from '../../data/releases';
 import { recentSearches } from '../../data/search';
 import { openDetails } from '../home/Hero';
-import { BestMatch } from './BestMatch';
+import { BestMatch, posterInfo } from './BestMatch';
 import styles from './SearchScreen.module.css';
 
 export function RegionalResults({
@@ -119,6 +119,7 @@ export function RegionalResults({
         <Row
           focusKey="search-res-services"
           shape="poster"
+          posterInfo={posterInfo}
           title="Available to stream"
           visible={4}
           items={matched}

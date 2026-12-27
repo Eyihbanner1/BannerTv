@@ -174,13 +174,19 @@ const NO_ITEMS: Items = [];
 const kidsTitles = new WeakMap<Items, Items>();
 const kidsFamilyTitles = new WeakMap<Items, Items>();
 
-/** What a kids profile may see of a row's titles; everything for anyone else. */
+// A mixed catalogue can include fixtures alongside real films about sport.
+export const isSearchTitle = (item: MetaPreview) => !item.sport && !/^sports?$/i.test(item.type);
+
+const nonSports = new WeakMap<Items, Items>();
 export function visibleTitles(items: Items, fromFamilyCatalog = false): Items {
-  if (!isKidsProfile()) return items;
-  const cache = fromFamilyCatalog ? kidsFamilyTitles : kidsTitles;
+  const kids = isKidsProfile();
+  const cache = !kids ? nonSports : fromFamilyCatalog ? kidsFamilyTitles : kidsTitles;
   let kept = cache.get(items);
   if (!kept) {
-    kept = items.filter((item) => kidsTitleAllowed(item, fromFamilyCatalog));
+    kept = items.filter(
+      (item) => isSearchTitle(item) && (!kids || kidsTitleAllowed(item, fromFamilyCatalog)),
+    );
+    if (kept.length === items.length) kept = items;
     cache.set(items, kept);
   }
   return kept;
