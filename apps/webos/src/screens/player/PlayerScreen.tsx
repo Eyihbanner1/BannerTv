@@ -1851,6 +1851,7 @@ export function PlayerScreen(props: PlayerScreenProps) {
           chrome && (!panel || (panel === 'tracks' && sheetView === 'main') || panel === 'quality')
         }
         onMore={() => openPanel('tools', 'player-more-toggle')}
+        onSpeed={() => openPanel('speed', 'player-speed-button')}
         title={title}
         subtitle={subtitle}
         facts={facts}
@@ -2051,7 +2052,7 @@ export function PlayerScreen(props: PlayerScreenProps) {
           sleep={sleep}
           onSleep={chooseSleep}
           speed={
-            speedShown
+            speedShown || (panel === 'speed' && !state.live)
               ? {
                   rates: speedRates,
                   current: state.rate,
@@ -2062,7 +2063,11 @@ export function PlayerScreen(props: PlayerScreenProps) {
                 }
               : undefined
           }
-          returnFocusKey={sheetReturn('player-info-button')}
+          returnFocusKey={sheetReturn(
+            panelFrom === 'player-speed-button' && !state.live
+              ? 'player-speed-button'
+              : 'player-info-button',
+          )}
           onBack={backFromSheet}
           onClose={() => setPanel(null)}
         />

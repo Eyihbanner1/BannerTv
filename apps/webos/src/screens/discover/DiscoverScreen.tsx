@@ -9,12 +9,7 @@ import {
   type WatchTaste,
 } from '@bannertv/core';
 import type { MetaPreview } from '@bannertv/protocol';
-import {
-  doesFocusableExist,
-  FocusContext,
-  setFocus,
-  useFocusable,
-} from '@noriginmedia/norigin-spatial-navigation';
+import { FocusContext, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { push, router } from '../../app/router';
@@ -27,6 +22,9 @@ import { artworkUrl } from '../../components/artwork-size';
 import { Pressable } from '../../components/Pressable';
 import { fallbackArt } from '../../components/Tile';
 import { useReleasesEnabled } from '../../data/releases';
+import { useTmdbOn } from '../../data/tmdb';
+import { ServicePicker, serviceGenres, useServiceGrid, type ServiceFilter } from './ServicePicker';
+import { useDiscoverRows } from './use-discover-rows';
 import { Picker } from '../../components/Picker';
 import { addonCollection } from '../../data/addons';
 import { describeAddonError, typeLabel } from '../../data/describe';
@@ -90,6 +88,14 @@ function startSectionAtTop(): void {
 export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
   const { t } = useTranslation();
   const active = useScreenActive();
+  const {
+    screen,
+    filters,
+    collection: collectionArrows,
+    top,
+    streaming: streamingArrows,
+  } = useDiscoverRows();
+  const tmdb = useTmdbOn();
   const showStreaming = useReleasesEnabled() && !preset;
   const { ref, focusKey } = useFocusable<object, HTMLDivElement>({
     focusKey: 'discover-controls',
@@ -100,6 +106,7 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
     <Button
       label="Streaming"
       focusKey="discover-services"
+      onArrowPress={streamingArrows}
       onPress={() => push({ name: 'platforms' })}
     />
   ) : null;
@@ -128,6 +135,20 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
   const source = resolved?.source;
   const genre = resolved?.genre;
   const [visit] = useState(() => preset ?? router.get().stack[0]!.route);
+  const [filter, setFilter] = useState<ServiceFilter>();
+  const canFilter =
+    showStreaming &&
+    tmdb &&
+    source &&
+    !source.addon.manifest.behaviorHints.adult &&
+    !sports.homeLeaveOut?.(source.addon, source.catalog) &&
+    (source.catalog.type === 'movie' || source.catalog.type === 'series');
+  const services = canFilter ? filter : undefined;
+  const streaming = useServiceGrid(
+    services,
+    source?.catalog.type === 'series' ? 'series' : 'movie',
+    active,
+  );
   const [taste, setTaste] = useState<WatchTaste | null>();
   const personalize =
     !!source &&
@@ -151,11 +172,10 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
     };
   }, [active, personalize, taste, visit]);
 
-  const {
-    pager,
-    state,
-    raw: paged,
-  } = useDiscoverPage(source, genre, personalize ? taste : null, active);
+  const catalog = useDiscoverPage(source, genre, personalize ? taste : null, active && !services);
+  const state = services ? streaming.state : catalog.state;
+  const pager = services ? streaming : catalog.pager;
+  const paged = services ? state : catalog.raw;
   // On return from a title, load enough pages to reach the tile left.
   const restoreTo = memoryFor(memoryKey).index;
   const [atTop, setAtTop] = useState((restoreTo ?? 0) < GRID_COLUMNS);
@@ -172,7 +192,7 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
   }, [active, pager, paged, restoreTo]);
 
   // What a first page looked like settles whether a catalog is sport (data/sports.ts).
-  const firstItems = paged.items.length > 0 ? paged.items : null;
+  const firstItems = !services && paged.items.length > 0 ? paged.items : null;
   useEffect(() => {
     if (source && genre === undefined && firstItems) {
       noteFirstPage(source.addon, source.catalog, firstItems);
@@ -183,7 +203,7 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
   // list is read for its clock-only times once drawn, not on the press. A kids
   // profile never opens an event page: every title goes through Details' checks.
   const items = state.items;
-  const sportsSource = isKidsProfile() ? undefined : source;
+  const sportsSource = isKidsProfile() || services ? undefined : source;
   useEffect(
     () =>
       sportsSource ? prepareItems(sportsSource.addon, sportsSource.catalog, items) : undefined,
@@ -210,6 +230,12 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
     collection.ready && restored,
   );
 
+  const changeServices = (value: ServiceFilter | undefined) => {
+    setFilter(value);
+    memoryFor(memoryKey).index = undefined;
+    forgetFocus('discover:' + memoryKey + ':');
+    setAtTop(true);
+  };
   const choose = (selection: DiscoverSelection) => {
     const memory = memoryFor(memoryKey);
     memory.selection = selection;
@@ -252,6 +278,7 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
   const usedCovers = new Set<string>();
   const collections =
     atTop &&
+    !services &&
     !preset &&
     !genre &&
     source &&
@@ -271,60 +298,95 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
       : [];
 
   return (
-    <div className={styles.screen}>
+    <div className={styles.screen} ref={screen}>
       <FocusContext.Provider value={focusKey}>
         <div ref={ref} className={styles.header}>
           <h1 className={styles.title} data-compact={!!genre || undefined}>
-            {genre || preset ? 'Catalogue' : t('rail.discover')}
+            {services
+              ? 'Discover · ' + streaming.country
+              : genre || preset
+                ? 'Catalogue'
+                : t('rail.discover')}
           </h1>
           {platforms}
           {resolved && source && (
-            <div className={styles.pickers}>
+            <div data-discover-filters="" className={styles.pickers}>
               <Picker
                 focusKey="discover-type"
                 appearance="chip"
-                onArrowPress={(direction) => {
-                  if (direction !== 'down' || !doesFocusableExist(gridTileKey(0))) return true;
-                  void setFocus(gridTileKey(0));
-                  return false;
-                }}
+                onArrowPress={filters}
                 label={t('discover.type')}
                 options={typeOptions}
                 value={source.catalog.type}
-                onChange={(type) => choose({ type, transportUrl: '', catalogId: '' })}
+                onChange={(type) => {
+                  if (services)
+                    changeServices(type === 'movie' || type === 'series' ? services : undefined);
+                  choose({ type, transportUrl: '', catalogId: '' });
+                }}
               />
               <Picker
                 focusKey="discover-catalog"
+                onArrowPress={filters}
                 appearance="chip"
                 label={t('discover.catalog')}
-                options={catalogOptions}
-                value={source.key}
+                options={
+                  services
+                    ? [{ value: 'streaming', label: 'Streaming' }, ...catalogOptions]
+                    : catalogOptions
+                }
+                value={services ? 'streaming' : source.key}
                 onChange={(key) => {
                   const next = resolved.ofType.find((s) => s.key === key);
-                  if (next) choose(discoverSelection(next, genre));
+                  if (next) {
+                    if (services) changeServices(undefined);
+                    choose(discoverSelection(next, genre));
+                  }
                 }}
               />
-              {genreOptions.length > 0 && (
+              {(services || genreOptions.length > 0) && (
                 <Picker
                   focusKey="discover-genre"
+                  onArrowPress={filters}
                   appearance="chip"
                   label={t('discover.genre')}
-                  options={genreOptions}
-                  value={genre ?? ''}
+                  options={services ? serviceGenres : genreOptions}
+                  value={services ? services.genre : (genre ?? '')}
                   onChange={(value) =>
-                    choose(discoverSelection(source, value === '' ? undefined : value))
+                    services
+                      ? changeServices({ ...services, genre: value })
+                      : choose(discoverSelection(source, value === '' ? undefined : value))
+                  }
+                />
+              )}
+              {canFilter && (
+                <ServicePicker
+                  services={services?.services ?? []}
+                  onArrowPress={filters}
+                  onApply={(selected) =>
+                    changeServices(
+                      selected.length
+                        ? {
+                            services: selected,
+                            genre:
+                              services?.genre ??
+                              serviceGenres.find((g) => g.value === genre?.toLowerCase())?.value ??
+                              '',
+                          }
+                        : undefined,
+                    )
                   }
                 />
               )}
             </div>
           )}
           {source && collections.length > 0 && (
-            <div className={styles.quickGenres}>
+            <div data-discover-filters="" className={styles.quickGenres}>
               {collections.map(({ target, key }) => (
                 <Pressable
                   key={key}
                   focusKey={'genre-' + key}
                   label={target}
+                  onArrowPress={filters}
                   className={styles.genre}
                   focusedClassName={styles.selected}
                   onPress={() => {
@@ -349,6 +411,7 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
                       key={key}
                       focusKey={`discover-collection-${key}`}
                       label={`${label} · ${target}`}
+                      onArrowPress={collectionArrows}
                       className={styles.collection}
                       focusedClassName={styles.selected}
                       style={{ backgroundImage: fallbackArt(index, 135) }}
@@ -372,11 +435,25 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
       </FocusContext.Provider>
       {source && (
         <PosterGrid
-          key={`${source.key}|${genre ?? ''}`}
-          memoryKey={`discover:${memoryKey}:${source.key}:${genre ?? ''}`}
+          key={services ? streaming.query : source.key + '|' + (genre ?? '')}
+          onTop={top}
+          badgeAt={services ? streaming.badgeAt : undefined}
+          memoryKey={
+            services
+              ? 'discover:' + memoryKey + ':services'
+              : `discover:${memoryKey}:${source.key}:${genre ?? ''}`
+          }
           state={state}
-          errorMessage={describeAddonError(t, state.error, source.addon.manifest.name)}
-          emptyMessage={t('discover.empty')}
+          errorMessage={
+            services
+              ? 'Could not load all streaming results. Try again.'
+              : describeAddonError(t, catalog.state.error, source.addon.manifest.name)
+          }
+          emptyMessage={
+            services
+              ? 'No matching titles in ' + streaming.country + '. Try another service or genre.'
+              : t('discover.empty')
+          }
           onLoadMore={() => pager?.loadMore()}
           onRetry={() => pager?.retry()}
           onPress={onPress}

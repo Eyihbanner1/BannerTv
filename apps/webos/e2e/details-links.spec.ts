@@ -90,7 +90,10 @@ test('over Discover, a genre opens its catalog, and Discover still answers the r
   await pressBack(page);
   await expectFocus(page, 'discover-tile-0');
   await press(page, 'ArrowRight', 'discover-tile-1');
+  await press(page, 'ArrowUp', 'discover-collection-space');
   await press(page, 'ArrowUp', 'discover-type');
+  await press(page, 'ArrowDown', 'discover-collection-space');
+  await press(page, 'ArrowDown', 'discover-tile-1');
   await expect(page.locator('[data-focus-key="discover-genre"]')).toHaveAttribute(
     'aria-label',
     'Genre: All genres',

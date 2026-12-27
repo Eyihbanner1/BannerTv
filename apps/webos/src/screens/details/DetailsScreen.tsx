@@ -70,10 +70,12 @@ interface DetailsScreenProps {
 }
 
 function SeasonTabs({
+  grid,
   seasons,
   selected,
   onSelect,
 }: {
+  grid: boolean;
   seasons: readonly Season[];
   selected: number;
   onSelect: (index: number) => void;
@@ -104,6 +106,16 @@ function SeasonTabs({
                 label={label}
                 className={index === selected ? `${styles.season} ${styles.active}` : styles.season}
                 focusedClassName={styles.seasonFocused}
+                onPress={() => void setFocus('details-episodes')}
+                onArrowPress={(dir) => {
+                  if (dir === 'down') void setFocus('details-episodes');
+                  else if (dir === 'up') void setFocus(grid ? 'details-grid' : 'details-info');
+                  else if (dir === 'left')
+                    void setFocus(index ? 'details-season-' + (index - 1) : 'details-grid');
+                  else if (dir === 'right' && index + 1 < seasons.length)
+                    void setFocus('details-season-' + (index + 1));
+                  return false;
+                }}
                 onFocus={(layout) => {
                   // Seasons switch as focus moves, so Down lands straight in the episodes.
                   onSelect(index);
@@ -217,6 +229,14 @@ function Episodes({
         {grid && <h2 className={styles.seriesTitle}>{meta.name}</h2>}
         <Pressable
           focusKey="details-grid"
+          onArrowPress={(dir) => {
+            if (dir === 'down')
+              void setFocus(grid && seasons.length > 1 ? 'details-seasons' : 'details-episodes');
+            else if (dir === 'right' && seasons.length > 1) void setFocus('details-seasons');
+            else if (dir === 'up' && !grid) void setFocus('details-info');
+            else if (!grid && dir === 'left') return true;
+            return false;
+          }}
           label={t('details.episodes')}
           className={styles.gridSwitch}
           focusedClassName={styles.seasonFocused}
@@ -231,6 +251,7 @@ function Episodes({
         </Pressable>
         {seasons.length > 1 && (
           <SeasonTabs
+            grid={grid}
             seasons={seasons}
             selected={selected}
             onSelect={(index) => {
@@ -241,6 +262,7 @@ function Episodes({
         )}
         <EpisodeList
           grid={grid}
+          above={seasons.length > 1 ? 'details-seasons' : 'details-grid'}
           key={selected}
           focusKey="details-episodes"
           memoryKey={`details-${visit}-${selected}`}
@@ -418,6 +440,21 @@ export function DetailsScreen({ type, id, preview, video, visit, childPlay }: De
     },
     [setResting, setSlide],
   );
+  // Cast and recommendations belong to the actions' focus group, but appear below
+  // the episodes. Follow the visible rows before entering those suggestions.
+  const actionArrow = (direction: string) => {
+    if (direction !== 'down' || !hasEpisodes || !opening || !kidsAllowed) return true;
+    void setFocus(seasons.length > 1 ? 'details-seasons' : 'details-grid');
+    return false;
+  };
+  const returnToEpisodes =
+    opening && kidsAllowed
+      ? (direction: string) => {
+          if (direction !== 'up') return true;
+          void setFocus('details-episodes');
+          return false;
+        }
+      : undefined;
   // The line under the buttons speaks of what Watch, Resume or Next would play.
   const primaryVideoId = watchVideoId ?? start?.video.id ?? null;
   // The buttons and More like this sit in one column, so Left from the episodes
@@ -620,6 +657,7 @@ export function DetailsScreen({ type, id, preview, video, visit, childPlay }: De
             {start && (
               <Button
                 focusKey="details-start"
+                onArrowPress={actionArrow}
                 label={startLabel(t, start)}
                 variant="primary"
                 onFocus={restOn(start.video.id)}
@@ -629,6 +667,7 @@ export function DetailsScreen({ type, id, preview, video, visit, childPlay }: De
             {trailer && kidsAllowed && (
               <Button
                 focusKey="details-trailer"
+                onArrowPress={actionArrow}
                 label={t('details.trailer')}
                 onFocus={restOn(null)}
                 onPress={() => {
@@ -640,6 +679,7 @@ export function DetailsScreen({ type, id, preview, video, visit, childPlay }: De
             {primaryVideoId !== null && kidsAllowed && (
               <Button
                 focusKey="details-streams"
+                onArrowPress={actionArrow}
                 label={t('details.allStreams')}
                 onFocus={restOn(primaryVideoId)}
                 onPress={() =>
@@ -660,7 +700,7 @@ export function DetailsScreen({ type, id, preview, video, visit, childPlay }: De
                 onPress={() => query.retry()}
               />
             )}
-            {item && <MyListButton item={item} onFocus={restOn(null)} />}
+            {item && <MyListButton onArrowPress={actionArrow} item={item} onFocus={restOn(null)} />}
             {isMovie && trailer && watchVideoId !== null && (
               <span className={styles.lineBreak} aria-hidden="true" />
             )}
@@ -674,7 +714,7 @@ export function DetailsScreen({ type, id, preview, video, visit, childPlay }: De
               />
             )}
             {!kids && item && !item.sport && (isMovie || type === 'series') && (
-              <RatingButton item={item} onFocus={restOn(null)} />
+              <RatingButton onArrowPress={actionArrow} item={item} onFocus={restOn(null)} />
             )}
           </div>
           {resting !== null && resting === primaryVideoId && kidsAllowed && (
@@ -684,10 +724,13 @@ export function DetailsScreen({ type, id, preview, video, visit, childPlay }: De
           {kids && meta && kidsDecided && !kidsAllowed && (
             <p className={styles.note}>{t('kids.notForKids')}</p>
           )}
-          {faces.length > 0 && <CastFaces faces={faces} onFocus={onMoreFocus} />}
+          {faces.length > 0 && (
+            <CastFaces onArrowPress={returnToEpisodes} faces={faces} onFocus={onMoreFocus} />
+          )}
           {item && kidsAllowed && !failed && (
             <div className={isMovie ? `${styles.more} ${styles.moreWide}` : styles.more}>
               <MoreLikeThis
+                onArrowPress={faces.length ? undefined : returnToEpisodes}
                 item={item.genres.length ? item : (preview ?? item)}
                 type={type}
                 visible={isMovie ? undefined : MORE_BESIDE_EPISODES}

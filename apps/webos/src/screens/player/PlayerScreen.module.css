@@ -1079,10 +1079,13 @@
 }
 
 .currentRate {
+  height: 62px;
+  padding: 0 12px;
+  border-radius: 15px;
   display: inline-flex;
   align-items: center;
   font: 600 25px/1 var(--bt-font);
-  margin: 0 14px;
+  margin: 0 2px;
   white-space: nowrap;
   flex: none;
 }

@@ -42,6 +42,8 @@ interface TileProps {
   left: number;
   top?: number;
   extra?: TileExtra;
+  onArrowPress?: (direction: string) => boolean;
+  badge?: string;
   /** Stable handlers that take the tile's index, so moving along a row redraws two tiles, not all. */
   onTileFocus: (index: number) => void;
   onTilePress: (index: number) => void;
@@ -63,6 +65,8 @@ export const Tile = memo(function Tile({
   left,
   top,
   extra,
+  onArrowPress,
+  badge,
   onTileFocus,
   onTilePress,
   onTileLongPress,
@@ -92,10 +96,11 @@ export const Tile = memo(function Tile({
   return (
     <Pressable
       focusKey={focusKey}
-      label={label}
+      label={badge ? label + ', ' + badge : label}
       className={className}
       focusedClassName={styles.focused}
       style={style}
+      onArrowPress={onArrowPress}
       onFocus={() => onTileFocus(index)}
       onPress={() => onTilePress(index)}
       onLongPress={onTileLongPress && item ? () => onTileLongPress(index) : undefined}
@@ -104,6 +109,7 @@ export const Tile = memo(function Tile({
         <>
           <span className={styles.caption}>{item.name}</span>
           <Artwork key={poster} src={poster} retrySrc={item.poster} className={styles.image} />
+          {badge && <span className={styles.serviceBadge}>{badge}</span>}
         </>
       )}
       {item && shape === 'landscape' && (
@@ -154,12 +160,21 @@ interface MoreTileProps {
   shape: TileShape;
   label: string;
   style?: CSSProperties;
+  onArrowPress?: (direction: string) => boolean;
   onFocus: () => void;
   onPress: () => void;
 }
 
 /** The last tile of a row: opens the whole catalog. */
-export function MoreTile({ focusKey, shape, label, style, onFocus, onPress }: MoreTileProps) {
+export function MoreTile({
+  focusKey,
+  shape,
+  label,
+  style,
+  onFocus,
+  onPress,
+  onArrowPress,
+}: MoreTileProps) {
   return (
     <Pressable
       focusKey={focusKey}
@@ -167,6 +182,7 @@ export function MoreTile({ focusKey, shape, label, style, onFocus, onPress }: Mo
       className={`${styles.tile} ${styles[shape]} ${styles.more}`}
       focusedClassName={styles.focused}
       style={style}
+      onArrowPress={onArrowPress}
       onFocus={onFocus}
       onPress={onPress}
     >

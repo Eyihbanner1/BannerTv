@@ -74,6 +74,7 @@ export function nextTile(
 }
 
 interface RowProps {
+  onArrowPress?: (direction: string) => boolean;
   focusKey: string;
   title: string;
   /** Muted words after the title, such as "Movies", or a source's logo. Keep an element's identity between draws. */
@@ -266,6 +267,7 @@ export const Row = memo(function Row(props: RowProps) {
         <MoreTile
           key={index}
           focusKey={tileKey}
+          onArrowPress={props.onArrowPress}
           shape={shape}
           label={t('home.seeAll')}
           style={{ left: index * step }}
@@ -279,6 +281,7 @@ export const Row = memo(function Row(props: RowProps) {
       <Tile
         key={index}
         focusKey={tileKey}
+        onArrowPress={props.onArrowPress}
         item={item}
         shape={shape}
         index={index}
@@ -306,6 +309,7 @@ export const Row = memo(function Row(props: RowProps) {
               <Button
                 focusKey={`${focusKey}-tile-0`}
                 label={t('common.tryAgain')}
+                onArrowPress={props.onArrowPress}
                 onPress={onRetry}
                 onFocus={() => onTileFocus(0)}
               />

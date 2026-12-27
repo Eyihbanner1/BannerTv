@@ -225,3 +225,15 @@
 .shelf {
   margin-top: 42px;
 }
+
+.pickers {
+  display: flex;
+  max-width: 1060px;
+}
+.pickers > [role='button'] {
+  min-width: 0;
+  flex-shrink: 1;
+}
+.pickers > [data-focus-key='discover-providers'] {
+  flex-shrink: 0;
+}

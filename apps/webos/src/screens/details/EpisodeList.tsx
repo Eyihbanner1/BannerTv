@@ -1,6 +1,11 @@
 import { type TmdbEpisode, tmdbImageUrl } from '@bannertv/core';
 import type { Video } from '@bannertv/protocol';
-import { FocusContext, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
+import {
+  doesFocusableExist,
+  FocusContext,
+  setFocus,
+  useFocusable,
+} from '@noriginmedia/norigin-spatial-navigation';
 import type { TFunction } from 'i18next';
 import {
   type CSSProperties,
@@ -37,6 +42,7 @@ const OVERSCAN = 2;
 
 interface EpisodeListProps {
   grid?: boolean;
+  above?: string;
   focusKey: string;
   /** Where the list keeps its scroll and last episode, e.g. per title and season. */
   memoryKey: string;
@@ -55,6 +61,7 @@ interface EpisodeListProps {
 
 interface EpisodeItemProps {
   grid: boolean;
+  above: string;
   last: number;
   t: TFunction;
   /** The list's focus key: the episode's own is the list's, a dash and its index. */
@@ -80,6 +87,7 @@ interface EpisodeItemProps {
 /** One episode in the list: its still, title, date and overview. */
 const EpisodeItem = memo(function EpisodeItem({
   grid,
+  above,
   last,
   t,
   listKey,
@@ -124,27 +132,26 @@ const EpisodeItem = memo(function EpisodeItem({
       focusedClassName={styles.focused}
       style={style}
       onArrowPress={(direction) => {
-        if (grid) {
-          if (direction === 'left' && index % 3 === 0) {
-            void setFocus('details-grid');
-            return false;
+        // Keep expanded navigation on the grid, including its partial final row.
+        const cols = grid ? 3 : last + 1;
+        const col = index % cols;
+        let target: number | undefined;
+        if (direction === 'up') {
+          if (index < cols) void setFocus(above);
+          else target = index - cols;
+        } else if (direction === 'down') {
+          if (index - col + cols <= last) target = Math.min(index + cols, last);
+          else if (!grid) {
+            // The first poster can be offscreen and unmounted after scrolling.
+            if (doesFocusableExist('details-cast')) void setFocus('details-cast');
+            else if (doesFocusableExist('details-more')) void setFocus('details-more');
           }
-          return true;
-        }
-        if (direction === 'left' && index === 0) {
-          void setFocus('details-info');
-          return false;
-        }
-        // Advance within the horizontal strip. Up leaves it for the season selector.
-        if (direction === 'left' && index > 0) {
-          void setFocus(listKey + '-' + (index - 1));
-          return false;
-        }
-        if (direction === 'right' && index < last) {
-          void setFocus(listKey + '-' + (index + 1));
-          return false;
-        }
-        return true;
+        } else if (direction === 'left') {
+          if (col > 0) target = index - 1;
+          else if (!grid) void setFocus('details-info');
+        } else if (direction === 'right' && col + 1 < cols && index < last) target = index + 1;
+        if (target !== undefined) void setFocus(listKey + '-' + target);
+        return false;
       }}
       // Not out yet: no streams can exist, so it says when instead of opening the player.
       onPress={() => (upcoming ? onTell(video.id) : onItemPress(index))}
@@ -192,6 +199,7 @@ const EpisodeItem = memo(function EpisodeItem({
  */
 export function EpisodeList({
   grid = false,
+  above = 'details-grid',
   focusKey,
   memoryKey,
   videos,
@@ -274,6 +282,7 @@ export function EpisodeList({
         key={index}
         t={t}
         grid={grid}
+        above={above}
         last={lastIndex}
         listKey={focusKey}
         index={index}

@@ -518,7 +518,9 @@ test("a kids profile's Discover leaves out a sports catalog, even one offering F
   await expect(page.getByRole('dialog', { name: 'Catalog' })).toBeVisible();
   await expect(page.getByRole('dialog').getByText('Football replays')).toHaveCount(0);
   await pressBack(page);
-  await press(page, 'ArrowDown', 'discover-tile-0');
+  // With no collections, Down reaches the first row under the catalogue chip.
+  await press(page, 'ArrowDown', 'discover-tile-1');
+  await press(page, 'ArrowLeft', 'discover-tile-0');
   // A title opens its own page, with the kids checks, never a match page.
   await press(page, 'Enter', 'details-watch');
   expect(replayRequests.filter((path) => path.indexOf('/catalog/') !== -1)).toEqual([]);

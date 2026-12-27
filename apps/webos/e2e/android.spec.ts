@@ -169,6 +169,7 @@ test("the Android app plays in Android's player under the page, and its remote d
   await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
+  await press(page, 'ArrowRight', 'player-speed-button');
   await press(page, 'ArrowRight', 'player-streams-button');
   await press(page, 'ArrowRight', 'player-info-button');
   await press(page, 'Enter', 'player-info-about');

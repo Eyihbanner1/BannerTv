@@ -16,9 +16,11 @@ import styles from './DetailsScreen.module.css';
  */
 export function CastFaces({
   faces,
+  onArrowPress,
   onFocus,
 }: {
   faces: readonly TmdbPerson[];
+  onArrowPress?: (direction: string) => boolean;
   onFocus: (row: HTMLElement) => void;
 }) {
   const { t } = useTranslation();
@@ -32,6 +34,7 @@ export function CastFaces({
         {faces.map((person, index) => (
           <li key={index} className={styles.personSlot}>
             <Pressable
+              onArrowPress={onArrowPress}
               focusKey={`details-cast-${index}`}
               label={t('browsing.searchPerson', { name: person.name })}
               className={styles.person}

@@ -7,7 +7,15 @@ import { Button } from '../../components/Button';
 import { Menu } from '../../components/Menu';
 import { rateTitle, signals } from '../../data/recommendation-signals';
 
-export function RatingButton({ item, onFocus }: { item: MetaPreview; onFocus: () => void }) {
+export function RatingButton({
+  item,
+  onFocus,
+  onArrowPress,
+}: {
+  onArrowPress?: (direction: string) => boolean;
+  item: MetaPreview;
+  onFocus: () => void;
+}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const key = titleKey(item);
@@ -21,6 +29,7 @@ export function RatingButton({ item, onFocus }: { item: MetaPreview; onFocus: ()
         label={t(`recommendations.${reaction ?? 'rate'}`)}
         onFocus={onFocus}
         onArrowPress={(direction) => {
+          if (onArrowPress && !onArrowPress(direction)) return false;
           if (direction !== 'right' || !doesFocusableExist('details-episodes')) return true;
           void setFocus('details-episodes');
           return false;

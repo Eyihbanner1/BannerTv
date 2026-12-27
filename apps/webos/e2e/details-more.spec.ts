@@ -54,9 +54,16 @@ test('beside the episodes, Left comes back to the first button, not to More like
   await expect(details.getByText('Similar titles')).toBeAttached();
 
   await press(page, 'ArrowLeft', 'details-start');
+  await press(page, 'ArrowDown', 'details-season-0');
+  await press(page, 'Enter', 'details-episodes-0');
   await press(page, 'ArrowDown', 'details-more-tile-0');
   await expect(page.locator('[data-row-key="details-more"]')).toBeInViewport({ ratio: 1 });
   // Up from the row and over to the episodes, then back: the first button again.
+  await press(page, 'ArrowRight', 'details-more-tile-1');
+  await press(page, 'ArrowUp', 'details-episodes-0');
+  await press(page, 'ArrowDown', 'details-more-tile-1');
+  await press(page, 'ArrowUp', 'details-episodes-0');
+  await press(page, 'ArrowUp', 'details-season-0');
   await press(page, 'ArrowUp', 'details-start');
   await expect(page.locator('[data-row-key="details-more"]')).not.toBeInViewport({ ratio: 1 });
   await press(page, 'ArrowRight', 'details-streams');
@@ -75,11 +82,24 @@ test('series expands to a three-column episode grid and returns to the same epis
   await expectFocus(page, FIRST_ROW + '-tile-0');
   await press(page, 'ArrowDown', SERIES_ROW + '-tile-0');
   await press(page, 'Enter', 'details-episodes-0');
-  await page.waitForTimeout(450);
-  await page.locator('[data-focus-key="details-grid"]').click();
+  await press(page, 'ArrowUp', 'details-season-0');
+  await press(page, 'ArrowLeft', 'details-grid');
+  await press(page, 'Enter', 'details-episodes-0');
+  await press(page, 'ArrowUp', 'details-season-0');
+  await press(page, 'ArrowUp', 'details-grid');
+  await press(page, 'ArrowRight', 'details-season-0');
+  await press(page, 'Enter', 'details-episodes-0');
   const tile = (i: number) => page.locator('[data-focus-key="details-episodes-' + i + '"]');
   await expect(tile(5)).toBeInViewport({ ratio: 1 });
   await expectFocus(page, 'details-episodes-0');
+  await press(page, 'ArrowLeft', 'details-episodes-0');
+  await press(page, 'ArrowRight', 'details-episodes-1');
+  await press(page, 'ArrowRight', 'details-episodes-2');
+  await press(page, 'ArrowRight', 'details-episodes-2');
+  await press(page, 'ArrowDown', 'details-episodes-5');
+  await press(page, 'ArrowUp', 'details-episodes-2');
+  await press(page, 'ArrowLeft', 'details-episodes-1');
+  await press(page, 'ArrowLeft', 'details-episodes-0');
   await press(page, 'ArrowDown', 'details-episodes-3');
   await pressBack(page);
   await expectFocus(page, 'details-episodes-3');

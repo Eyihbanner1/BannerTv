@@ -67,6 +67,7 @@ interface PlayerControlsProps {
   transport: readonly (PlayerAction | null)[];
   tools: readonly PlayerAction[];
   onMore: () => void;
+  onSpeed: () => void;
   onScrub: (direction: -1 | 1, repeats: number) => void;
   /** OK on the bar. */
   onCommit: () => void;
@@ -577,10 +578,17 @@ export function PlayerControls(props: PlayerControlsProps) {
               <Fragment key={action.focusKey}>
                 <ToolChip action={action} />
                 {!live && action.focusKey === 'player-quality-button' && (
-                  <span className={styles.currentRate} aria-label={t('player.speed.title')}>
+                  <Pressable
+                    focusKey="player-speed-button"
+                    label={t('player.speed.title') + ', ' + props.rate + '×'}
+                    className={styles.currentRate}
+                    focusedClassName={styles.chipFocused}
+                    onArrowPress={(direction) => moveVertical('player-speed-button', direction)}
+                    onPress={props.onSpeed}
+                  >
                     <PlayerIcon name="speed" size={30} />
                     {props.rate}×
-                  </span>
+                  </Pressable>
                 )}
               </Fragment>
             ))}

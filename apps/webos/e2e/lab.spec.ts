@@ -103,6 +103,7 @@ test('the Lab measures each speed on what plays, asks about sound, and keeps wha
   await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
+  await press(page, 'ArrowRight', 'player-speed-button');
   await press(page, 'ArrowRight', 'player-info-button');
   await press(page, 'Enter', 'player-info-about');
   await press(page, 'ArrowUp', 'player-info-tab-about');
