@@ -12,7 +12,15 @@ const TICK = 'M5 12.5l4.5 4.5L19 7';
  * Adds the title to My List, or takes it off. A saved title that came from
  * Trakt with a name only gets its artwork from the answer shown here.
  */
-export function MyListButton({ item, onFocus }: { item: MetaPreview; onFocus?: () => void }) {
+export function MyListButton({
+  item,
+  onFocus,
+  onArrowPress,
+}: {
+  onArrowPress?: (direction: string) => boolean;
+  item: MetaPreview;
+  onFocus?: () => void;
+}) {
   const { t } = useTranslation();
   useSyncExternalStore(library.subscribe, library.version);
   const saved = library.has(item.id);
@@ -30,6 +38,7 @@ export function MyListButton({ item, onFocus }: { item: MetaPreview; onFocus?: (
           : t('library.addLabel', { name: item.name })
       }
       onFocus={onFocus}
+      onArrowPress={onArrowPress}
       onPress={() => void (library.has(item.id) ? library.remove(item.id) : library.add(item))}
     >
       <svg className={styles.icon} width="32" height="32" viewBox="0 0 24 24" aria-hidden="true">

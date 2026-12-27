@@ -56,6 +56,7 @@ test('Discover collections select a supported genre and return the remote to its
   await openSection(page, 'discover');
   await expectFocus(page, 'discover-tile-0');
   await expect(picker(page, 'collection-space')).toBeVisible();
+  await press(page, 'ArrowUp', 'discover-collection-space');
   await press(page, 'ArrowUp', 'discover-type');
   await press(page, 'ArrowRight', 'discover-catalog');
   await press(page, 'ArrowDown', 'discover-collection-space');
@@ -95,6 +96,7 @@ test('Discover pages through a catalog and filters it by genre', async ({ page }
   await expectFocus(page, 'discover-tile-35');
 
   for (const n of [28, 21, 14, 7, 0]) await press(page, 'ArrowUp', `discover-tile-${n}`);
+  await press(page, 'ArrowUp', 'discover-collection-space');
   await press(page, 'ArrowUp', 'discover-type');
   await press(page, 'ArrowRight', 'discover-catalog');
   await press(page, 'ArrowRight', 'discover-genre');
@@ -119,6 +121,7 @@ test('Discover pages through a catalog and filters it by genre', async ({ page }
   await press(page, 'Enter', 'discover-type');
   await expect(picker(page, 'type')).toHaveAttribute('aria-label', 'Type: Series');
   await expect(picker(page, 'genre')).toHaveAttribute('aria-label', 'Genre: All genres');
+  await press(page, 'ArrowDown', 'discover-collection-space');
   await press(page, 'ArrowDown', 'discover-tile-0');
   await expect(page.locator('[data-focus-key="discover-tile-0"]')).toHaveAttribute(
     'aria-label',
@@ -126,6 +129,7 @@ test('Discover pages through a catalog and filters it by genre', async ({ page }
   );
 
   // Cinemeta's New catalog needs a year, so its genre picker has no "All".
+  await press(page, 'ArrowUp', 'discover-collection-space');
   await press(page, 'ArrowUp', 'discover-type');
   await press(page, 'ArrowRight', 'discover-catalog');
   await press(page, 'Enter', 'discover-catalog-menu-0');

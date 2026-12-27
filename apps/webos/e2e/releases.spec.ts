@@ -130,6 +130,7 @@ test('a kids profile cannot navigate to the release catalogue or send requests',
   await expect(key(page, 'rail-upcoming')).toHaveCount(0);
   await openSection(page, 'discover');
   await expect(key(page, 'discover-services')).toHaveCount(0);
+  await expect(key(page, 'discover-providers')).toHaveCount(0);
   expect(calls).toHaveLength(0);
 });
 test('release reminders never cross profiles', async ({ page }) => {
@@ -178,4 +179,108 @@ test('grouped streaming filters and order accept the remote and return to the tr
   await press(page, 'ArrowDown', 'release-menu-1');
   await press(page, 'Enter', 'release-type');
   await expect(key(page, 'release-type')).toContainText('Series');
+});
+
+test('Discover lets the remote select multiple regional services, page without repeats and restore the catalog', async ({
+  page,
+}) => {
+  const calls = await start(page);
+  await openSection(page, 'discover');
+  await expectFocus(page, 'discover-tile-0');
+  await expect(key(page, 'discover-collection-space')).toBeVisible();
+  await press(page, 'ArrowUp', 'discover-collection-space');
+  await press(page, 'ArrowUp', 'discover-type');
+  await press(page, 'ArrowRight', 'discover-catalog');
+  await press(page, 'ArrowRight', 'discover-genre');
+  await press(page, 'ArrowRight', 'discover-providers');
+  await press(page, 'ArrowUp', 'discover-services');
+  await press(page, 'ArrowDown', 'discover-providers');
+  await press(page, 'ArrowDown', 'discover-collection-adventure');
+  await press(page, 'ArrowDown', 'discover-tile-2');
+  await press(page, 'ArrowUp', 'discover-collection-adventure');
+  await press(page, 'ArrowUp', 'discover-providers');
+  await press(page, 'Enter', 'discover-providers-menu-0');
+  await press(page, 'ArrowDown', 'discover-providers-menu-1');
+  await press(page, 'Enter', 'discover-providers-menu-1');
+  await press(page, 'ArrowDown', 'discover-providers-menu-2');
+  await press(page, 'Enter', 'discover-providers-menu-2');
+  await expect(key(page, 'discover-providers-menu-1')).toContainText('Selected');
+  await expect(key(page, 'discover-providers-menu-2')).toContainText('Selected');
+  expect(calls).toHaveLength(0);
+  for (let i = 3; i <= 7; i++) await press(page, 'ArrowDown', 'discover-providers-menu-' + i);
+  await press(page, 'Enter', 'discover-providers');
+  await expect(key(page, 'discover-providers')).toContainText('2 services');
+  await expect(key(page, 'discover-tile-0')).toContainText('North Shore 1');
+  await expect(key(page, 'discover-tile-0')).toContainText('Netflix +1');
+  expect(calls[0]?.searchParams.get('services')).toEqual('netflix,prime');
+  expect(calls[0]?.searchParams.get('country')).toMatch(/^[A-Z]{2}$/);
+  await press(page, 'ArrowDown', 'discover-tile-2');
+  await expect(key(page, 'discover-tile-9')).toContainText('North Shore 10');
+  await press(page, 'Enter', 'details-watch');
+  await pressBack(page);
+  await expectFocus(page, 'discover-tile-2');
+  await expect(key(page, 'discover-providers')).toContainText('2 services');
+  await press(page, 'ArrowUp', 'discover-providers');
+  await press(page, 'ArrowLeft', 'discover-genre');
+  await press(page, 'Enter', 'discover-genre-menu-0');
+  await press(page, 'ArrowDown', 'discover-genre-menu-1');
+  await press(page, 'Enter', 'discover-genre');
+  await expect.poll(() => calls.at(-1)?.searchParams.get('genre')).toBe('action');
+  await press(page, 'ArrowRight', 'discover-providers');
+  await press(page, 'Enter', 'discover-providers-menu-0');
+  await press(page, 'ArrowDown', 'discover-providers-menu-1');
+  await press(page, 'Enter', 'discover-providers-menu-1');
+  await pressBack(page);
+  await expectFocus(page, 'discover-providers');
+  await expect(key(page, 'discover-providers')).toContainText('2 services');
+  await press(page, 'Enter', 'discover-providers-menu-0');
+  await press(page, 'Enter', 'discover-providers');
+  await expect(key(page, 'discover-providers')).toContainText('All services');
+  await expect(key(page, 'discover-collection-space')).toBeVisible();
+  await expect(key(page, 'discover-tile-0')).not.toContainText('North Shore');
+});
+
+test('Discover keeps a single service when switching to series and recovers from a partial catalogue', async ({
+  page,
+}) => {
+  const calls = await start(page);
+  await openSection(page, 'discover');
+  await expectFocus(page, 'discover-tile-0');
+  await pointer(page, 'discover-providers');
+  await pointer(page, 'discover-providers-menu-1');
+  await pointer(page, 'discover-providers-menu-7');
+  await expect(key(page, 'discover-providers')).toContainText('Netflix');
+  await expect(key(page, 'discover-tile-0')).toContainText('North Shore 1');
+  await expect(key(page, 'discover-tile-0')).not.toContainText('+1');
+  await page.route(
+    source + '/releases?**',
+    (r) =>
+      r.fulfill({
+        json: { items: [], partial: true, more: false },
+        headers: { 'access-control-allow-origin': '*' },
+      }),
+    { times: 1 },
+  );
+  await press(page, 'ArrowLeft', 'discover-genre');
+  await press(page, 'ArrowLeft', 'discover-catalog');
+  await press(page, 'ArrowLeft', 'discover-type');
+  await press(page, 'Enter', 'discover-type-menu-0');
+  await press(page, 'ArrowDown', 'discover-type-menu-1');
+  await press(page, 'Enter', 'discover-type');
+  await expect(page.getByText('Could not load all streaming results. Try again.')).toBeVisible();
+  await press(page, 'ArrowDown', 'discover-tile-0');
+  await press(page, 'ArrowUp', 'discover-type');
+  await press(page, 'ArrowDown', 'discover-tile-0');
+  await page.keyboard.press('Enter');
+  await expect(key(page, 'discover-tile-0')).toContainText('North Shore 1');
+  await expectFocus(page, 'discover-tile-0');
+  expect(calls.at(-1)?.searchParams.get('type')).toBe('series');
+  expect(calls.at(-1)?.searchParams.get('services')).toBe('netflix');
+  await press(page, 'ArrowUp', 'discover-type');
+  await press(page, 'ArrowRight', 'discover-catalog');
+  await press(page, 'Enter', 'discover-catalog-menu-0');
+  await press(page, 'ArrowDown', 'discover-catalog-menu-1');
+  await press(page, 'Enter', 'discover-catalog');
+  await expect(key(page, 'discover-providers')).toContainText('All services');
+  await expect(key(page, 'discover-tile-0')).not.toContainText('North Shore');
 });

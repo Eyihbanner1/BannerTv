@@ -173,6 +173,7 @@ test('Sources uses the same filter, keeps the stream playing listed, and changes
   await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
+  await press(page, 'ArrowRight', 'player-speed-button');
   await press(page, 'ArrowRight', 'player-streams-button');
   await page.keyboard.press('Enter');
   const sheet = page.getByRole('dialog', { name: 'Sources' });

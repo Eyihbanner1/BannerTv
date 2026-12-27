@@ -15,6 +15,7 @@ export const MoreLikeThis = memo(function MoreLikeThis({
   item,
   type,
   visible,
+  onArrowPress,
   onFocus,
 }: {
   item: MetaPreview;
@@ -22,6 +23,7 @@ export const MoreLikeThis = memo(function MoreLikeThis({
   /** Posters that show whole beside the episodes; the whole page's when undefined. */
   visible?: number;
   /** Focus came into the row: the page slides up to show it. */
+  onArrowPress?: (direction: string) => boolean;
   onFocus: (element: HTMLElement) => void;
 }) {
   const { t } = useTranslation();
@@ -58,6 +60,7 @@ export const MoreLikeThis = memo(function MoreLikeThis({
   if (hidden) return null;
   return (
     <Row
+      onArrowPress={onArrowPress}
       focusKey={MORE_FOCUS_KEY}
       title={t('browsing.similarTitles')}
       tag={item.genres.slice(0, 2).join(' · ')}

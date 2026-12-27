@@ -49,6 +49,8 @@ interface PosterGridProps {
   onRetry: () => void;
   onPress: (item: MetaPreview) => void;
   onFocusTile: (index: number) => void;
+  onTop?: (direction: string) => boolean;
+  badgeAt?: (index: number) => string | undefined;
 }
 
 /**
@@ -146,7 +148,12 @@ export function PosterGrid(props: PosterGridProps) {
         <div ref={ref} className={styles.message}>
           <p>{status === 'error' ? errorMessage : emptyMessage}</p>
           {status === 'error' && (
-            <Button focusKey={gridTileKey(0)} label={t('common.tryAgain')} onPress={onRetry} />
+            <Button
+              focusKey={gridTileKey(0)}
+              onArrowPress={props.onTop}
+              label={t('common.tryAgain')}
+              onPress={onRetry}
+            />
           )}
         </div>
       </FocusContext.Provider>
@@ -167,6 +174,8 @@ export function PosterGrid(props: PosterGridProps) {
         loadingLabel={loadingLabel}
         left={(index % columns) * (props.landscape ? 556 : COLUMN_STEP)}
         top={Math.floor(index / columns) * pitch}
+        onArrowPress={index < columns ? props.onTop : undefined}
+        badge={props.badgeAt?.(index)}
         onTileFocus={onTileFocus}
         onTilePress={onTilePress}
       />,
