@@ -177,3 +177,24 @@
   margin-top: 2px;
   line-height: 20px;
 }
+
+.episode {
+  background: none;
+  border-radius: 14px;
+}
+.episode.focused {
+  background: none;
+  box-shadow: none;
+}
+.episode.focused .thumb {
+  box-shadow: 0 0 0 4px var(--bt-focus);
+}
+.episode .text {
+  padding: 0 4px;
+}
+.episode .title {
+  font-weight: 600;
+}
+.episode .overview {
+  color: var(--bt-text-muted);
+}

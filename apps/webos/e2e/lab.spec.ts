@@ -14,19 +14,20 @@ test('a seek left over from a failed load does not move the next one', async ({ 
   for (const item of ['search', 'discover', 'library', 'addons', 'settings']) {
     await press(page, 'ArrowDown', `rail-${item}`);
   }
-  await press(page, 'Enter', 'settings-stream-choice');
-  await press(page, 'ArrowDown', 'settings-probing');
+  await press(page, 'Enter', 'settings-profiles');
+  await press(page, 'ArrowDown', 'settings-stream-choice');
   await press(page, 'ArrowDown', 'settings-subtitle-style');
-  await press(page, 'ArrowDown', 'settings-still-watching');
-  await press(page, 'ArrowDown', 'settings-next-at-credits');
-  await press(page, 'ArrowDown', 'settings-diagnostics');
+  await press(page, 'ArrowDown', 'settings-addons');
+  await press(page, 'ArrowDown', 'settings-stream-helper');
+  await press(page, 'ArrowDown', 'settings-recommendations');
+  await press(page, 'ArrowRight', 'settings-diagnostics');
   await press(page, 'ArrowDown', 'settings-lab');
   await press(page, 'Enter', 'lab-start-mode');
 
   // "30 s by seeking", then a source that fails before its metadata arrives.
   await press(page, 'Enter', 'lab-start-mode');
   await press(page, 'Enter', 'lab-start-mode');
-  await expect(page.getByText('Start: 30 s by seeking')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start: 30 s by seeking' })).toBeVisible();
   await press(page, 'ArrowDown', 'lab-source-0');
   await press(page, 'ArrowDown', 'lab-source-1');
   await press(page, 'ArrowDown', 'lab-source-2');
@@ -38,7 +39,7 @@ test('a seek left over from a failed load does not move the next one', async ({ 
   await press(page, 'ArrowUp', 'lab-source-0');
   await press(page, 'ArrowUp', 'lab-start-mode');
   await press(page, 'Enter', 'lab-start-mode');
-  await expect(page.getByText('Start: from the beginning')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start: from the beginning' })).toBeVisible();
   await press(page, 'ArrowDown', 'lab-source-0');
   await press(page, 'Enter', 'lab-source-0');
   await expect(page.getByText(/^Clock at start: \d/)).toHaveText(
@@ -61,7 +62,7 @@ test('a seek left over from a failed load does not move the next one', async ({ 
     )
     .toBe(true);
   await pressBack(page);
-  await expect(page.getByText('Start: from the beginning')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Start: from the beginning' })).toBeVisible();
 });
 
 test('the Lab measures each speed on what plays, asks about sound, and keeps what passed', async ({
@@ -76,17 +77,14 @@ test('the Lab measures each speed on what plays, asks about sound, and keeps wha
   for (const item of ['search', 'discover', 'library', 'addons', 'settings']) {
     await press(page, 'ArrowDown', `rail-${item}`);
   }
-  await press(page, 'Enter', 'settings-stream-choice');
-  for (const item of [
-    'probing',
-    'subtitle-style',
-    'still-watching',
-    'next-at-credits',
-    'diagnostics',
-    'lab',
-  ]) {
-    await press(page, 'ArrowDown', `settings-${item}`);
-  }
+  await press(page, 'Enter', 'settings-profiles');
+  await press(page, 'ArrowDown', 'settings-stream-choice');
+  await press(page, 'ArrowDown', 'settings-subtitle-style');
+  await press(page, 'ArrowDown', 'settings-addons');
+  await press(page, 'ArrowDown', 'settings-stream-helper');
+  await press(page, 'ArrowDown', 'settings-recommendations');
+  await press(page, 'ArrowRight', 'settings-diagnostics');
+  await press(page, 'ArrowDown', 'settings-lab');
   await press(page, 'Enter', 'lab-start-mode');
   for (const item of ['source-0', 'source-1', 'source-2', 'fullscreen', 'player']) {
     await press(page, 'ArrowDown', `lab-${item}`);
@@ -102,6 +100,7 @@ test('the Lab measures each speed on what plays, asks about sound, and keeps wha
 
   // In the Lab, Info has Speed before anything has passed, to run the test.
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
   await press(page, 'ArrowRight', 'player-info-button');

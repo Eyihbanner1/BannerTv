@@ -79,3 +79,32 @@
   line-height: 64px;
   transition: transform var(--bt-motion) ease-out;
 }
+
+.face {
+  display: flex;
+  justify-content: center;
+  margin: 0 auto 20px;
+}
+[data-overlay='picker-pin'] .title {
+  font-size: 36px;
+}
+[data-overlay='picker-pin'] .message {
+  font-size: 24px;
+  margin-bottom: 8px;
+}
+[data-overlay='picker-pin'] .key {
+  height: 72px;
+  line-height: 72px;
+  margin-bottom: 12px;
+}
+[data-overlay='picker-pin'] .forgot {
+  position: absolute;
+  top: 48px;
+  right: 338px;
+  margin: 0;
+}
+[data-overlay='picker-pin'] .forgotButton {
+  background: var(--bt-chip);
+  border-radius: 32px;
+  font-size: 26px;
+}

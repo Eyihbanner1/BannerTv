@@ -275,7 +275,7 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
       <FocusContext.Provider value={focusKey}>
         <div ref={ref} className={styles.header}>
           <h1 className={styles.title} data-compact={!!genre || undefined}>
-            {t('rail.discover')}
+            {genre || preset ? 'Catalogue' : t('rail.discover')}
           </h1>
           {platforms}
           {resolved && source && (
@@ -316,6 +316,25 @@ export function DiscoverScreen({ preset }: { preset?: DiscoverSelection }) {
                   }
                 />
               )}
+            </div>
+          )}
+          {source && collections.length > 0 && (
+            <div className={styles.quickGenres}>
+              {collections.map(({ target, key }) => (
+                <Pressable
+                  key={key}
+                  focusKey={'genre-' + key}
+                  label={target}
+                  className={styles.genre}
+                  focusedClassName={styles.selected}
+                  onPress={() => {
+                    void setFocus('discover-genre');
+                    choose(discoverSelection(source, target));
+                  }}
+                >
+                  {target}
+                </Pressable>
+              ))}
             </div>
           )}
           {source && collections.length > 0 && (

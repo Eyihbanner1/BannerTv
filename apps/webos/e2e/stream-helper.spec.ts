@@ -23,18 +23,11 @@ test('Stream helper: the phone sends its helper through a short code, and the TV
   await page.goto(APP_URL);
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
   await openSection(page, 'settings');
-  await expectFocus(page, 'settings-stream-choice');
-  for (const key of [
-    'settings-probing',
-    'settings-subtitle-style',
-    'settings-still-watching',
-    'settings-next-at-credits',
-    'settings-diagnostics',
-    'settings-lab',
-    'settings-stream-helper',
-  ]) {
-    await press(page, 'ArrowDown', key);
-  }
+  await expectFocus(page, 'settings-profiles');
+  await press(page, 'ArrowDown', 'settings-stream-choice');
+  await press(page, 'ArrowDown', 'settings-subtitle-style');
+  await press(page, 'ArrowDown', 'settings-addons');
+  await press(page, 'ArrowDown', 'settings-stream-helper');
   await press(page, 'Enter', 'helper-address');
 
   // The TV shows a relay code, spaced in threes, for the phone to type.

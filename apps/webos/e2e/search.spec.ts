@@ -60,6 +60,8 @@ test('Search finds titles as typing pauses, and Back returns to the result', asy
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
   await openSection(page, 'search');
   await expectFocus(page, FIELD);
+  for (const key of ['A', 'G', 'M', 'S', 'Y', '5', 'space'])
+    await press(page, 'ArrowDown', 'search-key-' + key);
   await press(page, 'ArrowDown', 'search-recent-0');
   await expect(page.locator('[data-focus-key="search-recent-0"]')).toHaveText('sintel');
   await page.keyboard.press('Enter');
@@ -192,7 +194,7 @@ test('Search reads a genre in everyday words, and See all opens it in Discover',
   // "Funny" is Comedy and "films" keeps it to films: the Popular catalog asked for the genre.
   const comedy = page.locator(`[data-row-key="${COMEDY_FILMS}"]`);
   await expect(comedy.locator('h2')).toHaveText('Comedy filmsCinemeta');
-  expect(requests.catalogs).toContain('movie/top/genre=Comedy');
+  await expect.poll(() => requests.catalogs).toContain('movie/top/genre=Comedy');
   expect(requests.catalogs).not.toContain('series/top/genre=Comedy');
   // The addons are still asked the words, as titles.
   expect(requests.catalogs).toContain('movie/top/search=funny films');
@@ -591,4 +593,29 @@ test('Cinematic keypad keeps focus through the search pause and hands back to th
   await expect(page.locator('[data-focus-key="search-key-A"]')).toHaveCount(0);
   await page.keyboard.press('Enter');
   await expect(field).toBeFocused();
+});
+
+test('Search summary can be traversed in both directions and opens the chosen results row', async ({
+  page,
+}) => {
+  await mockAddons(page);
+  await page.goto(APP_URL);
+  await expectFocus(page, FIRST_ROW + '-tile-0');
+  await openSection(page, 'search');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('sintel');
+  await expect(page.locator('[data-row-key^="search-res-"]').first()).toBeVisible();
+  await page.locator('[data-focus-key="search-summary"]').click();
+  await expectFocus(page, 'search-summary-menu-0');
+  for (const i of [1, 2, 3, 4, 5]) await press(page, 'ArrowDown', 'search-summary-menu-' + i);
+  await press(page, 'ArrowDown', 'search-summary-menu-5');
+  for (const i of [4, 3, 2, 1, 0]) await press(page, 'ArrowUp', 'search-summary-menu-' + i);
+  await press(page, 'ArrowUp', 'search-summary-menu-0');
+  await press(page, 'ArrowDown', 'search-summary-menu-1');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('[data-focused="true"]')).toHaveAttribute(
+    'data-focus-key',
+    /^search-.*-tile-\d+$/,
+  );
 });

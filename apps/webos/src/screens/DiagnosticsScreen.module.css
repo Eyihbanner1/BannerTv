@@ -204,3 +204,85 @@ div.health {
 .recent span {
   color: var(--bt-text-muted);
 }
+
+.health[data-overview] .actions {
+  left: 24px;
+  right: auto;
+  top: 902px;
+}
+.health[data-overview] .actions > [role='button'] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  margin: 0 20px 0 0;
+  font-size: 28px;
+  height: 74px;
+  padding: 0 32px;
+  border-radius: 18px;
+  transform: none;
+}
+.health[data-overview] .actions > [data-focus-key='diagnostics-view'] {
+  order: 1;
+}
+.health[data-overview] .actions > [data-focus-key='diagnostics-refresh'] {
+  order: 2;
+}
+.health[data-overview] .actions > [data-focus-key='diagnostics-health'] {
+  position: absolute;
+  left: 1129px;
+  top: -859px;
+  width: 206px;
+  height: 65px;
+  border-radius: 34px;
+}
+.health[data-overview] .actions > [data-focus-key='diagnostics-page'] {
+  width: 176px;
+}
+.health[data-overview] .actions > [data-focus-key='diagnostics-compare'] {
+  width: 278px;
+}
+.health[data-overview] .actions > [data-focus-key='diagnostics-lab'] {
+  width: 155px;
+}
+
+.emptyReport {
+  position: absolute;
+  top: 292.8px;
+  left: 0;
+  width: 968px;
+}
+.emptyReport > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 87.6px;
+  padding: 0 28px;
+  margin-bottom: 12px;
+  background: var(--bt-chip);
+  border-radius: 18px;
+  font: 600 29px/1.25 var(--bt-font);
+}
+.emptyReport > div:first-child,
+.emptyReport [data-focused] {
+  background: var(--bt-selected);
+}
+.emptyReport span:last-child {
+  color: var(--bt-text-muted);
+}
+.health[data-overview] .actions > [role='button']::before {
+  content: '···';
+  margin-right: 16px;
+  color: var(--bt-text-muted);
+}
+.health[data-overview] .actions > [data-focus-key='diagnostics-page']::before {
+  content: '▶';
+  font-size: 21px;
+}
+.health[data-overview] .actions > [data-focus-key='diagnostics-health']::before {
+  content: '☷';
+}
+.health[data-overview] .actions > [role='button'] {
+  padding: 0 20px;
+}

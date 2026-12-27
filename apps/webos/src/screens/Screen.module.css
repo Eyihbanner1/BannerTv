@@ -185,3 +185,26 @@
   bottom: 0;
   background: linear-gradient(180deg, transparent 24%, #180f25);
 }
+
+.gallery[data-choices] .column > [role='button'] {
+  font-size: 27px;
+}
+.gallery[data-choices] .column > [role='button']::before {
+  content: '···';
+  color: var(--bt-text-muted);
+  margin-right: 20px;
+}
+.gallery[data-choices] .column > [data-focused='true']::before {
+  content: '›';
+  color: var(--bt-accent);
+}
+.gallery[data-choices] .column > [data-focused='true'] {
+  box-shadow: inset 0 0 0 2px rgba(213, 179, 255, 0.34);
+}
+.gallery[data-choices] > .lead {
+  font-size: 22px;
+  line-height: 1.3;
+}
+.gallery .slot {
+  justify-content: flex-start;
+}

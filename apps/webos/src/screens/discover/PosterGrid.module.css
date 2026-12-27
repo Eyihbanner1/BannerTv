@@ -31,3 +31,15 @@
   max-width: 1100px;
   margin-bottom: 24px;
 }
+
+.grid[data-landscape] {
+  height: 752px;
+}
+.grid[data-landscape] .track > [role='button'] {
+  width: 526px;
+  height: 244px;
+}
+.grid[data-single] {
+  height: 370px;
+  overflow: hidden;
+}

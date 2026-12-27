@@ -251,7 +251,7 @@ test('coming back to Home from another section lands on Continue watching, and D
   for (const item of rail.slice(rail.indexOf(at) + 1)) {
     await press(page, 'ArrowDown', `rail-${item}`);
   }
-  await press(page, 'Enter', 'settings-stream-choice');
+  await press(page, 'Enter', 'settings-profiles');
 
   await pressBack(page);
   await expectFocus(page, `${CONTINUE_ROW}-tile-0`);

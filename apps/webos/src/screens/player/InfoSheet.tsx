@@ -187,6 +187,7 @@ export function InfoSheet({
     .map((part) => part!.replace(/[.!?]\s*$/, ''))
     .join('. ');
 
+  const [showDetails, setShowDetails] = useState(false);
   const names: Record<InfoTab, string> = {
     about: t('player.info'),
     speed: t('player.speed.title'),
@@ -197,6 +198,17 @@ export function InfoSheet({
     speed: speedName(t, speed?.current ?? 1),
     sleep: sleepValue(t, sleep, !!episode),
   };
+  const fact = (key: 'length' | 'picture' | 'sound' | 'source') =>
+    lines.find((line) => line.label === t(`player.infoRow.${key}`))?.value ?? '—';
+  const summary = [
+    [title, subtitle ?? about?.split(' · ')[0] ?? ''],
+    ['Runtime', fact('length')],
+    ['Picture', fact('picture')],
+    ['Audio', fact('sound')],
+    ['Stream', fact('source')],
+    [names.speed, values.speed],
+    [names.sleep, values.sleep],
+  ];
   // Back from a tab's choices goes to the tabs; from the tabs, or from what
   // plays, which has nothing to choose, it closes.
   const back = () => {
@@ -232,7 +244,10 @@ export function InfoSheet({
         names={names}
         values={values}
         tab={tab}
-        onTab={setTab}
+        onTab={(next) => {
+          setShowDetails(false);
+          setTab(next);
+        }}
       />
       {tab === 'about' ? (
         // Nothing to choose: OK, as Back, closes it.
@@ -242,20 +257,44 @@ export function InfoSheet({
           className={styles.body}
           focusedClassName={styles.body}
           onPress={onBack}
+          onArrowPress={(dir) => {
+            if (dir === 'down') {
+              setShowDetails(true);
+              return false;
+            }
+            if (dir === 'up' && showDetails) {
+              setShowDetails(false);
+              return false;
+            }
+            return true;
+          }}
         >
-          <div className={styles.stream}>
-            {lines.map((line) => (
-              <p key={line.label} className={styles.line}>
-                <span className={styles.label}>{line.label}</span>
-                <span className={styles.value}>{line.value}</span>
+          <div className={styles.overview} hidden={showDetails}>
+            {summary.map(([key, value], index) => (
+              <p key={index} className={styles.line}>
+                <span className={styles.label}>{key}</span>
+                <span className={styles.value}>{value}</span>
               </p>
             ))}
-            {notes.length > 0 && <p className={styles.notes}>{notes.join(' ')}</p>}
           </div>
-          <div className={styles.about}>
-            {about && <p className={styles.facts}>{about}</p>}
-            {story && <p className={styles.story}>{story}</p>}
-            {cast && <p className={styles.cast}>{cast}</p>}
+          <div hidden={!showDetails}>
+            <div className={styles.stream}>
+              {lines.map((line) => (
+                <p key={line.label} className={styles.line}>
+                  <span className={styles.label}>{line.label}</span>
+                  <span className={styles.value}>{line.value}</span>
+                </p>
+              ))}
+              {notes.length > 0 && <p className={styles.notes}>{notes.join(' ')}</p>}
+            </div>
+            <div className={styles.about}>
+              {about && <p className={styles.facts}>{about}</p>}
+              {story && <p className={styles.story}>{story}</p>}
+              {cast && <p className={styles.cast}>{cast}</p>}
+            </div>
+          </div>
+          <div className={styles.indicator}>
+            {showDetails ? '↑ Playback info' : '↓ Stream details'}
           </div>
         </Pressable>
       ) : tab === 'speed' && speed ? (

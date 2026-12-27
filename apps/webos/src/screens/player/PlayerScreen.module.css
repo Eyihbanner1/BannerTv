@@ -273,8 +273,8 @@
   margin: 0;
   position: absolute;
   top: 0;
-  left: 1308px;
-  width: 262px;
+  left: 1316px;
+  width: 176px;
   text-align: right;
 }
 
@@ -289,7 +289,7 @@
   background: rgba(22, 18, 36, 0.62);
   border-color: rgba(255, 255, 255, 0.22);
   margin: 0 0 6px 8px;
-  max-width: 256px;
+  max-width: 168px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -332,7 +332,12 @@
 }
 
 .endsAt {
-  margin: 4px 0 0;
+  position: absolute;
+  right: 318px;
+  top: 94px;
+  width: 330px;
+  text-align: right;
+  margin: 0;
   font: 500 22px/1.25 var(--bt-font);
   color: var(--bt-text-muted);
 }
@@ -366,9 +371,11 @@
   border-radius: 36px;
 }
 
-.seekFocused {
-  background: var(--bt-glass);
-  box-shadow: var(--bt-focus-ring);
+.seekFocused .bar {
+  box-shadow: 0 0 0 3px var(--bt-accent);
+}
+.seekFocused .thumb {
+  background: var(--bt-accent);
 }
 
 .time {
@@ -600,8 +607,8 @@
   position: absolute;
   top: 438px;
   /* Keep auxiliary actions inside the TV safe area, including long unavailable reasons. */
-  left: var(--bt-safe-x);
-  width: calc(1920px - 2 * var(--bt-safe-x));
+  left: 73px;
+  width: 1774px;
   height: 62px;
   text-align: left;
   white-space: nowrap;
@@ -844,7 +851,11 @@
   color: var(--bt-on-focus);
 }
 .transportLarge.transportFocused .disc::after {
-  border-width: 6px;
+  top: -6px;
+  left: -6px;
+  bottom: -6px;
+  right: -6px;
+  border-width: 5px;
 }
 
 .backButton .disc {
@@ -855,8 +866,8 @@
 .transportName {
   opacity: 0;
 }
-.transportFocused .transportName,
-.transportButton:hover .transportName {
+.transportButton:hover .transportName,
+.transportFocused:not(.transportLarge) .transportName {
   opacity: 1;
 }
 .transportButton[data-focus-key='player-restart'] .disc,
@@ -901,6 +912,7 @@
 .more svg {
   margin-right: 12px;
 }
+.moreFocused,
 .more:hover {
   background: var(--bt-focus-fill);
   color: var(--bt-on-focus);
@@ -985,8 +997,8 @@
 }
 .scene {
   display: block;
-  width: 202px;
-  height: 114px;
+  width: 214px;
+  height: 120px;
   object-fit: cover;
 }
 .scene + span {
@@ -999,7 +1011,244 @@
 }
 
 /* Leave room for the longer elapsed time while inspecting a scene. */
-.bar[data-preview='true'] {
-  margin-left: 13px;
-  margin-right: -1px;
+
+.skipCard [role='button']::before,
+.skipCard button:not(.skipClose)::before,
+[data-focus-key='player-still-play']::before {
+  content: '▶';
+  font-size: 22px;
+  margin-right: 22px;
+}
+[data-focus-key='player-still-stop']::before {
+  content: '■';
+  margin-right: 22px;
+}
+[data-overlay='player-still'] .problemActions [role='button'][data-focused],
+.skipCard [data-focused] {
+  background: #3a2a51;
+  color: #fff;
+  box-shadow: inset 0 0 0 2px rgba(208, 175, 255, 0.42);
+}
+[data-overlay='player-still'] .problemTitle {
+  font-size: 36px;
+  line-height: 60px;
+}
+[data-overlay='player-still'] .problemMessage {
+  font-size: 21px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 630px;
+  overflow: hidden;
+}
+.upNextText {
+  position: relative;
+}
+.upNextLabel {
+  text-align: right;
+  float: right;
+  color: var(--bt-text-muted);
+  font-size: 22px;
+}
+.upNextButtons > [role='button']:first-child::before {
+  content: '▶';
+  margin-right: 14px;
+  font-size: 21px;
+}
+[data-overlay='player-more'] .toolEntry::before {
+  content: none;
+}
+
+.liveEvent {
+  position: absolute;
+  top: 285px;
+  left: 85px;
+  width: 1650px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font: 600 29px/46px var(--bt-font);
+  pointer-events: none;
+}
+.liveEvent b {
+  background: #bd1942;
+  color: white;
+  padding: 6px 13px;
+  border-radius: 8px;
+  margin-right: 20px;
+  font-size: 23px;
+}
+
+.currentRate {
+  display: inline-flex;
+  align-items: center;
+  font: 600 25px/1 var(--bt-font);
+  margin: 0 14px;
+  white-space: nowrap;
+  flex: none;
+}
+.currentRate svg {
+  margin-right: 12px;
+}
+.tools [data-focus-key='player-quality-button'] .chipValue::before {
+  content: '· ';
+}
+
+/* The condensed toolbar keeps the full track name and remote shortcut on focus. */
+.chip[data-focus-key='player-tracks-button']:not(.chipFocused):not(:hover) .chipValue,
+.chip:not(.chipFocused):not(:hover) .colourKey,
+.chip:not(.chipFocused):not(:hover) .reason {
+  display: none;
+}
+.chip .reason,
+.chipValue {
+  display: inline-block;
+  max-width: 295px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chipFocused .reason {
+  max-width: 290px;
+}
+.tools .chip {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.toolsHeading {
+  height: 74px;
+  line-height: 74px;
+  margin: 0 0 25.3px;
+}
+.toolEntry {
+  position: relative;
+  background: inherit;
+  width: 100%;
+}
+.toolEntry svg {
+  flex: none;
+}
+.toolEntry > span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.toolStatus {
+  padding-left: 16px;
+}
+.upNext {
+  height: 327px;
+}
+.upNextThumb {
+  margin-right: 37px;
+}
+.upNextText {
+  display: flex;
+  flex-direction: column;
+  padding-top: 2px;
+}
+.upNextLabel {
+  order: -2;
+  float: none;
+  text-align: left;
+  line-height: 32px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.upNextTitle {
+  order: -1;
+  margin: 12px 0 0;
+  line-height: 52px;
+}
+.upNextNumber {
+  margin-top: 10px;
+}
+.upNextButtons {
+  position: absolute;
+  bottom: 39px;
+  left: 42px;
+  display: flex;
+}
+.upNextThumb ~ .upNextButtons {
+  left: 375px;
+}
+.upNextButtons > [role='button'] {
+  height: 74px;
+  padding: 0 32px;
+  line-height: 74px;
+  border-radius: 16px;
+  transform: none;
+}
+[data-overlay='player-still'] .problemActions > [role='button'] {
+  height: 81.6px;
+  border-radius: 18px;
+  padding: 0 26px;
+  line-height: 81.6px;
+  margin: 0 0 12px;
+  transform: none;
+  font-size: 27px;
+}
+[data-overlay='player-still'] .problemMessage {
+  font-size: 20px;
+  line-height: 25px;
+  margin: 0;
+}
+[data-overlay='player-still'] .problemActions {
+  margin-top: 22px;
+}
+[data-overlay='player-still'] .problemTitle {
+  margin: 0 0 2px;
+  line-height: 46px;
+}
+[data-overlay='player-problem'] .problemActions > [role='button'] {
+  height: 74px;
+  line-height: 74px;
+  border-radius: 16px;
+  padding: 0 25px;
+  font-size: 26px;
+  transform: none;
+}
+
+.upNextButtons [data-focus-key='player-upnext-play'] {
+  min-width: 229px;
+}
+.upNextButtons [data-focus-key='player-upnext-dismiss'] {
+  min-width: 254px;
+}
+.upNextButtons [data-focused] {
+  color: var(--bt-on-focus);
+  background: var(--bt-focus-fill);
+  box-shadow: var(--bt-focus-ring);
+}
+[data-overlay='player-problem'] .problemActions {
+  position: relative;
+  top: -7px;
+  left: 12px;
+  width: calc(100% - 12px);
+}
+[data-overlay='player-problem'] .problemActions > [role='button'] {
+  min-width: 187px;
+}
+
+/* Reveal the outer transport controls as soon as the viewer moves off Play.
+   Keep them in the focus order, including when using a pointer. */
+.transport:not(.expanded):not(:hover)
+  .transportButton[data-focus-key='player-restart']:not(.transportFocused),
+.transport:not(.expanded):not(:hover)
+  .transportButton[data-focus-key='player-next']:not(.transportFocused),
+.transport:not(.expanded):not(:hover)
+  .transportButton[data-focus-key='player-live']:not(.transportFocused) {
+  opacity: 0;
+}
+.tools.crowded {
+  left: 96px;
+  width: 1728px;
+}
+.tools:not(.crowded) [data-focus-key='player-tracks-button'] {
+  min-width: 269px;
+}
+.tools:not(.crowded) [data-focus-key='player-quality-button'] {
+  min-width: 261px;
+  margin-left: 31px;
 }

@@ -69,7 +69,7 @@ export function SpeedChoices({
       {lab && (
         <SpeedTestPanel focusKey={focusKey} kind={kind} video={video} onRunning={setTesting} />
       )}
-      <div className={styles.steps}>
+      <div className={styles.steps} data-stack={lab ? undefined : ''}>
         {choices.map((rate) => {
           const name = speedName(t, rate);
           const on = rate === chosen;

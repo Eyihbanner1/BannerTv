@@ -143,13 +143,24 @@ test('Back closes screens, goes Home, returns to the first row, then exits', asy
   for (const item of ['search', 'discover', 'library', 'addons', 'settings']) {
     await press(page, 'ArrowDown', `rail-${item}`);
   }
-  await press(page, 'Enter', 'settings-stream-choice');
-  await press(page, 'ArrowDown', 'settings-probing');
+  await press(page, 'Enter', 'settings-profiles');
+  await press(page, 'ArrowDown', 'settings-stream-choice');
   await press(page, 'ArrowDown', 'settings-subtitle-style');
-  await press(page, 'ArrowDown', 'settings-still-watching');
-  await press(page, 'ArrowDown', 'settings-next-at-credits');
-  await press(page, 'ArrowDown', 'settings-diagnostics');
-  await press(page, 'Enter', 'diagnostics-refresh');
+  await press(page, 'ArrowDown', 'settings-addons');
+  await press(page, 'ArrowDown', 'settings-stream-helper');
+  await press(page, 'ArrowDown', 'settings-recommendations');
+  await press(page, 'ArrowRight', 'settings-diagnostics');
+  await press(page, 'Enter', 'diagnostics-page');
+  await expect(page.getByRole('region', { name: 'Service summary' })).toBeVisible();
+  await press(page, 'ArrowUp', 'diagnostics-health');
+  await press(page, 'ArrowDown', 'diagnostics-page');
+  await press(page, 'ArrowUp', 'diagnostics-health');
+  await press(page, 'Enter', 'diagnostics-health');
+  await press(page, 'ArrowDown', 'health-live');
+  await press(page, 'ArrowUp', 'diagnostics-health');
+  await press(page, 'Enter', 'diagnostics-health');
+  await press(page, 'ArrowRight', 'diagnostics-page');
+  await press(page, 'ArrowRight', 'diagnostics-refresh');
   await expect(page.getByText('classic script')).toBeVisible();
   // Whether the TV can read IntroDB itself, and through BannerTV's service.
   const skips = page.locator('section', { hasText: 'Skip timings' });
@@ -193,19 +204,20 @@ test('Back closes screens, goes Home, returns to the first row, then exits', asy
   await press(page, 'ArrowRight', 'diagnostics-refresh');
   await page.keyboard.press('Enter');
   await expect(health.getByRole('row', { name: /IntroDB/ })).toContainText('No samples');
-  await press(page, 'ArrowDown', 'health-export');
-  await press(page, 'ArrowLeft', 'health-30');
+  await press(page, 'ArrowDown', 'health-live');
+  await press(page, 'ArrowDown', 'health-14');
+  await press(page, 'ArrowDown', 'health-30');
   await page.keyboard.press('Enter');
   await expect(health.getByRole('row', { name: /Cinemeta · catalogue/ })).toContainText(
     '0 of 30 days',
   );
-  await press(page, 'ArrowLeft', 'health-14');
+  await press(page, 'ArrowUp', 'health-14');
   await page.keyboard.press('Enter');
   await expect(health.getByRole('row', { name: /Cinemeta · catalogue/ })).toContainText(
     '0 of 14 days',
   );
-  await press(page, 'ArrowRight', 'health-30');
-  await press(page, 'ArrowRight', 'health-export');
+  await press(page, 'ArrowDown', 'health-30');
+  await press(page, 'ArrowDown', 'health-export');
   const output = page.waitForEvent('console', (message) =>
     message.text().startsWith('[BannerTV service health]'),
   );
@@ -411,7 +423,7 @@ test('coming back to Home from another section puts focus on the first row', asy
   for (const item of RAIL.slice(RAIL.indexOf(at) + 1))
     await press(page, 'ArrowDown', `rail-${item}`);
   // Settings opens on its first setting, how Watch chooses a stream.
-  await press(page, 'Enter', 'settings-stream-choice');
+  await press(page, 'Enter', 'settings-profiles');
 
   await pressBack(page);
   await expectFocus(page, `${FIRST_ROW}-tile-0`);

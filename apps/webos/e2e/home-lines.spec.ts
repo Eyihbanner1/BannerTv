@@ -66,9 +66,8 @@ test('My List shows as a row under Continue Watching, and Home rows moves it and
   for (const item of ['search', 'discover', 'library', 'addons', 'settings']) {
     await press(page, 'ArrowDown', `rail-${item}`);
   }
-  await press(page, 'Enter', 'settings-stream-choice');
-  await press(page, 'ArrowRight', 'settings-profiles');
-  await press(page, 'ArrowDown', 'settings-home-rows');
+  await press(page, 'Enter', 'settings-profiles');
+  await press(page, 'ArrowRight', 'settings-home-rows');
   await press(page, 'Enter', 'home-rows-bannertv-continue-show');
   await expectFocusLabel(page, 'Hide Continue watching from Home');
   await page.keyboard.press('Enter');

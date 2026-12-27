@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { MetaPreview } from '@bannertv/protocol';
-import { activeProfile } from '../../data/profiles';
+import { HouseholdMenu } from '../HouseholdMenu';
+import { activeProfile, isKidsProfile } from '../../data/profiles';
 import { directions, tonight, type Direction } from '../../data/tonight';
 import { push } from '../../app/router';
 import { Button } from '../../components/Button';
@@ -11,6 +12,8 @@ import s from './Tonight.module.css';
 export function Tonight({ pool, close }: { pool: readonly MetaPreview[]; close: () => void }) {
   const [direction, set] = useState<Direction>('For you');
   const [at, move] = useState(0);
+  const [preferences, showPreferences] = useState(false);
+  const household = !isKidsProfile() && !activeProfile()?.pin;
   const [choosing, choose] = useState(false);
   const picks = tonight(pool, direction);
   const item = picks[at];
@@ -121,15 +124,41 @@ export function Tonight({ pool, close }: { pool: readonly MetaPreview[]; close: 
           )}
         </div>
       </div>
+      {household && preferences && (
+        <HouseholdMenu returnFocusKey="picks-mode" onClose={() => showPreferences(false)} />
+      )}
       {choosing && (
         <Menu
-          cover={{ rows: 5, category: 'Home & discovery', src: item?.poster ?? item?.background }}
+          cover={{
+            rows: household ? 7 : 6,
+            category: 'Home & discovery',
+            src: item?.poster ?? item?.background,
+          }}
           focusKey="picks-filters"
           title="For you"
-          options={directions.map((d) => ({ value: d, label: d }))}
+          options={[
+            ...directions.map((d) => ({
+              value: d,
+              label: d,
+              detail:
+                d === 'For you'
+                  ? activeProfile()?.name
+                  : d === 'Quick series'
+                    ? 'Up to 35 min'
+                    : d === 'Under 2h'
+                      ? 'Films'
+                      : undefined,
+            })),
+            ...(household ? [{ value: 'household', label: 'Household preferences' }] : []),
+          ]}
           selected={direction}
           returnFocusKey="picks-mode"
           onSelect={(v) => {
+            if (v === 'household') {
+              choose(false);
+              showPreferences(true);
+              return;
+            }
             set(v as Direction);
             move(0);
             choose(false);

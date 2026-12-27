@@ -32,7 +32,13 @@ const LEAD = 3;
 
 interface MenuProps {
   /** Reserve a stable action area even when a profile has fewer choices. Long menus scroll inside it. */
-  cover?: { src?: string; category: string; status?: string; rows?: 3 | 4 | 5 | 6 | 7 | 8 };
+  cover?: {
+    src?: string;
+    category: string;
+    description?: string;
+    status?: string;
+    rows?: 3 | 4 | 5 | 6 | 7 | 8;
+  };
   focusKey: string;
   title: string;
   options: readonly MenuOption[];
@@ -169,6 +175,7 @@ export function Menu({
           <Clock className={styles.clock} />
           <Artwork key={cover.src} src={cover.src} className={styles.coverArt} />
           <div className={styles.caption}>
+            {cover.description && <div className={styles.description}>{cover.description}</div>}
             <p>{cover.category}</p>
             <h2>{title}</h2>
           </div>

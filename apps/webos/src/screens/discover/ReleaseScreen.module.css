@@ -613,3 +613,191 @@
 .screen[data-personal] .footer {
   top: 842px;
 }
+
+.screen:not([data-collection]) .header .chip {
+  padding: 10px 19px;
+  font-size: 23px;
+}
+.screen:not([data-collection]) .header h1 {
+  font-size: 43px;
+  max-width: 630px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.screen[data-mode='streaming']:not([data-collection]) .header {
+  height: 60px;
+  margin: 0;
+}
+.screen[data-mode='streaming']:not([data-collection]) .tabs {
+  height: 54px;
+}
+.screen[data-mode='streaming']:not([data-collection]) .brands {
+  height: 132px;
+}
+.screen[data-mode='streaming']:not([data-collection]) .brands .chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 132px;
+  border-radius: 19px;
+  font-size: 27px;
+  margin-right: 18px;
+}
+.screen[data-mode='streaming']:not([data-collection]) .brands .chip:first-child {
+  font-size: 22px;
+  width: 160px;
+}
+.screen[data-mode='streaming']:not([data-collection]) .brands .chip:last-child {
+  margin-right: 0;
+}
+.screen[data-mode='streaming']:not([data-collection]) .filters {
+  height: 94px;
+}
+.screen[data-mode='streaming']:not([data-collection]) .shelf {
+  top: 342px;
+}
+.screen[data-mode='streaming']:not([data-collection]) .cards {
+  top: 411px;
+}
+.screen[data-mode='streaming']:not([data-collection]) .poster {
+  height: 355px;
+}
+.screen[data-mode='streaming']:not([data-collection]) .back,
+.screen[data-mode='streaming']:not([data-collection]) .shade {
+  display: none;
+}
+.screen[data-mode='streaming']:not([data-collection]) .summary {
+  left: 0;
+  top: 849px;
+  padding: 0;
+  width: 100%;
+  height: 46px;
+  display: flex;
+  align-items: center;
+}
+.screen[data-mode='streaming']:not([data-collection]) .summary h2 {
+  order: -1;
+  font-size: 27px;
+  margin: 0 24px 0 0;
+  max-width: 630px;
+}
+.screen[data-mode='streaming']:not([data-collection]) .summary h2.empty {
+  position: absolute;
+  top: -430px;
+  max-width: 100%;
+}
+.screen[data-mode='streaming']:not([data-collection]) .summary p {
+  display: none;
+}
+.screen[data-mode='upcoming']:not([data-collection]) .inner {
+  top: 158px;
+}
+.screen[data-mode='upcoming']:not([data-collection]) .back,
+.screen[data-mode='upcoming']:not([data-collection]) .shade {
+  top: 319px;
+  height: 340px;
+  border-radius: 26px;
+}
+.screen[data-mode='upcoming']:not([data-collection]) .summary {
+  top: 205px;
+  left: 12px;
+  height: auto;
+}
+.screen[data-mode='upcoming']:not([data-collection]) .summary h2 {
+  font-size: 55px;
+  margin: 12px 0;
+}
+.screen[data-mode='upcoming']:not([data-collection]) .summary h2.empty {
+  font-size: 32px;
+  white-space: normal;
+}
+.screen[data-mode='upcoming']:not([data-collection]) .summary p {
+  max-width: 910px;
+}
+.featureActions {
+  display: flex;
+  margin-top: 18px;
+}
+.featureActions .chip {
+  border-radius: 16px;
+  padding: 16px 30px;
+  font-size: 26px;
+}
+.featureActions .chip:first-child:not(.focus) {
+  background: white;
+  color: #171126;
+}
+.screen[data-mode='upcoming']:not([data-collection]) .brands,
+.screen[data-mode='upcoming']:not([data-collection]) .filters {
+  position: absolute;
+  right: 24px;
+  top: 191px;
+  width: 563px;
+  flex-wrap: wrap;
+  height: auto;
+  justify-content: flex-start;
+}
+.screen[data-mode='upcoming']:not([data-collection]) .filters {
+  top: 314px;
+}
+.screen[data-mode='upcoming']:not([data-collection]) .brands .chip,
+.screen[data-mode='upcoming']:not([data-collection]) .filters .chip {
+  display: block;
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 10px 13px;
+  margin: 0 8px 9px 0;
+  font-size: 20px;
+  background: #171223e8;
+  color: #fff;
+  white-space: nowrap;
+}
+.screen[data-mode='upcoming']:not([data-collection]) .brands .selected {
+  background: #dcc8ff;
+  color: #100e18;
+}
+.screen[data-mode='upcoming']:not([data-collection]) .shelf {
+  top: 511px;
+}
+.screen[data-mode='upcoming']:not([data-collection]) .cards {
+  top: 578px;
+}
+.screen[data-mode='upcoming']:not([data-collection]) .poster {
+  height: 180px;
+}
+.screen[data-mode='upcoming']:not([data-collection]) .poster strong {
+  top: 48px;
+}
+.screen[data-mode='upcoming']:not([data-collection]) .footer {
+  top: 861px;
+}
+.screen[data-personal] .poster {
+  display: none;
+}
+.screen[data-personal] .tile::before {
+  content: '›';
+  margin-right: 22px;
+}
+.screen[data-personal] .tile small {
+  flex: none;
+  max-width: 45%;
+}
+.screen[data-network] .header .flex {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 730px;
+}
+.screen[data-network] .header .chip {
+  font-size: 20px;
+  margin: 0 6px 5px 0;
+  padding: 10px 12px;
+}
+.screen[data-network] .tabs .chip:nth-child(-n + 3) {
+  font-size: 25px;
+  height: 78px;
+}
+.screen[data-network] .tabs .chip:nth-child(-n + 3)::before {
+  content: '›';
+  margin-right: 24px;
+}

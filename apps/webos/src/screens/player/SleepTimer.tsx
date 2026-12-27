@@ -56,7 +56,7 @@ export function SleepChoices({
         : t('player.sleep.untilNote', { time: formatClock(timer.endsAt ?? 0) });
   return (
     <Pane focusKey={focusKey} preferred={`${focusKey}-${timer.choice}`} className={styles.content}>
-      <div className={styles.steps}>
+      <div className={styles.steps} data-stack="">
         {choices.map((choice) => {
           const name = choiceName(t, choice, episode);
           const chosen = choice === timer.choice;

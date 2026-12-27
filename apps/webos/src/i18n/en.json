@@ -587,6 +587,7 @@
     "syncDisagree": "Couldn't check this file against your video: other subtitles for it don't agree on the timing",
     "linedUp": "lined up",
     "style": "Subtitle style",
+    "defaultStyle": "Default subtitle style",
     "styleTab": "Style",
     "styleSummary": "{{size}}, {{colour}}",
     "styleKept": "Kept for this profile.",
@@ -763,7 +764,7 @@
     "account": "BannerTV account"
   },
   "languages": {
-    "title": "Languages and picture",
+    "title": "Languages & picture",
     "lead": "What every title starts with, unless you chose something else for it in the player. Kept for this profile.",
     "audio": "Audio: {{value}}",
     "audioTitle": "Audio",

@@ -18,9 +18,18 @@ export function Button({
   const className = [styles.button, variant === 'primary' && styles.primary, block && styles.block]
     .filter(Boolean)
     .join(' ');
+  const split = block && !children ? label.indexOf(': ') : -1;
   return (
     <Pressable {...rest} label={label} className={className} focusedClassName={styles.focused}>
-      {children ?? label}
+      {children ??
+        (split > 0 ? (
+          <>
+            <span>{label.slice(0, split)}</span>
+            <span className={styles.value}>{label.slice(split + 2)}</span>
+          </>
+        ) : (
+          label
+        ))}
     </Pressable>
   );
 }

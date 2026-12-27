@@ -170,3 +170,53 @@
 .drawer[data-overlay='player-tracks'] {
   padding-bottom: 26px;
 }
+
+.gallery .profile {
+  position: absolute;
+  right: 77px;
+  top: 43px;
+}
+.gallery .dismiss {
+  left: 72px;
+  right: auto;
+  top: 38px;
+  height: 74px;
+  width: 74px;
+  line-height: 74px;
+  font-size: 40px;
+}
+.gallery[data-overlay='home-picks'] .dismiss,
+.gallery[data-overlay$='-gallery'] .dismiss {
+  left: auto;
+}
+.drawer .dismiss {
+  width: 74px;
+  height: 74px;
+  top: 39px;
+  right: 39px;
+  line-height: 74px;
+}
+.drawer[data-overlay='player-info'] {
+  padding-bottom: 26px;
+}
+
+.center[data-overlay='picker-pin'] {
+  height: 1080px;
+  width: 1920px;
+  left: 0;
+  top: 0;
+  transform: none;
+  max-height: 1080px;
+  padding: 118px 0 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: radial-gradient(ellipse at 70% 25%, #2d203e, #0a0812 65%);
+}
+
+.drawer[data-overlay='player-more'] {
+  padding-bottom: 26px;
+}
+.drawer[data-overlay='player-still'] {
+  padding-top: 44px;
+  padding-bottom: 29px;
+}

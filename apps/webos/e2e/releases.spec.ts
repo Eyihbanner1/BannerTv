@@ -155,3 +155,27 @@ test('release reminders never cross profiles', async ({ page }) => {
   await expect(page.getByText('Add reminders or follow a series in My List.')).toBeVisible();
   await expect(key(page, 'release-card-0')).toHaveCount(0);
 });
+
+test('grouped streaming filters and order accept the remote and return to the trigger', async ({
+  page,
+}) => {
+  await start(page);
+  await openSection(page, 'discover');
+  await pointer(page, 'discover-services');
+  await expectFocus(page, 'release-mode-trending');
+  await pointer(page, 'release-providers');
+  await expectFocus(page, 'release-menu-0');
+  await press(page, 'ArrowDown', 'release-menu-1');
+  await press(page, 'ArrowUp', 'release-menu-0');
+  await press(page, 'Enter', 'release-providers');
+  await expect(page.locator('h1:visible')).toContainText('Netflix');
+  await pointer(page, 'release-filters');
+  await expectFocus(page, 'release-menu-0');
+  await press(page, 'ArrowDown', 'release-menu-1');
+  await press(page, 'ArrowUp', 'release-menu-0');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'Type' })).toBeVisible();
+  await press(page, 'ArrowDown', 'release-menu-1');
+  await press(page, 'Enter', 'release-type');
+  await expect(key(page, 'release-type')).toContainText('Series');
+});

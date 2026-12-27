@@ -18,7 +18,7 @@ import { Button } from '../../components/Button';
 import { useWatchTaste } from '../../data/watch-taste';
 import { isWatched } from '../../data/marks';
 import { useScreenFocus } from '../../app/use-screen-focus';
-import type { MenuOption } from '../../components/Menu';
+import { Menu, type MenuOption } from '../../components/Menu';
 import { Picker } from '../../components/Picker';
 import { Pressable } from '../../components/Pressable';
 import { useCalendar } from '../../data/calendar';
@@ -32,7 +32,6 @@ import {
 import { playedVideos, progress } from '../../data/playback';
 import { isKidsProfile } from '../../data/profiles';
 import { ContinueRow, useContinueItems } from '../home/ContinueRow';
-import { GRID_COLUMNS } from '../discover/grid-nav';
 import { PosterGrid } from '../discover/PosterGrid';
 import { openDetails } from '../home/Hero';
 import { CalendarList } from './CalendarList';
@@ -75,13 +74,14 @@ const versions = () =>
 export function LibraryScreen() {
   const { t } = useTranslation();
   const { ref, focusKey } = useFocusable<object, HTMLDivElement>({
-    focusKey: 'library-controls',
+    focusKey: 'library-header',
     preferredChildFocusKey: 'library-show',
     saveLastFocusedChild: false,
   });
   const [choice, setChoice] = useState<LibraryChoice>(() =>
     lastChoice.show === 'next' && isKidsProfile() ? { ...lastChoice, show: 'list' } : lastChoice,
   );
+  const [controls, setControls] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const version = useSyncExternalStore(subscribeAll, versions);
   const showCalendar = choice.show === 'calendar';
@@ -178,7 +178,7 @@ export function LibraryScreen() {
   ];
 
   return (
-    <div className={discover.screen} data-calendar={showCalendar || undefined}>
+    <div className={discover.screen} data-section={show} data-calendar={showCalendar || undefined}>
       {showCalendar && (
         <div className={page.sideCover}>
           <CoverRail />
@@ -194,7 +194,11 @@ export function LibraryScreen() {
       <FocusContext.Provider value={focusKey}>
         <div ref={ref} className={discover.libraryHeader}>
           <h1 className={discover.title} data-compact={show === 'list' || undefined}>
-            {t('rail.library')}
+            {show === 'history'
+              ? t('library.history')
+              : choosing
+                ? t('library.next')
+                : t('rail.library')}
           </h1>
           <div className={discover.tabs}>
             {showOptions
@@ -228,6 +232,7 @@ export function LibraryScreen() {
               )}
           </div>
           <div className={discover.libraryFilters}>
+            <Button focusKey="library-controls" label="Filters" onPress={() => setControls(true)} />
             <Picker
               focusKey="library-kind"
               cover={{ category: 'Library', rows: 6 }}
@@ -257,6 +262,41 @@ export function LibraryScreen() {
           </div>
         </div>
       </FocusContext.Provider>
+      {controls && (
+        <Menu
+          title="Library controls"
+          focusKey="library-control-menu"
+          returnFocusKey="library-controls"
+          cover={{ category: 'Library & sports', rows: 6, src: cover }}
+          selected={choice.show === 'list' ? choice.sort : undefined}
+          options={[
+            {
+              label: 'Show',
+              value: 'show',
+              detail: showOptions.find((o) => o.value === show)?.label,
+            },
+            {
+              label: t('library.kind'),
+              value: 'kind',
+              detail: kindOptions.find((o) => o.value === choice.kind)?.label,
+            },
+            ...sortOptions,
+            ...(!kids ? [{ label: t('library.next'), value: 'next' }] : []),
+          ]}
+          onClose={() => setControls(false)}
+          onSelect={(key) => {
+            setControls(false);
+            if (key === 'kind' || key === 'show') {
+              requestAnimationFrame(() => {
+                void setFocus('library-' + key);
+              });
+              return;
+            }
+            if (key === 'next') choose({ show: 'next' });
+            else choose({ show: 'list', sort: key as LibrarySort });
+          }}
+        />
+      )}
       {loaded && showCalendar && !calendarReady && (
         <p className={discover.message}>{t('calendar.loading')}</p>
       )}
@@ -275,6 +315,8 @@ export function LibraryScreen() {
         <PosterGrid
           key={`${choice.show}|${choice.kind}|${choice.sort}`}
           memoryKey={`library:${choice.show}:${choice.kind}:${choice.sort}`}
+          landscape={show === 'history'}
+          singleRow={show === 'list' && choice.kind === 'all' && !!continuing?.length}
           state={state}
           errorMessage=""
           emptyMessage={
@@ -290,20 +332,16 @@ export function LibraryScreen() {
           onFocusTile={onGridFocus}
         />
       )}
-      {loaded &&
-        choice.show === 'list' &&
-        choice.kind === 'all' &&
-        items.length <= GRID_COLUMNS &&
-        !!continuing?.length && (
-          <div className={discover.continuing}>
-            <ContinueRow
-              focusKey="library-continue"
-              items={continuing}
-              onItemFocus={() => undefined}
-              focusAfterRow={() => (items.length ? 'discover-grid' : 'library-show')}
-            />
-          </div>
-        )}
+      {loaded && choice.show === 'list' && choice.kind === 'all' && !!continuing?.length && (
+        <div className={discover.continuing}>
+          <ContinueRow
+            focusKey="library-continue"
+            items={continuing}
+            onItemFocus={() => undefined}
+            focusAfterRow={() => (items.length ? 'discover-grid' : 'library-show')}
+          />
+        </div>
+      )}
     </div>
   );
 }

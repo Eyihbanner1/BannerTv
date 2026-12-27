@@ -28,9 +28,13 @@ async function expectTitleFocused(page: Page): Promise<void> {
 
 /** From Settings' first button to the Services group on the right, past SubDL's row. */
 async function openServices(page: Page, first: string): Promise<void> {
-  await press(page, 'ArrowRight', 'settings-profiles');
-  await press(page, 'ArrowDown', 'settings-home-rows');
+  await press(page, 'ArrowRight', 'settings-home-rows');
+  await press(page, 'ArrowDown', 'settings-languages');
   await press(page, 'ArrowDown', 'settings-subdl');
+  await press(page, 'ArrowDown', 'settings-metadata');
+  await press(page, 'ArrowDown', 'settings-phone-watch');
+  await press(page, 'ArrowDown', 'settings-diagnostics');
+  await press(page, 'ArrowDown', 'settings-lab');
   await press(page, 'ArrowDown', first);
 }
 
@@ -43,7 +47,7 @@ test('Trakt signs in with a code shown on the TV, then brings in My List and whe
   await page.goto(APP_URL);
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
   await openSection(page, 'settings');
-  await expectFocus(page, 'settings-stream-choice');
+  await expectFocus(page, 'settings-profiles');
   await openServices(page, 'settings-trakt');
   await press(page, 'Enter', 'trakt-sign-in');
   await expectFocusLabel(page, 'Sign in to Trakt');
@@ -74,7 +78,7 @@ test('Trakt signs in with a code shown on the TV, then brings in My List and whe
   // Trakt's watchlist is in My List.
   await pressBack(page);
   await expectFocus(page, 'settings-trakt');
-  await press(page, 'ArrowLeft', 'settings-diagnostics');
+  await press(page, 'ArrowLeft', 'settings-probing');
   await press(page, 'ArrowLeft', 'rail-settings');
   await press(page, 'ArrowUp', 'rail-addons');
   await press(page, 'ArrowUp', 'rail-library');
@@ -109,7 +113,7 @@ test('signed in to Trakt, Details ticks what was watched, the player says what p
   await expectTitleFocused(page);
   await press(page, 'Enter', 'details-episodes-1');
   await expect(page.locator('[data-focused="true"]')).not.toHaveAttribute('aria-label', /watched/);
-  await press(page, 'ArrowUp', 'details-episodes-0');
+  await press(page, 'ArrowLeft', 'details-episodes-0');
   await expect(page.locator('[data-focused="true"]')).toHaveAttribute('aria-label', /, watched$/);
   await pressBack(page);
   await expectFocus(page, `${SERIES_ROW}-tile-0`);
@@ -139,7 +143,7 @@ test('signed in to Trakt, Details ticks what was watched, the player says what p
   await pressBack(page);
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
   await openSection(page, 'settings');
-  await expectFocus(page, 'settings-stream-choice');
+  await expectFocus(page, 'settings-profiles');
   await openServices(page, 'settings-trakt');
   await press(page, 'Enter', 'trakt-sync');
   await expect(page.getByText('Signed in to Trakt as sam_watches.')).toBeVisible();
@@ -180,7 +184,7 @@ test('TMDB adds the UK rating, studio and cast photos to Details, and can be tur
   await pressBack(page);
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
   await openSection(page, 'settings');
-  await expectFocus(page, 'settings-stream-choice');
+  await expectFocus(page, 'settings-profiles');
   await expect(
     page.getByText(/not endorsed, certified, or otherwise approved by TMDB/),
   ).toBeVisible();
@@ -193,7 +197,7 @@ test('TMDB adds the UK rating, studio and cast photos to Details, and can be tur
     page.getByText(/not endorsed, certified, or otherwise approved by TMDB/),
   ).toHaveCount(0);
 
-  await press(page, 'ArrowLeft', 'settings-diagnostics');
+  await press(page, 'ArrowLeft', 'settings-probing');
   await press(page, 'ArrowLeft', 'rail-settings');
   for (const item of ['addons', 'library', 'discover', 'search', 'home']) {
     await press(page, 'ArrowUp', `rail-${item}`);

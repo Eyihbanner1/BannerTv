@@ -86,3 +86,21 @@
   object-fit: cover;
   border-radius: 14px;
 }
+
+.content > .row > [data-focus-key='picks-shuffle'] {
+  position: absolute;
+  top: 14px;
+  right: 0;
+  margin: 0;
+  border-radius: 16px;
+  height: 65px;
+}
+.content > .row > [role='button']:not([data-focus-key^='picks-more-']) {
+  min-width: 0;
+  padding: 12px 24px;
+}
+.gradient [role='button'] {
+  min-width: 0;
+  padding: 15px 40px;
+  border-radius: 16px;
+}

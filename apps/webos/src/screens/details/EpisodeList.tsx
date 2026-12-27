@@ -135,12 +135,12 @@ const EpisodeItem = memo(function EpisodeItem({
           void setFocus('details-info');
           return false;
         }
-        // Keep the previous Up/Down shortcuts as well as horizontal navigation.
-        if (direction === 'up' && index > 0) {
+        // Advance within the horizontal strip. Up leaves it for the season selector.
+        if (direction === 'left' && index > 0) {
           void setFocus(listKey + '-' + (index - 1));
           return false;
         }
-        if (direction === 'down' && index < last) {
+        if (direction === 'right' && index < last) {
           void setFocus(listKey + '-' + (index + 1));
           return false;
         }

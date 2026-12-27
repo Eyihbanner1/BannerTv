@@ -15,6 +15,7 @@ import { useScreenFocus } from '../../app/use-screen-focus';
 import { Avatar, avatarArt } from '../../components/Avatar';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { Menu } from '../../components/Menu';
 import { Picker } from '../../components/Picker';
 import { PinPad } from '../../components/PinPad';
 import { Pressable } from '../../components/Pressable';
@@ -133,6 +134,8 @@ export function ProfileEditScreen({ id, unlocked = false }: { id?: string; unloc
     }
   };
 
+  const [options, setOptions] = useState(false);
+  const optionTarget = useRef('profile-options');
   const kidsOptions = [
     { value: KIDS_OFF, label: t('common.off') },
     ...KIDS_RATINGS.map((rating) => ({
@@ -266,6 +269,55 @@ export function ProfileEditScreen({ id, unlocked = false }: { id?: string; unloc
           </div>
         </div>
       </div>
+
+      {existing && (
+        <div className={styles.options}>
+          <Button
+            focusKey="profile-options"
+            label="Options"
+            onPress={() => {
+              optionTarget.current = 'profile-options';
+              setOptions(true);
+            }}
+          />
+        </div>
+      )}
+      {existing && options && (
+        <Menu
+          cover={{ category: 'Profiles & setup', rows: 6 }}
+          focusKey="profile-options-menu"
+          title="Profile options"
+          options={[
+            { value: 'profile-name', label: 'Profile name', detail: cleanName(name) },
+            {
+              value: 'profile-colour-' + colour,
+              label: 'Profile colour',
+              detail: String(colour + 1),
+            },
+            ...(canBeKids
+              ? [
+                  {
+                    value: 'profile-kids',
+                    label: t('profiles.kidsProfile'),
+                    detail: kids ?? t('common.off'),
+                  },
+                ]
+              : []),
+            { value: 'profile-pin', label: existing.pin ? t('pin.change') : t('pin.set') },
+            ...(existing.pin ? [{ value: 'profile-pin-remove', label: t('pin.remove') }] : []),
+            ...(canDelete
+              ? [{ value: 'profile-delete', label: t('profiles.delete'), detail: 'Confirm' }]
+              : []),
+          ]}
+          selected={undefined}
+          returnFocusKey={() => optionTarget.current}
+          onSelect={(key) => {
+            optionTarget.current = key;
+            setOptions(false);
+          }}
+          onClose={() => setOptions(false)}
+        />
+      )}
       {existing && pin && (
         <PinPad
           focusKey="profile-pin-pad"

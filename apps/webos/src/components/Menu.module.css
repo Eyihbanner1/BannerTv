@@ -106,7 +106,7 @@
 }
 .clock {
   position: absolute;
-  right: -860px;
+  right: -836px;
   top: -106px;
   font: 600 28px/1 var(--bt-font);
 }
@@ -132,14 +132,14 @@
   padding-left: 64px;
 }
 .coverOptions .option::before {
-  content: '›';
+  content: '···';
   position: absolute;
   left: 26px;
   color: var(--bt-text-muted);
 }
 .coverOptions .focused {
-  background: rgba(191, 153, 255, 0.27);
-  box-shadow: inset 0 0 0 2px rgba(207, 173, 255, 0.42);
+  background: rgba(191, 153, 255, 0.29);
+  box-shadow: inset 0 0 0 2px rgba(207, 173, 255, 0.24);
 }
 
 .context {
@@ -151,4 +151,50 @@
   background: var(--bt-chip);
   font: 600 29px/1.1 var(--bt-font);
   padding: 0 28px;
+}
+
+.coverOptions .option {
+  display: flex;
+  align-items: center;
+  padding-right: 26px;
+  font-size: 27px;
+  border-radius: 19px;
+}
+.coverOptions .option::before {
+  width: 30px;
+  text-align: center;
+  left: 21px;
+  top: 0;
+}
+.coverOptions .selected::before {
+  content: '✓';
+  color: var(--bt-accent);
+}
+.coverOptions .selected::after {
+  display: none;
+}
+.coverOptions .focused:not(.selected)::before {
+  content: '›';
+  font-size: 34px;
+}
+.coverOptions .label,
+.coverOptions .detail {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.coverOptions .detail {
+  margin-left: auto;
+  text-align: right;
+  font-weight: 500;
+  max-width: 54%;
+  flex-shrink: 0;
+  color: var(--bt-text-muted);
+  font-size: 24px;
+}
+
+.caption .description {
+  margin-bottom: 44px;
+  color: var(--bt-text);
+  font: 500 28px/1.4 var(--bt-font);
 }

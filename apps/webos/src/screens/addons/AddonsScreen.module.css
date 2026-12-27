@@ -448,3 +448,73 @@
   text-overflow: ellipsis;
   max-width: 968px;
 }
+
+.card {
+  height: 156px;
+  padding: 11px 28px 11px 20px;
+}
+.card .logo {
+  width: 80px;
+  height: 80px;
+}
+.card .name {
+  font-size: 29px;
+}
+.card::after {
+  content: '›';
+  position: absolute;
+  right: 22px;
+  font: 500 34px/1 var(--bt-font);
+}
+.card .text {
+  max-width: 620px;
+}
+.card .actions {
+  opacity: 0;
+}
+.card:focus-within,
+.card:hover {
+  padding-bottom: 65px;
+  background: #2a213e;
+}
+.card:focus-within::after,
+.card:hover::after {
+  display: none;
+}
+.card:focus-within .actions,
+.card:hover .actions {
+  opacity: 1;
+}
+.card:focus-within .description,
+.card:hover .description {
+  display: none;
+}
+.card:focus-within .summary,
+.card:hover .summary,
+.card:focus-within .state,
+.card:hover .state {
+  font-size: 20px;
+  line-height: 23px;
+}
+.card .actions {
+  bottom: 10px;
+}
+.actions > * {
+  font-size: 21px;
+}
+.installMain .dialogActions > [role='button']:not([data-focused]) {
+  background: var(--bt-chip);
+  color: var(--bt-text);
+}
+.installMain .dialogActions > [role='button']::before,
+.installMain .sourceLine::before {
+  content: '···';
+  margin-right: 18px;
+  color: var(--bt-accent);
+}
+.installMain .sourceLine {
+  justify-content: flex-start;
+}
+.installMain .sourceLine span {
+  margin-left: auto;
+}

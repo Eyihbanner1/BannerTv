@@ -197,17 +197,18 @@ interface ContinueRowProps {
   focusAfterRow: () => string;
 }
 
-type HeldChoice = 'remove' | 'details' | 'list';
+type HeldChoice = 'resume' | 'remove' | 'details' | 'list';
 
 /** What OK held on a tile offers, in order. */
 function heldOptions(t: TFunction, preview: MetaPreview): MenuOption[] {
   return [
-    { value: 'remove', label: t('browsing.removeFromContinue') },
+    ...(!isKidsProfile() ? [{ value: 'resume', label: 'Resume' }] : []),
     { value: 'details', label: t('home.details') },
     {
       value: 'list',
       label: library.has(preview.id) ? t('browsing.removeFromList') : t('browsing.addToList'),
     },
+    { value: 'remove', label: t('browsing.removeFromContinue') },
   ];
 }
 
@@ -310,6 +311,10 @@ export const ContinueRow = memo(function ContinueRow({
     if (!held) return;
     const { preview, index } = held;
     setHeld(null);
+    if (choice === 'resume') {
+      onPress(preview);
+      return;
+    }
     if (choice === 'remove') {
       leaveContinueWatching({ metaId: preview.id, type: preview.type });
     } else if (choice === 'details') {
@@ -393,7 +398,11 @@ export const ContinueRow = memo(function ContinueRow({
       )}
       {held && (
         <Menu
-          cover={{ rows: 4, category: 'Home & discovery' }}
+          cover={{
+            rows: 4,
+            category: 'Home & discovery',
+            src: held.preview.background ?? held.preview.poster,
+          }}
           focusKey="continue-menu"
           title={held.preview.name}
           options={heldOptions(t, held.preview)}

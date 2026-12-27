@@ -79,6 +79,7 @@ const FixtureTile = memo(function FixtureTile({
 });
 
 interface FixtureRowProps {
+  layout?: 'wide' | 'compact';
   focusKey: string;
   title: string;
   /** Muted words after the title. */
@@ -101,7 +102,13 @@ interface FixtureRowProps {
 export const FixtureRow = memo(function FixtureRow(props: FixtureRowProps) {
   const { focusKey, title, tag, fixtures, error, onRetry, onItemFocus, onItemPress } = props;
   const { t } = useTranslation();
-  const { step, visible } = FIXTURE_GEOMETRY;
+  const wide = !!props.layout;
+  const { step, visible } =
+    props.layout === 'compact'
+      ? { step: 989, visible: 1 }
+      : wide
+        ? { step: 532 + 21, visible: 3 }
+        : FIXTURE_GEOMETRY;
   const count = fixtures ? fixtures.length : visible;
   const [scrolled, setAnchor] = useState(() => recallScroll(focusKey));
   // A row that now holds fewer matches keeps focus on a real one.
@@ -177,7 +184,13 @@ export const FixtureRow = memo(function FixtureRow(props: FixtureRowProps) {
 
   return (
     <FocusContext.Provider value={focusKey}>
-      <section ref={ref} className={rowStyles.row} aria-label={title} data-row-key={focusKey}>
+      <section
+        ref={ref}
+        className={rowStyles.row}
+        aria-label={title}
+        data-row-key={focusKey}
+        data-wide={props.layout}
+      >
         <h2 className={rowStyles.title}>
           {title}
           {tag && <span className={rowStyles.tag}>{tag}</span>}

@@ -116,12 +116,12 @@ test('a series opens on season 1, and seasons switch as focus moves', async ({ p
   await expect(page.locator('section[aria-label="Morevna Project"]:visible')).toBeVisible();
   await expect(page.getByText('1. Season 1 episode 1')).toBeVisible();
 
-  for (let n = 1; n <= 6; n++) await press(page, 'ArrowDown', `details-episodes-${n}`);
+  for (let n = 1; n <= 6; n++) await press(page, 'ArrowRight', `details-episodes-${n}`);
   // The list slides so the focused episode stays near the top.
   await expect(page.getByText('7. Season 1 episode 7')).toBeInViewport();
 
-  await press(page, 'ArrowUp', 'details-episodes-5');
-  for (let n = 4; n >= 0; n--) await press(page, 'ArrowUp', `details-episodes-${n}`);
+  await press(page, 'ArrowLeft', 'details-episodes-5');
+  for (let n = 4; n >= 0; n--) await press(page, 'ArrowLeft', `details-episodes-${n}`);
   await press(page, 'ArrowUp', 'details-season-0');
   await expect.poll(() => tabInsideItsRow(page, 0)).toBe(true);
   await press(page, 'ArrowRight', 'details-season-1');

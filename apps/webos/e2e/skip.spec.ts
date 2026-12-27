@@ -140,8 +140,7 @@ test('with the controls up, Skip intro waits above the bar: Up from the bar reac
   const skip = page.locator('[data-focus-key="player-skip-chrome"]');
   await expect(skip).toBeVisible();
   await expect(skip).toHaveText('Skip intro');
-  await press(page, 'ArrowUp', 'player-seek');
-  await press(page, 'ArrowUp', 'player-skip-chrome');
+  await press(page, 'ArrowDown', 'player-skip-chrome');
   // Down goes back to the bar, and Up again to it.
   await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowUp', 'player-skip-chrome');
@@ -415,8 +414,7 @@ test('Skip intro from the paused controls plays on from the end of the intro', a
   await press(page, 'ArrowUp', 'player-play');
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await video(page)).playing).toBe(false);
-  await press(page, 'ArrowUp', 'player-seek');
-  await press(page, 'ArrowUp', 'player-skip-chrome');
+  await press(page, 'ArrowDown', 'player-skip-chrome');
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await video(page)).time).toBeGreaterThanOrEqual(59);
   await expect.poll(async () => (await video(page)).playing).toBe(true);

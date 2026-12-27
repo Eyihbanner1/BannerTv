@@ -33,3 +33,16 @@
 .block:not(.focused):not(.primary) {
   background: var(--bt-sheet-box);
 }
+
+.value {
+  margin-left: auto;
+  padding-left: 22px;
+  text-align: right;
+  font-weight: 500;
+  font-size: 0.88em;
+  color: inherit;
+  opacity: 0.85;
+}
+.block .value {
+  float: right;
+}

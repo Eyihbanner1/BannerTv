@@ -114,6 +114,7 @@ import { InfoSheet } from './InfoSheet';
 import { Overlay } from '../../components/Overlay';
 import { SheetList } from './SheetList';
 import { PlayerIcon } from './PlayerIcon';
+import { verticalTarget } from './player-direction';
 import { type PlayerAction, PlayerControls } from './PlayerControls';
 import { PlayerProblem } from './PlayerProblem';
 import { SkipCard } from './SkipCard';
@@ -1067,13 +1068,7 @@ export function PlayerScreen(props: PlayerScreenProps) {
       armHide();
       // Wheel navigation bypasses Pressable.onArrowPress. Follow the same
       // logical order as the D-pad, independent of each control's position.
-      const down = event.deltaY > 0;
-      let next: string | null;
-      if (at === 'player-skip-chrome') next = down ? 'player-seek' : null;
-      else if (at === 'player-seek')
-        next = down ? 'player-play' : skipInControls ? 'player-skip-chrome' : null;
-      else if (at?.endsWith('-button')) next = down ? null : 'player-play';
-      else next = down ? 'player-tracks-button' : 'player-seek';
+      const next = verticalTarget(at, event.deltaY > 0, skipInControls);
       event.stopPropagation();
       if (next && now - lastWheelStep.current >= WHEEL_STEP_MS) {
         lastWheelStep.current = now;
@@ -1852,11 +1847,14 @@ export function PlayerScreen(props: PlayerScreenProps) {
           artwork: item?.background ?? item?.poster,
           id: videoId ?? metaId,
         }}
-        visible={chrome}
-        onMore={() => openPanel('tools', 'player-info-button')}
+        visible={
+          chrome && (!panel || (panel === 'tracks' && sheetView === 'main') || panel === 'quality')
+        }
+        onMore={() => openPanel('tools', 'player-more-toggle')}
         title={title}
         subtitle={subtitle}
         facts={facts}
+        sports={!!sportsEvent}
         health={state.sportsHealth}
         live={state.live}
         liveWindow={state.liveWindow}
@@ -1990,7 +1988,7 @@ export function PlayerScreen(props: PlayerScreenProps) {
           <SheetList
             focusKey="player-more-list"
             visible={Math.min(8, tools.length + (speedShown ? 3 : 2))}
-            rowHeight={94}
+            rowHeight={93.6}
             remember={false}
             rows={[
               transport[0]!,

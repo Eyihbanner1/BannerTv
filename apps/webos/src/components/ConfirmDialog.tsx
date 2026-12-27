@@ -1,4 +1,3 @@
-import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { Button } from './Button';
 import { Overlay } from './Overlay';
 import styles from './ConfirmDialog.module.css';
@@ -19,12 +18,6 @@ interface ConfirmDialogProps {
 /** A yes-or-no question. Focus starts on the safe answer. */
 export function ConfirmDialog(props: ConfirmDialogProps) {
   const { focusKey, title, message, confirmLabel, cancelLabel, onConfirm, onCancel } = props;
-  // Preserve Left/Right on the stacked recovery page as well as Up/Down.
-  const move = (direction: string) => {
-    if (!props.recovery || (direction !== 'left' && direction !== 'right')) return true;
-    void setFocus(focusKey + (direction === 'left' ? '-confirm' : '-cancel'));
-    return false;
-  };
   return (
     <Overlay
       focusKey={focusKey}
@@ -60,15 +53,9 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
             variant="primary"
             focusKey={`${focusKey}-confirm`}
             label={confirmLabel}
-            onArrowPress={move}
             onPress={onConfirm}
           />
-          <Button
-            focusKey={`${focusKey}-cancel`}
-            label={cancelLabel}
-            onArrowPress={move}
-            onPress={onCancel}
-          />
+          <Button focusKey={`${focusKey}-cancel`} label={cancelLabel} onPress={onCancel} />
         </div>
       </div>
     </Overlay>

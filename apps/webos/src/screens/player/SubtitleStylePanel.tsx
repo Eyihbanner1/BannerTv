@@ -1,4 +1,4 @@
-import { FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
+import { setFocus, FocusContext, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import { type ReactNode, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Overlay } from '../../components/Overlay';
@@ -69,14 +69,19 @@ function FieldRow({
   chosen: string;
   children: ReactNode;
 }) {
-  const { ref, focusKey: key } = useFocusable<object, HTMLDivElement>({
+  const {
+    ref,
+    focusKey: key,
+    hasFocusedChild,
+  } = useFocusable<object, HTMLDivElement>({
+    trackChildren: true,
     focusKey,
     saveLastFocusedChild: false,
     preferredChildFocusKey: chosen,
   });
   return (
     <FocusContext.Provider value={key}>
-      <div ref={ref} className={styles.field}>
+      <div ref={ref} className={styles.field} data-editing={hasFocusedChild || undefined}>
         {children}
       </div>
     </FocusContext.Provider>
@@ -112,6 +117,11 @@ export function SubtitleStyleChoices({ focusKey }: { focusKey: string }) {
                 <Pressable
                   key={value}
                   focusKey={`${focusKey}-${field}-${value}`}
+                  onArrowPress={(dir) => {
+                    if (field !== 'position' || dir !== 'down') return true;
+                    void setFocus(focusKey + '-reset');
+                    return false;
+                  }}
                   label={`${t(`player.styleField.${field}`)}, ${name}`}
                   className={chosen ? `${styles.chip} ${styles.chosen}` : styles.chip}
                   focusedClassName={styles.focused}
@@ -125,6 +135,10 @@ export function SubtitleStyleChoices({ focusKey }: { focusKey: string }) {
             {field === 'position' && (
               <Pressable
                 focusKey={`${focusKey}-reset`}
+                onArrowPress={(dir) => {
+                  if (dir === 'up') void setFocus(focusKey + '-position-' + look.position);
+                  return false;
+                }}
                 label={t('player.styleReset')}
                 className={`${styles.chip} ${styles.reset}`}
                 focusedClassName={styles.focused}
@@ -175,7 +189,7 @@ export function SubtitleStylePanel({
       </div>
       <div className={styles.heading}>
         <small>Settings &amp; support</small>
-        <h2 className={styles.title}>{t('player.style')}</h2>
+        <h2 className={styles.title}>{t('player.defaultStyle')}</h2>
         <p className={styles.kept}>{t('player.styleKept')}</p>
       </div>
       <SubtitleStyleChoices focusKey="settings-style-choices" />

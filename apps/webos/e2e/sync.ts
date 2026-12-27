@@ -63,13 +63,13 @@ export async function openSettings(
 ): Promise<void> {
   await press(page, 'ArrowLeft', 'rail-home');
   for (const item of rail) await press(page, 'ArrowDown', `rail-${item}`);
-  await press(page, 'Enter', 'settings-stream-choice');
+  await press(page, 'Enter', 'settings-profiles');
 }
 
 /** From the top of Settings to BannerTV account. */
 export async function openAccount(page: Page, focus: string): Promise<void> {
-  await press(page, 'ArrowRight', 'settings-profiles');
-  await press(page, 'ArrowDown', 'settings-home-rows');
+  await press(page, 'ArrowRight', 'settings-home-rows');
+  await press(page, 'ArrowDown', 'settings-languages');
   await press(page, 'ArrowDown', 'settings-account');
   await press(page, 'Enter', focus);
 }

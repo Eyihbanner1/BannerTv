@@ -89,3 +89,19 @@
   height: 244px;
   transform: none;
 }
+
+.seeAll {
+  float: right;
+  background: none;
+  color: var(--bt-text-muted);
+  font: 500 24px/48px var(--bt-font);
+  padding: 0;
+  border: none;
+  cursor: pointer;
+}
+.seeAll:hover {
+  color: var(--bt-focus);
+}
+.home.withProgress .rows {
+  height: 362px;
+}

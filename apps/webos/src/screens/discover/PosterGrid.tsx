@@ -38,6 +38,8 @@ const ROWS_BEFORE_END = 2;
 const SHOWN_BY_DOWN = 3;
 
 interface PosterGridProps {
+  landscape?: boolean;
+  singleRow?: boolean;
   /** Where the grid keeps its scroll and last tile, per catalog and genre. */
   memoryKey: string;
   state: PagerState;
@@ -57,16 +59,18 @@ interface PosterGridProps {
  */
 export function PosterGrid(props: PosterGridProps) {
   const { memoryKey, state, errorMessage, emptyMessage, onRetry } = props;
+  const columns = props.landscape ? 3 : GRID_COLUMNS;
+  const pitch = props.landscape ? 360 : ROW_STEP;
   const { t } = useTranslation();
   const [anchorRow, setAnchorRow] = useState(() => recallScroll(memoryKey));
   const { items, status } = state;
   // Two rows of placeholders while the first page loads, so the remote has somewhere to go.
-  const count = items.length > 0 ? items.length : GRID_COLUMNS * 2;
-  const rows = Math.ceil(count / GRID_COLUMNS);
+  const count = items.length > 0 ? items.length : columns * 2;
+  const rows = Math.ceil(count / columns);
   const firstRow = Math.max(0, anchorRow - ROWS_BEFORE);
   const lastRow = Math.min(rows, anchorRow + ROWS_AFTER + 1);
-  const firstTile = firstRow * GRID_COLUMNS;
-  const lastTile = Math.min(count, lastRow * GRID_COLUMNS);
+  const firstTile = firstRow * columns;
+  const lastTile = Math.min(count, lastRow * columns);
   // The arrows move between tiles by index (grid-nav.ts), so spatial navigation
   // skips measuring them (navigation/spatial.ts). Not while a page has failed:
   // Try again then sits in the grid, and is found by position as before.
@@ -79,7 +83,10 @@ export function PosterGrid(props: PosterGridProps) {
     preferredChildFocusKey:
       drawnGridTile(recallFocus(memoryKey), firstTile, lastTile) ?? gridTileKey(firstTile),
     measureChildrenLayout: !byIndex,
-    nextFocusResolver: byIndex ? nextGridTile : undefined,
+    focusable: items.length > 0 || status !== 'done',
+    nextFocusResolver: byIndex
+      ? (direction, key, siblings) => nextGridTile(direction, key, siblings, columns)
+      : undefined,
   });
 
   // Tiles get handlers that never change, so focusing one redraws two tiles, not the grid.
@@ -89,7 +96,7 @@ export function PosterGrid(props: PosterGridProps) {
   });
   const onTileFocus = useCallback((index: number) => {
     const { props: current, anchorRow: anchor, rows: total } = latest.current;
-    const row = Math.floor(index / GRID_COLUMNS);
+    const row = Math.floor(index / (current.landscape ? 3 : GRID_COLUMNS));
     rememberFocus(current.memoryKey, gridTileKey(index));
     current.onFocusTile(index);
     if (canSlide() && row !== anchor) {
@@ -124,13 +131,13 @@ export function PosterGrid(props: PosterGridProps) {
     const tiles: HTMLElement[] = [];
     for (const row of rows) {
       if (row < 0) continue;
-      for (let index = row * GRID_COLUMNS; index < (row + 1) * GRID_COLUMNS; index++) {
+      for (let index = row * columns; index < (row + 1) * columns; index++) {
         const tile = track.querySelector<HTMLElement>(`[data-focus-key="${gridTileKey(index)}"]`);
         if (tile) tiles.push(tile);
       }
     }
     decodeAheadOfTiles(track, `grid-${anchorRow}`, tiles);
-  }, [anchorRow, count]);
+  }, [anchorRow, count, columns]);
   useEffect(() => () => leaveGrid(ahead.current.track), []);
 
   if (items.length === 0 && (status === 'error' || status === 'done')) {
@@ -154,11 +161,12 @@ export function PosterGrid(props: PosterGridProps) {
         key={index}
         focusKey={gridTileKey(index)}
         item={items[index]}
-        shape="poster"
+        shape={props.landscape ? 'landscape' : 'poster'}
+        extra={props.landscape ? { note: items[index]?.releaseInfo } : undefined}
         index={index}
         loadingLabel={loadingLabel}
-        left={(index % GRID_COLUMNS) * COLUMN_STEP}
-        top={Math.floor(index / GRID_COLUMNS) * ROW_STEP}
+        left={(index % columns) * (props.landscape ? 556 : COLUMN_STEP)}
+        top={Math.floor(index / columns) * pitch}
         onTileFocus={onTileFocus}
         onTilePress={onTilePress}
       />,
@@ -167,15 +175,21 @@ export function PosterGrid(props: PosterGridProps) {
 
   return (
     <FocusContext.Provider value={focusKey}>
-      <div ref={ref} className={styles.grid} data-index-nav={byIndex ? '' : undefined}>
+      <div
+        ref={ref}
+        className={styles.grid}
+        data-landscape={props.landscape || undefined}
+        data-single={props.singleRow || undefined}
+        data-index-nav={byIndex ? '' : undefined}
+      >
         <div
           ref={trackRef}
           className={styles.track}
-          style={{ transform: `translateY(${-anchorRow * ROW_STEP}px)` }}
+          style={{ transform: `translateY(${-anchorRow * pitch}px)` }}
         >
           {tiles}
           {status === 'error' && items.length > 0 && (
-            <div className={styles.more} style={{ top: rows * ROW_STEP }}>
+            <div className={styles.more} style={{ top: rows * pitch }}>
               <p>{errorMessage}</p>
               <Button
                 focusKey="discover-more-retry"

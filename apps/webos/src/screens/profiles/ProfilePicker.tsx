@@ -156,6 +156,7 @@ export function ProfilePicker({ mode }: ProfilePickerProps) {
       </div>
       {asking && (
         <PinPad
+          profile={asking}
           focusKey="picker-pin"
           title={t('pin.enterFor', { name: asking.name })}
           message={message}

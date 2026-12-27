@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import { clickCameWithOk } from '../navigation/ok-click';
 import { useBack } from '../navigation/use-back';
+import { activeProfile } from '../data/profiles';
+import { Avatar } from './Avatar';
 import { GalleryNav } from './GalleryNav';
 import styles from './Overlay.module.css';
 
@@ -78,6 +80,7 @@ export function Overlay(props: OverlayProps) {
     if (!clickCameWithOk()) onClose();
   };
 
+  const profile = placement === 'gallery' && !props.gallerySection ? activeProfile() : undefined;
   const root = document.getElementById('root');
   if (!root) return null;
   return createPortal(
@@ -107,7 +110,9 @@ export function Overlay(props: OverlayProps) {
           {(focusKey === 'player-more' ||
             focusKey === 'player-episodes' ||
             focusKey === 'player-sources' ||
-            focusKey === 'player-quality' ||
+            focusKey === 'player-still' ||
+            focusKey === 'player-info' ||
+            (focusKey === 'player-tracks' && placement === 'drawer') ||
             placement === 'gallery') && (
             <button
               type="button"
@@ -116,8 +121,13 @@ export function Overlay(props: OverlayProps) {
               aria-label={t('common.done')}
               onClick={onOutsideClick}
             >
-              ×
+              {profile ? '←' : '×'}
             </button>
+          )}
+          {profile && (
+            <div className={styles.profile} aria-hidden="true">
+              <Avatar profile={profile} size="corner" />
+            </div>
           )}
           {props.gallerySection && <GalleryNav current={props.gallerySection} close={onClose} />}
           {children}

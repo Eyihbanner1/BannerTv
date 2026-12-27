@@ -26,6 +26,9 @@ import { playTrailer } from '../../platform/youtube';
 import { entryKey, isHeavy, listOrder, streamFinder } from '../../player/finder';
 import { leaveSleepTimer } from '../../player/sleep';
 import {
+  FILTER_RESOLUTIONS,
+  filterResolutionLabel,
+  resolutionGroup,
   filterButtonLabel,
   filteredStatus,
   filterKey,
@@ -217,6 +220,33 @@ export function StreamsScreen(props: StreamsScreenProps) {
           </p>
         </div>
         <div className={styles.buttons}>
+          {item && ordered.length > 0 && (
+            <div className={styles.quick}>
+              {[
+                undefined,
+                ...FILTER_RESOLUTIONS.filter((r) =>
+                  ordered.some((entry) => resolutionGroup(entry.facts.resolution) === r),
+                ),
+              ].map((res) => {
+                const label = res ? filterResolutionLabel(res) : 'All streams';
+                return (
+                  <Button
+                    key={label}
+                    focusKey={'streams-chip-' + (res ?? 'all')}
+                    label={label}
+                    variant={filter.resolution === res ? 'primary' : 'secondary'}
+                    onPress={() => {
+                      const next = { ...filter };
+                      if (res) next.resolution = res;
+                      else delete next.resolution;
+                      setPreference('streamFilter', next);
+                      setAnchor(0);
+                    }}
+                  />
+                );
+              })}
+            </div>
+          )}
           <Button
             focusKey="streams-filter"
             label={filterButtonLabel(t, filter, names)}

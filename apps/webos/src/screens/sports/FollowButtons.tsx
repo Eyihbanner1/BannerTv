@@ -43,7 +43,7 @@ export function FollowButtons({ event }: { event: SportEvent }) {
         <Button
           key={`${target.kind}-${index}`}
           onArrowPress={(dir) => {
-            const to = dir === 'right' ? index + 1 : dir === 'left' ? index - 1 : -1;
+            const to = dir === 'down' ? index + 1 : dir === 'up' ? index - 1 : -1;
             if (to < 0 || to >= targets.length) return true;
             void setFocus('event-follow-' + to);
             return false;

@@ -118,6 +118,16 @@ function drawnRows(page: Page): Promise<string[]> {
 }
 
 /** Starts the app at SPORTS_NOW with Cinemeta, the sports addons and OpenSubtitles. */
+async function openFixtureDays(page: Page) {
+  await openSection(page, 'sports');
+  const focused = page.locator('[data-focused="true"]');
+  await expect(focused).toHaveAttribute('data-focus-key', /^sports-(?:kind-all|day-1)$/);
+  if ((await focused.getAttribute('data-focus-key')) === 'sports-kind-all') {
+    await press(page, 'ArrowUp', 'sports-fixtures');
+    await press(page, 'Enter', 'sports-day-1');
+  }
+  await expectFocus(page, 'sports-day-1');
+}
 async function startWithSports(page: Page, options: SportsOptions = {}) {
   await page.clock.install({ time: SPORTS_NOW });
   await watchScripts(page);
@@ -136,9 +146,8 @@ test('Home rows lists Live sport, which moves to the top and hides like a row', 
   const errors = watchErrors(page);
   const { requests } = await startWithSports(page);
   await openSection(page, 'settings');
-  await expectFocus(page, 'settings-stream-choice');
-  await press(page, 'ArrowRight', 'settings-profiles');
-  await press(page, 'ArrowDown', 'settings-home-rows');
+  await expectFocus(page, 'settings-profiles');
+  await press(page, 'ArrowRight', 'settings-home-rows');
   await press(page, 'Enter', 'home-rows-bannertv-continue-show');
   // Live sport can move above both personal rows and the first catalog row.
   await press(page, 'ArrowDown', 'home-rows-bannertv-my-list-show');
@@ -162,8 +171,7 @@ test('Home rows lists Live sport, which moves to the top and hides like a row', 
 
   // Hidden, it is neither drawn nor asked for again.
   await openSection(page, 'settings');
-  await press(page, 'ArrowRight', 'settings-profiles');
-  await press(page, 'ArrowDown', 'settings-home-rows');
+  await press(page, 'ArrowRight', 'settings-home-rows');
   await press(page, 'Enter', 'home-rows-bannertv-continue-show');
   // Now second, under Continue Watching.
   await press(page, 'ArrowDown', 'home-rows-bannertv-live-sport-show');
@@ -261,8 +269,7 @@ test('Sports groups the day by competition and works out live from kick-off time
   // The live catalog says its copy is fresh for half a minute: it is still asked at
   // most every 2 minutes.
   const { requests } = await startWithSports(page, { held: () => held, liveMaxAge: 30 });
-  await openSection(page, 'sports');
-  await expectFocus(page, 'sports-day-1');
+  await openFixtureDays(page);
   await expect(page.locator('[data-focus-key="sports-day-1"]')).toHaveText('Today');
   await expect(page.locator('[data-focus-key="sports-day-0"]')).toHaveText('Live now');
   await expect(page.locator('[data-focus-key="sports-day-3"]')).toHaveText('Fri 30');
@@ -286,6 +293,7 @@ test('Sports groups the day by competition and works out live from kick-off time
   // Tomorrow's 00:30 tip-off is not today's.
   await expect(page.getByText('Lakers')).toHaveCount(0);
 
+  await press(page, 'ArrowDown', 'sport-watch');
   await press(page, 'ArrowDown', `${EFL_CUP}-tile-0`);
   await press(page, 'ArrowRight', `${EFL_CUP}-tile-1`);
   await press(page, 'ArrowDown', 'sports-row-c-country-gb-sct-football-tile-0');
@@ -329,6 +337,11 @@ test('Sports groups the day by competition and works out live from kick-off time
 
   // Live now holds only what is live or about to start.
   await press(page, 'ArrowUp', `${EFL_CUP}-tile-1`);
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('[data-focused=true]')).toHaveAttribute(
+    'data-focus-key',
+    /^sport-(watch|details)$/,
+  );
   await press(page, 'ArrowUp', 'sports-day-1');
   await press(page, 'ArrowLeft', 'sports-day-0');
   await page.waitForTimeout(600);
@@ -356,8 +369,8 @@ test('Sports stability defaults on and remembers the remote choice', async ({ pa
   }
   await event();
   await expect(control).toContainText('Sports stability · On');
-  await press(page, 'ArrowRight', 'event-streams');
-  await press(page, 'ArrowRight', 'event-stability');
+  await press(page, 'ArrowDown', 'event-streams');
+  await press(page, 'ArrowDown', 'event-stability');
   await press(page, 'Enter', 'event-stability');
   await expect(control).toContainText('Sports stability · Off');
   await page.reload();
@@ -400,6 +413,7 @@ test('a match plays from the addon that listed it, and leaves nothing in Continu
     moreSports: true,
     moreSportsFirst: true,
   });
+  await expect(page.locator(`[data-row-key="${LIVE_ROW}"]`)).toHaveCount(1);
   await press(page, 'ArrowDown', `${SERIES_ROW}-tile-0`);
   await press(page, 'ArrowDown', `${LIVE_ROW}-tile-0`);
   await press(page, 'Enter', 'event-watch');
@@ -447,8 +461,7 @@ test('a replay keeps its place, but Home neither shows it to continue nor asks a
       'sport/football': (route) => answer(route, []),
     },
   });
-  await openSection(page, 'sports');
-  await expectFocus(page, 'sports-day-1');
+  await openFixtureDays(page);
   await expect(sportsRows(page).last()).toHaveText('Replays');
   // Down past More Sports' Try again and the matches to the replay.
   let focused = '';
@@ -535,8 +548,7 @@ test('a crowded day, odd items and addons that fail or hang never break Sports',
       },
     },
   });
-  await openSection(page, 'sports');
-  await expectFocus(page, 'sports-day-1');
+  await openFixtureDays(page);
 
   // More Sports answered 502: it is named, with Try again, and the rest still shows.
   await expect(page.getByText("More Sports didn't answer.")).toBeVisible();
@@ -620,6 +632,17 @@ test('Search finds a team by its everyday name, and can ask the sports addons', 
   expect(realErrors(errors)).toEqual([]);
 });
 
+async function moveToSportsAddon(page: Page) {
+  // The next card is to the right. Walk past each of this card's actions.
+  for (let i = 0; i < 10; i++) {
+    const current = page.locator('[data-focused="true"]');
+    if ((await current.getAttribute('aria-label')) === 'Move Test Sports up') break;
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(120);
+  }
+  await expectFocusLabel(page, 'Move Test Sports up');
+}
+
 test('Show in Sports: No puts the catalogs back on Home, and removing the addon forgets it', async ({
   page,
 }) => {
@@ -627,7 +650,7 @@ test('Show in Sports: No puts the catalogs back on Home, and removing the addon 
   await startWithSports(page);
   await openSection(page, 'addons');
   await expectFocusLabel(page, 'Move Cinemeta up');
-  await pressTo(page, 'ArrowDown', 'Move Test Sports up');
+  await moveToSportsAddon(page);
   await pressTo(page, 'ArrowRight', 'Move Test Sports down');
   await pressTo(page, 'ArrowRight', 'Show Test Sports in Sports: Automatic');
   await page.keyboard.press('Enter');
@@ -660,7 +683,7 @@ test('Show in Sports: No puts the catalogs back on Home, and removing the addon 
 
   // Removed while set to No: its setting goes, and so do the kick-offs kept for it.
   await openSection(page, 'addons');
-  await pressTo(page, 'ArrowDown', 'Move Test Sports up');
+  await moveToSportsAddon(page);
   await pressTo(page, 'ArrowRight', 'Move Test Sports down');
   await pressTo(page, 'ArrowRight', 'Show Test Sports in Sports: No');
   await removeAddon(page, 'Test Sports');
@@ -692,7 +715,7 @@ test('removing the last sports addon takes Sports out of the rail', async ({ pag
   await startWithSports(page);
   await openSection(page, 'addons');
   await expectFocusLabel(page, 'Move Cinemeta up');
-  await pressTo(page, 'ArrowDown', 'Move Test Sports up');
+  await moveToSportsAddon(page);
   await pressTo(page, 'ArrowRight', 'Move Test Sports down');
   await pressTo(page, 'ArrowRight', 'Show Test Sports in Sports: Automatic');
   expect(await railSections(page)).toContain('sports');
@@ -710,8 +733,7 @@ test('Sports gives way to Home when its last sports addon goes while it is open'
   let update: (manifest: unknown) => void = () => undefined;
   const updated = new Promise<unknown>((resolve) => (update = resolve));
   await startWithSports(page, { update: updated });
-  await openSection(page, 'sports');
-  await expectFocus(page, 'sports-day-1');
+  await openFixtureDays(page);
   await expect(sportsRows(page).first()).toHaveText('EFL Cup · 1 live of 2');
 
   update({ ...SPORTS_MANIFEST, version: '1.1.0', catalogs: [] });
@@ -726,8 +748,7 @@ test('Sports gives way to Home when its last sports addon goes while it is open'
 test('a long day is paged by its matches, not by every item', async ({ page }) => {
   const errors = watchErrors(page);
   const { requests } = await startWithSports(page);
-  await openSection(page, 'sports');
-  await expectFocus(page, 'sports-day-1');
+  await openFixtureDays(page);
   // Saturday is past the first page's last kick-off.
   await press(page, 'ArrowRight', 'sports-day-2');
   await press(page, 'ArrowRight', 'sports-day-3');
@@ -748,6 +769,7 @@ test('a long day is paged by its matches, not by every item', async ({ page }) =
     /^Club 36 FC v Athletic 36 FC, .*00:00$/,
   );
   const rowKey = await row.getAttribute('data-row-key');
+  await press(page, 'ArrowDown', 'sport-details');
   await press(page, 'ArrowDown', `${rowKey}-tile-0`);
   for (let n = 1; n < 24; n++) await press(page, 'ArrowRight', `${rowKey}-tile-${n}`);
   await expectFocusLabel(page, 'Club 59 FC v Athletic 59 FC, Other football, 23:00');
@@ -763,8 +785,7 @@ test.describe('in New York', () => {
   test('kick-offs and days follow the TV’s own time zone', async ({ page }) => {
     const errors = watchErrors(page);
     await startWithSports(page);
-    await openSection(page, 'sports');
-    await expectFocus(page, 'sports-day-1');
+    await openFixtureDays(page);
     // 15:30 in New York: the Lakers' 00:30 London tip-off is tonight at 20:30. The
     // rows first draw from what the Live sport row had; today's page follows.
     await expect(sportsRows(page)).toContainText(['EFL Cup · 1 live of 2']);
@@ -888,14 +909,14 @@ test('moving on into the rows before a day opens keeps the day they belong to', 
 }) => {
   const errors = watchErrors(page);
   await startWithSports(page);
-  await openSection(page, 'sports');
-  await expectFocus(page, 'sports-day-1');
+  await openFixtureDays(page);
   const today = ['EFL Cup · 1 live of 2', 'Scottish football', 'Earlier today'];
   await expect(sportsRows(page)).toHaveText(today);
 
   // Over Tomorrow and down into Today's rows, quicker than a rest on Tomorrow.
   await page.keyboard.press('ArrowRight');
   await expectFocus(page, 'sports-day-2');
+  await press(page, 'ArrowDown', 'sport-watch');
   await page.keyboard.press('ArrowDown');
   await expect(page.locator('[data-focused="true"]')).toHaveAttribute(
     'data-focus-key',
@@ -929,18 +950,27 @@ test('a competition on two days starts at its first match on each', async ({ pag
         ]),
     },
   });
-  await openSection(page, 'sports');
-  await expectFocus(page, 'sports-day-1');
+  await openFixtureDays(page);
   await expect(sportsRows(page).first()).toHaveText('EFL Cup · 7 live of 8');
+  await press(page, 'ArrowDown', 'sport-watch');
   await press(page, 'ArrowDown', `${EFL_CUP}-tile-0`);
   for (let n = 1; n <= 5; n++) await press(page, 'ArrowRight', `${EFL_CUP}-tile-${n}`);
 
   // Live now has the same competition: its row starts at its first match.
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('[data-focused=true]')).toHaveAttribute(
+    'data-focus-key',
+    /^sport-(watch|details)$/,
+  );
   await press(page, 'ArrowUp', 'sports-day-1');
   await press(page, 'ArrowLeft', 'sports-day-0');
   await page.waitForTimeout(600);
   await expect(page.locator('[data-focus-key="sports-day-0"]')).toHaveClass(/selected/);
   await expect(sportsRows(page).first()).toHaveText('EFL Cup · 7 live of 7');
+  await press(page, 'ArrowDown', 'sports-day-1');
+  await page.waitForTimeout(600);
+  await press(page, 'ArrowUp', 'sports-day-0');
+  for (const day of [1, 2, 3]) await press(page, 'ArrowDown', 'sports-day-' + day);
   await press(page, 'ArrowDown', `${EFL_CUP}-tile-0`);
   await expect(
     page.locator(`[data-row-key="${EFL_CUP}"] [data-focus-key="${EFL_CUP}-tile-0"]`),
@@ -953,13 +983,13 @@ test('a Live now row whose last match ends hands focus to the row in its place',
 }) => {
   const errors = watchErrors(page);
   await startWithSports(page);
-  await openSection(page, 'sports');
-  await expectFocus(page, 'sports-day-1');
+  await openFixtureDays(page);
   await expect(sportsRows(page).first()).toHaveText('EFL Cup · 1 live of 2');
   await press(page, 'ArrowLeft', 'sports-day-0');
   await page.waitForTimeout(600);
   await expect(sportsRows(page)).toHaveText(['EFL Cup · 1 live of 1', 'Scottish football']);
   const scottish = 'sports-row-c-country-gb-sct-football';
+  for (const day of [1, 2, 3]) await press(page, 'ArrowDown', 'sports-day-' + day);
   await press(page, 'ArrowDown', `${EFL_CUP}-tile-0`);
   await press(page, 'ArrowDown', `${scottish}-tile-0`);
 
@@ -1079,8 +1109,7 @@ test('odd items stay text, inside their tiles', async ({ page }) => {
       'sport/football': (route) => answer(route, []),
     },
   });
-  await openSection(page, 'sports');
-  await expectFocus(page, 'sports-day-1');
+  await openFixtureDays(page);
 
   // The script in a name stays text.
   const script = page.locator('[data-focus-key^="sports-row-"][data-focus-key*="-tile-"]', {
@@ -1116,8 +1145,8 @@ test('odd items stay text, inside their tiles', async ({ page }) => {
       beyond: beyond !== null && element.contains(beyond),
     };
   });
-  expect(tile.width).toBeLessThanOrEqual(384 * 1.1);
-  expect(tile.height).toBeLessThanOrEqual(176 * 1.1);
+  expect(tile.width).toBeLessThanOrEqual(532 * 1.1);
+  expect(tile.height).toBeLessThanOrEqual(151 * 1.1);
   expect(tile.hit).toBe(true);
   expect(tile.beyond).toBe(false);
   expect(realErrors(errors)).toEqual([]);
@@ -1145,12 +1174,17 @@ test('following a team or a competition puts its matches first, on Sports and on
 
   // Celtic v Rangers' page offers both sides, but not Scottish football: that row is
   // BannerTV's guess from the teams, not a competition.
-  await openSection(page, 'sports');
-  await expectFocus(page, 'sports-day-1');
+  await openFixtureDays(page);
+  await press(page, 'ArrowDown', 'sport-watch');
   await press(page, 'ArrowDown', `${EFL_CUP}-tile-0`);
   await press(page, 'ArrowDown', 'sports-row-c-country-gb-sct-football-tile-0');
   await press(page, 'Enter', 'event-watch');
   await expect(followButtons(page)).toHaveText(['Follow Celtic', 'Follow Rangers']);
+  await press(page, 'ArrowDown', 'event-streams');
+  if (await page.locator('[data-focus-key="event-remind"]').count())
+    await press(page, 'ArrowDown', 'event-remind');
+  if (await page.locator('[data-focus-key="event-stability"]').count())
+    await press(page, 'ArrowDown', 'event-stability');
   await press(page, 'ArrowDown', 'event-follow-0');
   await press(page, 'Enter', 'event-follow-0');
   await expect(followButtons(page)).toHaveText(['Following Celtic', 'Follow Rangers']);
@@ -1180,8 +1214,15 @@ test('following a team or a competition puts its matches first, on Sports and on
     .toEqual(['Celtic v Rangers', 'Arsenal v Brighton']);
 
   // A competition: every EFL Cup match joins Following, by kick-off.
-  await openSection(page, 'sports');
-  await expectFocus(page, 'sports-day-1');
+  await openFixtureDays(page);
+  // The followed fixture can be scheduled or live.
+  await press(
+    page,
+    'ArrowDown',
+    (await page.locator('[data-focus-key="sport-watch"]').count())
+      ? 'sport-watch'
+      : 'sport-details',
+  );
   await press(page, 'ArrowDown', 'sports-row-following-tile-0');
   await press(page, 'ArrowDown', `${EFL_CUP}-tile-0`);
   await press(page, 'ArrowRight', `${EFL_CUP}-tile-1`);
@@ -1191,9 +1232,14 @@ test('following a team or a competition puts its matches first, on Sports and on
     'Follow Burnley',
     'Follow EFL Cup',
   ]);
+  await press(page, 'ArrowDown', 'event-streams');
+  if (await page.locator('[data-focus-key="event-remind"]').count())
+    await press(page, 'ArrowDown', 'event-remind');
+  if (await page.locator('[data-focus-key="event-stability"]').count())
+    await press(page, 'ArrowDown', 'event-stability');
   await press(page, 'ArrowDown', 'event-follow-0');
-  await press(page, 'ArrowRight', 'event-follow-1');
-  await press(page, 'ArrowRight', 'event-follow-2');
+  await press(page, 'ArrowDown', 'event-follow-1');
+  await press(page, 'ArrowDown', 'event-follow-2');
   await press(page, 'Enter', 'event-follow-2');
   await expect(followButtons(page).last()).toHaveText('Following EFL Cup');
   await pressBack(page);
@@ -1205,20 +1251,39 @@ test('following a team or a competition puts its matches first, on Sports and on
     'Manchester City v Burnley',
   ]);
   // Live now starts with Following too.
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('[data-focused=true]')).toHaveAttribute(
+    'data-focus-key',
+    /^sport-(watch|details)$/,
+  );
   await press(page, 'ArrowUp', 'sports-day-1');
   await press(page, 'ArrowLeft', 'sports-day-0');
   await expect(sportsRows(page).first()).toHaveText('Following · 1 live of 2');
 
   // Unfollowing gives the competition its row back, and Back finds the match in it.
-  await press(page, 'ArrowRight', 'sports-day-1');
+  await press(page, 'ArrowDown', 'sports-day-1');
+  await press(page, 'Enter', 'sports-day-1');
   await expect(sportsRows(page).first()).toHaveText('Following · 1 live of 3');
+  // The followed fixture can be scheduled or live.
+  await press(
+    page,
+    'ArrowDown',
+    (await page.locator('[data-focus-key="sport-watch"]').count())
+      ? 'sport-watch'
+      : 'sport-details',
+  );
   await press(page, 'ArrowDown', 'sports-row-following-tile-0');
   await press(page, 'ArrowRight', 'sports-row-following-tile-1');
   await press(page, 'ArrowRight', 'sports-row-following-tile-2');
   await press(page, 'Enter', 'event-watch');
+  await press(page, 'ArrowDown', 'event-streams');
+  if (await page.locator('[data-focus-key="event-remind"]').count())
+    await press(page, 'ArrowDown', 'event-remind');
+  if (await page.locator('[data-focus-key="event-stability"]').count())
+    await press(page, 'ArrowDown', 'event-stability');
   await press(page, 'ArrowDown', 'event-follow-0');
-  await press(page, 'ArrowRight', 'event-follow-1');
-  await press(page, 'ArrowRight', 'event-follow-2');
+  await press(page, 'ArrowDown', 'event-follow-1');
+  await press(page, 'ArrowDown', 'event-follow-2');
   await press(page, 'Enter', 'event-follow-2');
   await expect(followButtons(page).last()).toHaveText('Follow EFL Cup');
   await pressBack(page);
@@ -1241,10 +1306,10 @@ test('Remind me shows a banner just before kick-off, after the player if it was 
 }) => {
   const errors = watchErrors(page);
   const { playback } = await startWithSports(page);
-  await openSection(page, 'sports');
-  await expectFocus(page, 'sports-day-1');
+  await openFixtureDays(page);
 
   // Arsenal v Brighton is live: nothing to remind of.
+  await press(page, 'ArrowDown', 'sport-watch');
   await press(page, 'ArrowDown', `${EFL_CUP}-tile-0`);
   await press(page, 'Enter', 'event-watch');
   await expect(page.locator('[data-focus-key="event-remind"]')).toHaveCount(0);
@@ -1254,8 +1319,8 @@ test('Remind me shows a banner just before kick-off, after the player if it was 
   // Manchester City v Burnley kicks off at 20:00: a reminder at 19:55.
   await press(page, 'ArrowRight', `${EFL_CUP}-tile-1`);
   await press(page, 'Enter', 'event-watch');
-  await press(page, 'ArrowRight', 'event-streams');
-  await press(page, 'ArrowRight', 'event-remind');
+  await press(page, 'ArrowDown', 'event-streams');
+  await press(page, 'ArrowDown', 'event-remind');
   await expect(page.locator('[data-focus-key="event-remind"]')).toHaveText('Remind me');
   await press(page, 'Enter', 'event-remind');
   await expect(page.locator('[data-focus-key="event-remind"]')).toHaveText('Reminder on');
@@ -1266,8 +1331,8 @@ test('Remind me shows a banner just before kick-off, after the player if it was 
   // match's key and its two sides, never the addon's address.
   await press(page, 'ArrowDown', 'sports-row-c-country-gb-sct-football-tile-0');
   await press(page, 'Enter', 'event-watch');
-  await press(page, 'ArrowRight', 'event-streams');
-  await press(page, 'ArrowRight', 'event-remind');
+  await press(page, 'ArrowDown', 'event-streams');
+  await press(page, 'ArrowDown', 'event-remind');
   await press(page, 'Enter', 'event-remind');
   await expect(page.getByText("BannerTV reminds you at 19:35 if it's open then.")).toBeVisible();
   const saved = (await readKv(page, 'sports.reminders')) as Array<{ name: string }>;
@@ -1371,4 +1436,30 @@ test.describe('with the team list held back until the launch settles (matcherAt 
       .poll(() => dataScripts(page), { timeout: 1500 })
       .toEqual([expect.stringMatching(/\/data\/sports-data\.js$/)]);
   });
+});
+
+test('Sports filter, featured actions and Fixtures follow the D-pad in both directions', async ({
+  page,
+}) => {
+  await startWithSports(page);
+  await openSection(page, 'sports');
+  await expectFocus(page, 'sports-kind-all');
+  await expect(sportsRows(page).first()).toContainText('EFL Cup');
+  await press(page, 'ArrowRight', 'sports-kind-football');
+  await press(page, 'Enter', 'sports-kind-football');
+  await press(page, 'ArrowDown', 'sport-watch');
+  await press(page, 'ArrowRight', 'sport-details');
+  await press(page, 'ArrowLeft', 'sport-watch');
+  await press(page, 'ArrowUp', 'sports-kind-football');
+  await press(page, 'ArrowLeft', 'sports-kind-all');
+  await press(page, 'Enter', 'sports-kind-all');
+  await press(page, 'ArrowUp', 'sports-fixtures');
+  await press(page, 'Enter', 'sports-day-1');
+  await press(page, 'ArrowUp', 'sports-fixtures');
+  await press(page, 'Enter', 'sports-kind-all');
+  await press(page, 'ArrowDown', 'sport-watch');
+  await press(page, 'ArrowRight', 'sport-details');
+  await press(page, 'Enter', 'event-watch');
+  await pressBack(page);
+  await expectFocus(page, 'sport-details');
 });

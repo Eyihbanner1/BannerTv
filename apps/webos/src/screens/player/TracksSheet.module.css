@@ -16,12 +16,12 @@
 }
 
 .audio {
-  left: 0;
+  left: 632px;
   width: 596px;
 }
 
 .languages {
-  left: 632px;
+  left: 0;
   width: 596px;
 }
 
@@ -289,7 +289,7 @@
   width: 596px;
   overflow: hidden;
 }
-.viewport[data-tab='languages'] .columns {
+.viewport[data-tab='audio'] .columns {
   transform: translateX(-632px);
 }
 .viewport[data-tab='settings'] .columns {
@@ -364,4 +364,159 @@
   font-size: 22px;
   line-height: 1.35;
   padding: 12px 0 0;
+}
+
+.compactView .head,
+.view .head {
+  padding-right: 82px;
+}
+.versionList [role='button'] {
+  display: flex;
+  align-items: center;
+  padding: 0 24px 0 62px;
+  font-size: 25px;
+}
+.versionList .versionTop {
+  width: auto;
+  min-width: 45%;
+  max-width: 70%;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+.versionList .versionTop + span {
+  margin-left: auto;
+  text-align: right;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.compactView .box {
+  background: none;
+  box-shadow: none;
+  border: 0;
+  padding: 12px 18px;
+  height: auto;
+  max-height: 208px;
+}
+.steps[data-adjust],
+.steps[data-drift] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 0;
+}
+.steps[data-adjust] .step,
+.steps[data-drift] .step {
+  display: flex;
+  align-items: center;
+  height: 64px;
+  margin: 0 4px 10px 0;
+  padding: 0 22px;
+  line-height: 1.2;
+  font-size: 25px;
+}
+.steps[data-adjust] [data-focus-key$='match'],
+.steps[data-adjust] [data-focus-key$='reset'],
+.steps[data-drift] .step,
+.steps[data-drift] .rowLabel {
+  grid-column: 1 / -1;
+}
+.steps[data-adjust] .step::before,
+.steps[data-drift] .step::before {
+  content: '···';
+  margin-right: 22px;
+  color: var(--bt-text-muted);
+}
+.steps[data-adjust] .stepFocused,
+.steps[data-drift] .stepFocused {
+  box-shadow: inset 0 0 0 2px var(--bt-accent);
+  background: var(--bt-selected);
+  color: var(--bt-text);
+}
+.drawer .shortcuts {
+  margin-top: 15px;
+}
+.audioNote {
+  position: absolute;
+  bottom: 2px;
+  width: 596px;
+}
+
+.drawer {
+  padding-top: 96px;
+}
+.drawer .columns {
+  height: 532px;
+}
+.viewport {
+  width: 584px;
+}
+.viewport .column {
+  width: 584px;
+}
+.compactView .head {
+  height: 99.3px;
+}
+.compactView .back {
+  margin-top: 10px;
+}
+.timingView {
+  position: relative;
+  min-height: 824px;
+}
+.timingView .head {
+  height: 99.3px;
+  padding-right: 82px;
+}
+.timingView .back {
+  margin-top: 10px;
+}
+.currentOffset {
+  position: absolute;
+  left: -864px;
+  bottom: 30px;
+  width: 770px;
+  padding: 21px 30px;
+  border-radius: 16px;
+  background: rgba(15, 12, 24, 0.94);
+  color: var(--bt-text);
+}
+.timingView .steps .step {
+  height: 81.6px;
+  margin: 0 0 12px;
+  font-size: 27px;
+}
+.timingView .steps[data-adjust] {
+  grid-column-gap: 12px;
+}
+.steps[data-adjust] .step[data-focus-key$='undo'] {
+  grid-column: 1 / -1;
+}
+.timingView .kept {
+  font-size: 20px;
+  line-height: 1.25;
+  padding-top: 4px;
+}
+.timingView .rowLabel {
+  line-height: 34px;
+}
+
+.viewport .audio [role='button'],
+.viewport .languages [role='button'] {
+  max-height: 83px;
+}
+
+.timingView .rowLabel {
+  line-height: 28px;
+  margin-top: 0;
+}
+.timingView .steps[data-drift] {
+  margin-top: 0;
+}
+.timingView .steps[data-drift] .step:last-child {
+  margin-bottom: 0;
+}
+.timingView .kept {
+  line-height: 1.15;
 }

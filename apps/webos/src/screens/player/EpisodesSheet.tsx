@@ -1,5 +1,5 @@
 import type { MetaDetail, Video } from '@bannertv/protocol';
-import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
+import { getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable } from '../../components/Pressable';
@@ -160,11 +160,12 @@ export function EpisodesSheet({
               onFocus={() => row.onFocus?.()}
               onPress={row.onPress}
               onArrowPress={(direction) => {
-                if (direction === 'right') {
+                if (direction === 'down') {
                   void setFocus(SHEET + '-list');
                   return false;
                 }
-                const next = seasonRows[index + (direction === 'down' ? 1 : -1)];
+                if (direction === 'up') return false;
+                const next = seasonRows[index + (direction === 'right' ? 1 : -1)];
                 if (next) void setFocus(next.focusKey);
                 return false;
               }}
@@ -180,7 +181,11 @@ export function EpisodesSheet({
           focusKey={`${SHEET}-list`}
           rows={episodeRows}
           onArrowPress={(direction) => {
-            if (direction !== 'left') return true;
+            if (
+              direction !== 'left' &&
+              !(direction === 'up' && getCurrentFocusKey() === episodeRows[0]?.focusKey)
+            )
+              return true;
             void setFocus(seasonRows[view]!.focusKey);
             return false;
           }}
