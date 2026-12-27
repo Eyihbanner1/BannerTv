@@ -1,4 +1,6 @@
 import type { Profile } from '@bannertv/core';
+import { profiles } from '@tv/data/profiles';
+import { useSyncExternalStore } from 'react';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, Text } from 'react-native';
 import Svg, { Ellipse, Path } from 'react-native-svg';
@@ -14,6 +16,8 @@ export function Avatar({
   /** A circle, as on Home and in Settings, rather than the TV's rounded square. */
   round?: boolean;
 }) {
+  // Shared phones keep the active viewer’s initial visible in the small switcher.
+  const { profiles: viewers } = useSyncExternalStore(profiles.subscribe, profiles.get);
   const [from, to] = PROFILE_ART[profile.colour % PROFILE_ART.length]!;
   return (
     <LinearGradient
@@ -25,7 +29,7 @@ export function Avatar({
         { width: size, height: size, borderRadius: round ? size / 2 : size / 4 },
       ]}
     >
-      {round && size > 36 ? (
+      {round && (size > 36 || viewers.length > 1) ? (
         <Text style={{ fontSize: size * 0.46, color: colors.onPlay, fontWeight: '700' }}>
           {Array.from(profile.name)[0]?.toUpperCase()}
         </Text>
