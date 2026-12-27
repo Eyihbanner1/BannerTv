@@ -1266,9 +1266,10 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
               onPress={goBack}
               accessibilityRole="button"
               accessibilityLabel={t('phone.leavePlayer')}
-              style={styles.iconButton}
+              style={[styles.iconButton, wideControls && styles.wideBack]}
+              hitSlop={wideControls ? 6 : 0}
             >
-              <OutlineIcon name="back" size={22} />
+              <OutlineIcon name="back" size={wideControls ? 18 : 22} />
             </Pressable>
             <View style={styles.titles}>
               <Text style={styles.title} numberOfLines={1}>
@@ -2136,6 +2137,7 @@ const styles = StyleSheet.create({
   problemButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, marginTop: space.s },
   controls: { justifyContent: 'space-between' },
   top: { flexDirection: 'row', alignItems: 'center', gap: space.s, paddingTop: space.m },
+  wideBack: { width: 36, height: 36, borderRadius: 18, marginVertical: 6 },
   iconButton: {
     width: touch.min,
     height: touch.min,
@@ -2248,6 +2250,8 @@ const styles = StyleSheet.create({
   shortcut: {
     minWidth: touch.min,
     minHeight: 44,
+    // Keep the full tap target below the glyphs and above the system gesture area.
+    paddingBottom: 22,
     flexDirection: 'row',
     gap: 7,
     alignItems: 'center',

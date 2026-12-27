@@ -44,6 +44,7 @@ export function ProfilePicker({ mode }: { mode: 'launch' | 'switch' }) {
   const { height } = useWindowDimensions();
   const { profiles: list } = useSyncExternalStore(profiles.subscribe, profiles.get);
   const current = useSyncExternalStore(activeProfileId.subscribe, activeProfileId.get);
+  const viewer = list.find((item) => item.id === current);
   const adult = mode === 'switch' && !!current && !isKidsProfile();
   const edit = (id?: string) => {
     if (!adult || isKidsProfile() || (!id && !canAddProfile())) return;
@@ -110,16 +111,32 @@ export function ProfilePicker({ mode }: { mode: 'launch' | 'switch' }) {
           >
             <OutlineIcon name="back" size={20} />
           </Pressable>
-          {adult && (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.replace('/manage-profiles')}
-              style={styles.manage}
-            >
-              <OutlineIcon name="rows" size={15} />
-              <Text style={styles.tag}>Manage</Text>
-            </Pressable>
-          )}
+          <View style={styles.actions}>
+            {adult && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.replace('/manage-profiles')}
+                style={styles.manage}
+              >
+                <OutlineIcon name="rows" size={15} />
+                <Text style={styles.tag}>Manage</Text>
+              </Pressable>
+            )}
+            {viewer && (
+              <>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('phone.tabs.search')}
+                  hitSlop={5}
+                  style={styles.action}
+                  onPress={() => router.replace('/search')}
+                >
+                  <OutlineIcon name="search" size={21} />
+                </Pressable>
+                <Avatar profile={viewer} size={33} round />
+              </>
+            )}
+          </View>
         </View>
       )}
       <Text style={styles.title} accessibilityRole="header">
@@ -242,6 +259,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  actions: { flexDirection: 'row', gap: 11, alignItems: 'center' },
+  action: { width: 36, height: 38, alignItems: 'center', justifyContent: 'center' },
   manage: {
     minHeight: 38,
     paddingHorizontal: 13,
@@ -277,12 +296,13 @@ const styles = StyleSheet.create({
     color: colors.text,
     textAlign: 'center',
     lineHeight: 35,
-    marginBottom: 44,
+    marginBottom: 36,
   },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
+    paddingTop: 8,
     rowGap: 34,
     columnGap: 43,
     paddingHorizontal: space.l,

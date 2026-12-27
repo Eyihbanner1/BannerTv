@@ -25,7 +25,7 @@ export function Avatar({
         { width: size, height: size, borderRadius: round ? size / 2 : size / 4 },
       ]}
     >
-      {round ? (
+      {round && size > 36 ? (
         <Text style={{ fontSize: size * 0.46, color: colors.onPlay, fontWeight: '700' }}>
           {Array.from(profile.name)[0]?.toUpperCase()}
         </Text>

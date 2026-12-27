@@ -987,52 +987,55 @@ export function SearchScreen() {
       </View>
       {resultsCover ? (
         <View style={styles.shortcuts}>
-          {KINDS.map((value) => {
-            const count = value === 'movie' || value === 'series' ? current?.[value] : undefined;
-            const detail =
-              value === 'all'
-                ? term
-                : count
-                  ? String(count) + (count === 1 ? ' result' : ' results')
-                  : '';
-            return (
-              <Pressable
-                key={value}
-                testID={'search-kind-' + value}
-                accessibilityLabel={kindLabel(value)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: kind === value }}
-                onPress={() => setKind(value)}
-                style={({ pressed }) => [
-                  styles.shortcut,
-                  kind === value && styles.selected,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <OutlineIcon
-                  name={value === 'all' ? 'sparkles' : value === 'movie' ? 'info' : 'chevron'}
-                  color={colors.prismTop}
-                  size={17}
-                />
-                <Text numberOfLines={1} style={styles.shortcutName}>
-                  {value === 'all' ? t('search.topResults') : kindLabel(value)}
-                </Text>
-                {!!detail && (
-                  <Text numberOfLines={1} style={styles.count}>
-                    {detail}
+          {kinds
+            .filter((value) => value !== 'sports')
+            .map((value) => {
+              const count = value === 'movie' || value === 'series' ? current?.[value] : undefined;
+              const detail =
+                value === 'all'
+                  ? term
+                  : count
+                    ? String(count) + (count === 1 ? ' result' : ' results')
+                    : '';
+              return (
+                <Pressable
+                  key={value}
+                  testID={'search-kind-' + value}
+                  accessibilityLabel={kindLabel(value)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: kind === value }}
+                  onPress={() => setKind(value)}
+                  style={({ pressed }) => [
+                    styles.shortcut,
+                    kind === value && styles.selected,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  {value === 'people' ? (
+                    <Icon name="more" size={17} color={colors.prismTop} />
+                  ) : (
+                    <OutlineIcon
+                      name={value === 'all' ? 'sparkles' : value === 'movie' ? 'info' : 'chevron'}
+                      color={colors.prismTop}
+                      size={17}
+                    />
+                  )}
+                  <Text numberOfLines={1} style={styles.shortcutName}>
+                    {value === 'all' ? t('search.topResults') : kindLabel(value)}
                   </Text>
-                )}
-                {value === 'movie' && (
-                  <OutlineIcon name="chevron" color={colors.prismTop} size={14} />
-                )}
-              </Pressable>
-            );
-          })}
-          {(canFindPeople || sportsSources || picker) && (
+                  {!!detail && (
+                    <Text numberOfLines={1} style={styles.count}>
+                      {detail}
+                    </Text>
+                  )}
+                  {value === 'movie' && (
+                    <OutlineIcon name="chevron" color={colors.prismTop} size={14} />
+                  )}
+                </Pressable>
+              );
+            })}
+          {(!!sportsSources || !!picker) && (
             <ChipRow inset={0} keyboardShouldPersistTaps="handled">
-              {canFindPeople && (
-                <Chip label="People" on={kind === 'people'} onPress={() => setKind('people')} />
-              )}
               {!!sportsSources && (
                 <Chip
                   label={t('sports.title')}
