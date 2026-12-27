@@ -61,6 +61,7 @@ interface DetailsScreenProps {
   /** An episode to open the episodes on, as a Watch Next card names it. */
   video?: string;
   childPlay?: boolean;
+  episodes?: boolean;
   /**
    * This visit to the page, the same when Back comes back to it: where it
    * was left is kept per visit, so a page opened afresh opens where the
@@ -319,7 +320,15 @@ function startLabel(t: TFunction, point: StartPoint): string {
  * episodes in a panel on the right. It draws what the tile knew at once and
  * fills in the rest when the addon answers.
  */
-export function DetailsScreen({ type, id, preview, video, visit, childPlay }: DetailsScreenProps) {
+export function DetailsScreen({
+  type,
+  id,
+  preview,
+  video,
+  visit,
+  childPlay,
+  episodes,
+}: DetailsScreenProps) {
   const { t } = useTranslation();
   const query = useMemo(() => addonClient.meta(type, id), [type, id]);
   const state = useQuery(query);
@@ -477,7 +486,7 @@ export function DetailsScreen({ type, id, preview, video, visit, childPlay }: De
   // button when there is one to resume, as Resume did before.
   const defaultFocus = failed
     ? 'details-retry'
-    : start?.kind === 'resume' && !askedOther
+    : start?.kind === 'resume' && !askedOther && !episodes
       ? 'details-start'
       : hasEpisodes && kidsAllowed
         ? 'details-episodes'

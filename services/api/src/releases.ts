@@ -59,7 +59,7 @@ const genres: Record<string, [number, number]> = {
 };
 const modes = ['popular', 'new', 'soon', 'returning', 'network', 'leaving', 'arrivals', 'trending'];
 const periods = ['today', 'week', 'next', 'month', '30', 'year'];
-const countries =
+export const countries =
   'US GB CA AU NZ IE FR DE ES IT NL BE SE NO DK FI PL PT IN JP KR BR MX ZA NG GH KE AE PH SG MY ID TR AT CH AR CO CL TH HK TW'.split(
     ' ',
   );
@@ -242,6 +242,16 @@ export type Schedule = (
 ) => Promise<{ events: ScheduleRow[]; more: boolean } | undefined>;
 
 const platformKeys = Object.keys(services) as Platform[];
+export function regionalServices(region: Record<string, unknown>, ids: ProviderIds = services) {
+  const providers = [...rows(region.flatrate), ...rows(region.ads)];
+  return platformKeys.filter((key) =>
+    providers.some(
+      (p) =>
+        ids[key].some((id) => id === p.provider_id) ||
+        (key === 'paramount' && paramountPlan.test(str(p.provider_name))),
+    ),
+  );
+}
 function card(
   data: Record<string, unknown>,
   q: ReleaseQuery,
@@ -266,14 +276,7 @@ function card(
   )
     return;
   const region = object(object(object(data['watch/providers']).results)[q.country]);
-  const providers = [...rows(region.flatrate), ...rows(region.ads)];
-  const platforms = platformKeys.filter((key) =>
-    providers.some(
-      (p) =>
-        ids[key].some((id) => id === p.provider_id) ||
-        (key === 'paramount' && paramountPlan.test(str(p.provider_name))),
-    ),
-  );
+  const platforms = regionalServices(region, ids);
   // Prefer explicit regional evidence. If the provider field was omitted,
   // a single-service discovery request still identifies its own matches.
   if (

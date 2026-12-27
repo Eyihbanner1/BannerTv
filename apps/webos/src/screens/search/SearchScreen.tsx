@@ -1,8 +1,8 @@
-import { CoverRail } from '../../components/CoverRail';
-import page from '../Screen.module.css';
 import {
   canPersonalizeCatalog,
   rankBrowseTitles,
+  roleOf,
+  topResults,
   type WatchTaste,
   type CatalogSource,
   type DiscoverSource,
@@ -56,6 +56,13 @@ import {
   visibleTitles,
 } from '../../data/search-results';
 import { sportsState } from '../../data/sports';
+import { serviceStatus } from '../../data/api';
+import { type Platform, useReleaseSettings } from '../../data/releases';
+import { useSearchTmdbOn, searchService } from '../../data/tmdb';
+import { ServicePicker } from '../discover/ServicePicker';
+import { RegionalResults } from './RegionalResults';
+import { BestMatch } from './BestMatch';
+import { searchKeys, useSearchRemote } from './use-search-remote';
 import { useTitleEnrichment } from '../../data/title-enrichment';
 import { useWatchTaste } from '../../data/watch-taste';
 import { useQuery } from '../../data/use-query';
@@ -69,7 +76,7 @@ import styles from './SearchScreen.module.css';
 import { RailIcon } from '../../components/RailIcon';
 
 /** Searching starts once typing pauses this long. */
-const TYPING_PAUSE_MS = 500;
+const TYPING_PAUSE_MS = 350;
 /** Shorter terms match too much to be useful. */
 const MIN_TERM_LENGTH = 2;
 const RESULT_PREFIX = 'search-res-';
@@ -238,6 +245,7 @@ const PlannedResultRow = memo(function PlannedResultRow({
 });
 
 interface RemoteResultRowProps {
+  kind: Kind;
   taste: WatchTaste | null;
   row: RemoteRow;
   /** How many titles the row shows: -1 while it is asked, 0 when it found none or failed. */
@@ -257,6 +265,7 @@ const remoteCount = (row: RemoteRow) => `t-${row.key}`;
  */
 const RemoteResultRow = memo(function RemoteResultRow({
   row,
+  kind,
   taste,
   onCount,
   onGone,
@@ -267,11 +276,12 @@ const RemoteResultRow = memo(function RemoteResultRow({
   const state = useQuery(row.query);
   const items = useMemo(() => {
     if (!state.data) return null;
-    const visible = remoteTitles(state.data);
+    const all = remoteTitles(state.data);
+    const visible = kind === 'all' ? all : all.filter((item) => item.type === kind);
     if (!taste || row.kind === 'titles' || (row.kind === 'discover' && row.row.filter.newest))
       return visible;
     return rankBrowseTitles(visible, taste);
-  }, [state.data, row, taste]);
+  }, [state.data, row, taste, kind]);
   // Like a planned row, it only adds to what the addons found: it goes quietly when it has nothing.
   const count = items ? items.length : state.status === 'error' ? 0 : -1;
   const focusKey = `${REMOTE_PREFIX}${row.key}`;
@@ -321,7 +331,12 @@ function Suggestions({ items, onPick, onFocus }: SuggestionsProps) {
   }, [keys]);
   if (items.length === 0) return null;
   return (
-    <div className={styles.suggestions} role="group" aria-label={t('search.suggestions')}>
+    <div
+      data-search-line="body"
+      className={styles.suggestions}
+      role="group"
+      aria-label={t('search.suggestions')}
+    >
       {items.map((item) => (
         <div key={item.key} className={styles.suggestion}>
           <Button
@@ -355,7 +370,7 @@ function Help({ allFailed, someFailed, help, onPick, onRetry, onFocus }: HelpPro
   const { t } = useTranslation();
   if (allFailed) {
     return (
-      <div className={styles.help}>
+      <div className={styles.help} data-search-line="body">
         <Button
           focusKey={HELP_RETRY}
           label={t('common.tryAgain')}
@@ -370,7 +385,7 @@ function Help({ allFailed, someFailed, help, onPick, onRetry, onFocus }: HelpPro
     <div className={styles.help}>
       {someFailed && <p className={styles.helpNote}>{t('search.someNoAnswer')}</p>}
       {meant !== undefined && (
-        <div className={styles.helpLine}>
+        <div className={styles.helpLine} data-search-line="body">
           <Button
             focusKey={HELP_MEANT}
             label={t('search.didYouMean', { term: meant })}
@@ -382,16 +397,18 @@ function Help({ allFailed, someFailed, help, onPick, onRetry, onFocus }: HelpPro
       {help.chips.length > 0 && (
         <>
           <h2 className={styles.heading}>{t('search.tryGenres')}</h2>
-          {help.chips.map((chip, index) => (
-            <div key={chip.label} className={styles.chip}>
-              <Button
-                focusKey={`${HELP_PREFIX}genre-${index}`}
-                label={chip.label}
-                onFocus={onFocus}
-                onPress={() => onPick(chip.query)}
-              />
-            </div>
-          ))}
+          <div data-search-line="body" className={styles.genres}>
+            {help.chips.map((chip, index) => (
+              <div key={chip.label} className={styles.chip}>
+                <Button
+                  focusKey={`${HELP_PREFIX}genre-${index}`}
+                  label={chip.label}
+                  onFocus={onFocus}
+                  onPress={() => onPick(chip.query)}
+                />
+              </div>
+            ))}
+          </div>
         </>
       )}
     </div>
@@ -406,7 +423,11 @@ function firstHelpKey(allFailed: boolean, help: SearchHelp | undefined): string 
   return help.chips.length > 0 ? `${HELP_PREFIX}genre-0` : undefined;
 }
 
+type Kind = 'all' | 'movie' | 'series' | 'people' | 'sports';
 interface ResultsProps {
+  kind: Kind;
+  services: Platform[];
+  country: string;
   summary: boolean;
   showSummary: (visible: boolean) => void;
   term: string;
@@ -429,6 +450,9 @@ interface ResultsProps {
  * a typo, the addons' rows come before the understood ones.
  */
 function Results({
+  kind,
+  services,
+  country,
   summary,
   showSummary,
   term,
@@ -445,8 +469,32 @@ function Results({
   const [locked, setLocked] = useState<WatchTaste | null>();
   const taste = locked === undefined ? live : locked;
   const smart = useSmartSearch(term, sources, discover, taste);
-  const { named, remote, multiQuery, planned, plannedLast, queries, states, results, failed, top } =
-    smart;
+  const { multiQuery, plannedLast, queries, states, failed } = smart;
+  const keeps = useCallback((type?: string) => kind === 'all' || !type || type === kind, [kind]);
+  const remote = useMemo(
+    () => smart.remote.filter((row) => keeps(remoteRowType(row))),
+    [smart.remote, keeps],
+  );
+  const named = useMemo(
+    () => smart.named.filter((row) => keeps(remoteRowType(row))),
+    [smart.named, keeps],
+  );
+  const planned = useMemo(
+    () => smart.planned.filter((row) => keeps(row.type)),
+    [smart.planned, keeps],
+  );
+  const results = useMemo(
+    () =>
+      kind === 'all'
+        ? smart.results
+        : smart.results.map((items) => items?.filter((item) => keeps(item.type)) ?? null),
+    [smart.results, kind, keeps],
+  );
+  const top = useMemo(() => {
+    if (smart.top.status !== 'shown' || kind === 'all') return smart.top;
+    const items = smart.top.items.filter((item) => keeps(item.type));
+    return items.length ? { status: 'shown' as const, items } : { status: 'none' as const };
+  }, [smart.top, kind, keeps]);
   const candidates = useMemo(() => {
     const pool: MetaPreview[] = [];
     results.forEach((group, i) => {
@@ -472,6 +520,24 @@ function Results({
     [text, smart.multi, taste, candidates],
   );
   const firstSuggestion = suggestions[0]?.key;
+  // The combined row takes care of deduplication and ranking when sources overlap.
+  // Even a single source gets a best match. Never promote sport or adult sources.
+  const best = useMemo(() => {
+    const eligible = results.map((group, i) =>
+      sources[i]?.addon.manifest.behaviorHints.adult
+        ? []
+        : (group ?? []).filter((m) => !m.sport && (m.type === 'movie' || m.type === 'series')),
+    );
+    const first = top.status === 'shown' ? top.items[0] : undefined;
+    if (first && eligible.some((group) => group.includes(first))) return first;
+    return topResults(smart.understanding, eligible, { taste }, 1)[0];
+  }, [results, sources, smart.understanding, taste, top]);
+  const [held, setHeld] = useState<MetaPreview>();
+  const match =
+    held &&
+    results.some((group) => group?.some((item) => item.type === held.type && item.id === held.id))
+      ? held
+      : best;
   const [counts, setCounts] = useState<Readonly<Record<string, number>>>({});
   const [sportsContent, setSportsContent] = useState(false);
   const trackRef = useRef<HTMLDivElement>(null);
@@ -633,6 +699,7 @@ function Results({
 
   const tmdbRow = (row: RemoteRow) => (
     <RemoteResultRow
+      kind={kind}
       key={`t-${row.key}`}
       taste={taste}
       row={row}
@@ -692,7 +759,8 @@ function Results({
         : undefined;
     return plannedLast ? (fromAddon ?? fromPlan) : (fromPlan ?? fromAddon);
   }
-  const destination = useRef(SEARCH_FIELD);
+  const destination = useRef('search-summary');
+
   const person = suggestions.find((item) => item.kind === 'person');
   const provider = sources.find((_, index) => !!results[index]?.length);
   const countFor = (type: string) => {
@@ -748,18 +816,19 @@ function Results({
       detail: someFailed || allFailed ? 'Unavailable sources' : '—',
     },
   ];
+  if (services.length)
+    return (
+      <RegionalResults
+        smart={smart}
+        kind={kind}
+        term={term}
+        sources={sources}
+        services={services}
+        country={country}
+      />
+    );
   return (
     <>
-      <div className={styles.summaryButton}>
-        <Button
-          focusKey="search-summary"
-          label="Search results"
-          onPress={() => {
-            destination.current = 'search-summary';
-            showSummary(true);
-          }}
-        />
-      </div>
       {summary && (
         <Menu
           focusKey="search-summary-menu"
@@ -772,7 +841,10 @@ function Results({
           options={summaryRows}
           selected={undefined}
           returnFocusKey={() => destination.current}
-          onClose={() => showSummary(false)}
+          onClose={() => {
+            destination.current = 'search-summary';
+            showSummary(false);
+          }}
           onSelect={(value) => {
             const row = summaryRows.find((item) => item.value === value)?.row;
             if (value === 'retry' ? !someFailed && !allFailed : !row || !doesFocusableExist(row))
@@ -783,30 +855,16 @@ function Results({
           }}
         />
       )}
-      <div className={styles.shortcuts}>
-        {targets.map(({ key, label, row }) =>
-          row ? (
-            <Pressable
-              key={key}
-              focusKey={'search-jump-' + key}
-              label={label}
-              className={styles.shortcut}
-              focusedClassName={styles.jumpFocus}
-              onPress={() => {
-                void setFocus(doesFocusableExist(row) ? row : SEARCH_FIELD);
-              }}
-            >
-              {label}
-              <span aria-hidden="true">›</span>
-            </Pressable>
-          ) : (
-            <div key={key} className={styles.shortcut} data-testid={'search-empty-' + key}>
-              {label}
-              <span>{smart.settled ? '—' : '…'}</span>
-            </div>
-          ),
-        )}
-      </div>
+      {match && (
+        <BestMatch
+          item={match}
+          term={term}
+          onFocus={() => {
+            setHeld(match);
+            onHelpFocus();
+          }}
+        />
+      )}
       <div className={styles.results}>
         {allFailed && <p className={styles.message}>{t('search.noAnswer')}</p>}
         {nothing && <p className={styles.message}>{t('search.nothingFound', { term })}</p>}
@@ -868,15 +926,14 @@ function Keypad({
   submit,
   text,
 }: {
-  onChange: (text: string) => void;
+  onChange: (text: string, key: string) => void;
   submit: () => void;
   text: string;
 }) {
   const { t } = useTranslation();
-  const keys = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890', 'space', 'erase', 'clearText', 'submit'];
   return (
     <div className={styles.keys}>
-      {keys.map((key) => {
+      {searchKeys.map((key) => {
         const label = key.length === 1 ? key : t('search.' + key);
         return (
           <Pressable
@@ -896,6 +953,7 @@ function Keypad({
                   : key === 'erase'
                     ? Array.from(text).slice(0, -1).join('')
                     : text + (key === 'space' ? ' ' : key),
+                'search-key-' + key,
               );
             }}
           >
@@ -913,7 +971,7 @@ function SearchShelf({ source }: { source: DiscoverSource }) {
   const movies = source.catalog.type === 'movie';
   if (!state.items.length) return null;
   return (
-    <div className={movies ? styles.films : styles.shows}>
+    <div data-search-line="body" className={movies ? styles.films : styles.shows}>
       <h2>
         {source.catalog.name} {typeLabel(t, source.catalog.type)}
       </h2>
@@ -939,7 +997,7 @@ function SearchBrowse({ sources }: { sources: readonly DiscoverSource[] }) {
   // Only ordinary, unrestricted browse catalogues, never a search query.
   if (isKidsProfile()) return null;
   return (
-    <div className={styles.browse}>
+    <div className={styles.browse} data-search-right="">
       {['movie', 'series'].map((type) => {
         const source = sources.find(
           ({ catalog, addon }) =>
@@ -1013,101 +1071,84 @@ export function SearchScreen() {
     );
   }, [ready, collection.addons, sports.homeLeaveOut]);
   const [text, setText] = useState(memory.text);
-  const [keypad, setKeypad] = useState(false);
+
   const [summary, showSummary] = useState(false);
   const [term, setTerm] = useState(memory.term);
 
-  useScreenFocus(SEARCH_FIELD);
+  const { root, lastKeyRef, lastResultRef } = useSearchRemote(term);
+  const [selection, setSelection] = useState<Kind>('all');
+  const [chosen, setChosen] = useState<Platform[]>([]);
+  const tmdb = useSearchTmdbOn();
+  const canFindPeople = tmdb && !isKidsProfile();
+  const lookup = useSyncExternalStore(
+    serviceStatus.subscribe,
+    () => serviceStatus.get().availability === true,
+  );
+  const { country, loaded } = useReleaseSettings();
+  const kind =
+    (selection === 'people' && !canFindPeople) || (selection === 'sports' && !sportsSources)
+      ? 'all'
+      : selection;
+  const canFilter = canFindPeople && lookup && loaded && kind !== 'people' && kind !== 'sports';
+  const services = canFilter ? chosen : [];
+  const filtered = useMemo(
+    () => (kind === 'all' ? sources : sources.filter((s) => s.catalog.type === kind)),
+    [sources, kind],
+  );
+  const filters: { id: Kind; name: string }[] = [
+    { id: 'all', name: 'All' },
+    { id: 'movie', name: 'Movies' },
+    { id: 'series', name: t('library.series') },
+  ];
+  if (canFindPeople) filters.push({ id: 'people', name: 'People' });
+  if (sportsSources) filters.push({ id: 'sports', name: t('sports.title') });
+  useScreenFocus(SEARCH_FIELD, true, true);
   useEffect(loadRecentSearches, []);
 
   const search = useCallback((next: string) => {
     if (next === memory.term) return;
-    // Rows keep the same focus keys from one term to the next: start them afresh.
     forgetFocus(RESULT_PREFIX);
     memory.term = next;
     memory.slideRow = undefined;
     setTerm(next);
+    showSummary(false);
+    if (!next) {
+      setSelection('all');
+      setChosen([]);
+    }
   }, []);
 
   useEffect(() => {
-    if (keypad) return;
     memory.text = text;
-    const timer = setTimeout(() => search(termOf(text)), TYPING_PAUSE_MS);
+    const next = termOf(text);
+    const timer = setTimeout(() => search(next), next ? TYPING_PAUSE_MS : 0);
     return () => clearTimeout(timer);
-  }, [text, search, keypad]);
+  }, [text, search]);
 
-  // A recent search, a spelling or a genre: it goes in the box and is searched at once.
+  function resetRows() {
+    forgetFocus(RESULT_PREFIX);
+    memory.slideRow = undefined;
+    lastResultRef.current = '';
+    showSummary(false);
+  }
   const pick = useCallback(
     (picked: string) => {
-      // The box is the natural place to continue from. Focus moves there before
-      // the button pressed goes with the old results: otherwise spatial
-      // navigation puts focus back on the screen a moment later, mid-typing.
       void Promise.resolve(setFocus(SEARCH_FIELD)).then(() => {
-        setKeypad(false);
         setText(picked);
         search(termOf(picked));
       });
     },
     [search],
   );
-
-  const browsing = ready && (sources.length > 0 || !!sportsSources) && (keypad || (!term && !text));
   const submit = () => {
     const next = termOf(text);
-    setKeypad(false);
     search(next);
     if (next) recentSearches.add(next);
   };
-  let body;
-  if (ready && sources.length === 0 && !sportsSources) {
-    body = <p className={styles.message}>{t('search.noAddons')}</p>;
-  } else if (browsing) {
-    body = (
-      <>
-        <Keypad
-          text={text}
-          onChange={(next) => {
-            setKeypad(true);
-            setText(next);
-          }}
-          submit={() => {
-            void setFocus(SEARCH_FIELD);
-            submit();
-          }}
-        />
-        <RecentSearches onPick={pick} />
-        <SearchBrowse sources={discover} />
-      </>
-    );
-  } else if (term === '') {
-    body = <RecentSearches onPick={pick} />;
-  } else if (ready) {
-    body = (
-      <Results
-        key={term}
-        summary={summary}
-        showSummary={showSummary}
-        term={term}
-        text={text}
-        sources={sources}
-        discover={discover}
-        sportsSources={sportsSources}
-        onPick={pick}
-      />
-    );
-  }
-
+  const hasSources = sources.length > 0 || !!sportsSources;
+  const pending = termOf(text) !== term;
   return (
-    <div
-      className={browsing ? [styles.screen, styles.landing].join(' ') : styles.screen}
-      data-results={(!!term && !browsing) || undefined}
-    >
-      {!!term && !browsing && (
-        <div className={page.sideCover}>
-          <CoverRail />
-          <small>Home &amp; discovery</small>Search results
-        </div>
-      )}
+    <div className={styles.screen} ref={root} data-results={!!term || undefined}>
       <div className={styles.header}>
         <h1 className={styles.title}>{t('rail.search')}</h1>
         <div className={styles.field}>
@@ -1120,34 +1161,203 @@ export function SearchScreen() {
             placeholder={t('search.placeholder')}
             value={text}
             onChange={(next) => {
-              setKeypad(false);
+              lastKeyRef.current = '';
               setText(next);
-            }}
-            onArrowPress={(dir) => {
-              if (browsing && dir === 'down') {
-                void setFocus('search-key-A');
-                return false;
-              }
-              return true;
             }}
             onSubmit={submit}
           />
         </div>
       </div>
-      {browsing && termOf(text) && (
-        <div className={styles.resultsButton}>
+      {ready && !hasSources ? (
+        <p className={styles.message}>{t('search.noAddons')}</p>
+      ) : (
+        ready && (
+          <>
+            <Keypad
+              text={text}
+              onChange={(next, key) => {
+                lastKeyRef.current = key;
+                setText(next);
+              }}
+              submit={() => {
+                void setFocus(SEARCH_FIELD);
+                submit();
+              }}
+            />
+            {!term && !pending ? (
+              <>
+                <RecentSearches onPick={pick} />
+                <SearchBrowse sources={discover} />
+              </>
+            ) : (
+              <div data-search-right="" className={styles.pane}>
+                <div className={styles.filters} data-search-line="filters">
+                  {filters.map(({ id, name }) => (
+                    <Pressable
+                      key={id}
+                      focusKey={'search-filter-' + id}
+                      label={name}
+                      className={styles.filter + (kind === id ? ' ' + styles.selected : '')}
+                      focusedClassName={styles.keyFocus}
+                      onPress={() => {
+                        if (kind === id) return;
+                        resetRows();
+                        setSelection(id);
+                        if (id === 'people' || id === 'sports') setChosen([]);
+                      }}
+                    >
+                      {name}
+                    </Pressable>
+                  ))}
+                  {canFilter && (
+                    <ServicePicker
+                      focusKey="search-providers"
+                      services={services}
+                      onArrowPress={() => true}
+                      onApply={(next) => {
+                        resetRows();
+                        setChosen(next);
+                      }}
+                    />
+                  )}
+                  {!pending && kind !== 'sports' && kind !== 'people' && !services.length && (
+                    <Button
+                      focusKey="search-summary"
+                      label="Search results"
+                      onPress={() => showSummary(true)}
+                    >
+                      Results
+                    </Button>
+                  )}
+                </div>
+                {pending ? (
+                  <p className={styles.message} role="status">
+                    Searching…
+                  </p>
+                ) : kind === 'people' ? (
+                  <People key={term} term={term} />
+                ) : kind === 'sports' && sportsSources ? (
+                  <SportOnly key={term} term={term} sources={sportsSources} />
+                ) : (
+                  <Results
+                    key={JSON.stringify([term, kind, services, country])}
+                    kind={kind}
+                    country={country}
+                    services={services}
+                    summary={summary}
+                    showSummary={showSummary}
+                    term={term}
+                    text={text}
+                    sources={filtered}
+                    discover={discover}
+                    sportsSources={kind === 'all' ? sportsSources : null}
+                    onPick={pick}
+                  />
+                )}
+              </div>
+            )}
+          </>
+        )
+      )}
+    </div>
+  );
+}
+
+function People({ term }: { term: string }) {
+  const query = useMemo(() => searchService().multi(term), [term]);
+  const state = useQuery(query);
+  const [chosen, choose] = useState<number>();
+  const people = state.data?.people;
+  const person = people?.find((p) => p.id === chosen) ?? people?.[0];
+  const credits = useMemo(
+    () => (person ? searchService().person(person.id, roleOf(person.department), false) : null),
+    [person],
+  );
+  const answer = useQuery(credits);
+  const rows = answer.data?.titles;
+  const retry = state.status === 'error' ? query : answer.status === 'error' ? credits : null;
+  return (
+    <>
+      {!!people?.length && (
+        <div data-search-line="body" className={styles.people}>
+          {people.map((p) => (
+            <Pressable
+              key={p.id}
+              focusKey={'search-person-' + p.id}
+              label={p.name}
+              className={styles.filter + (p === person ? ' ' + styles.selected : '')}
+              focusedClassName={styles.keyFocus}
+              onPress={() => {
+                forgetFocus(RESULT_PREFIX);
+                choose(p.id);
+              }}
+            >
+              {p.name}
+            </Pressable>
+          ))}
+        </div>
+      )}
+      {retry ? (
+        <div className={styles.message} data-search-line="body">
           <Button
-            focusKey="search-results"
-            label="Results"
+            focusKey="search-retry-person"
+            label="Try again"
             onPress={() => {
-              void setFocus(SEARCH_FIELD);
-              submit();
-              showSummary(true);
+              void setFocus('search-filter-people');
+              retry.retry();
             }}
           />
         </div>
+      ) : !people ? (
+        <p className={styles.message}>Searching…</p>
+      ) : !person ? (
+        <p className={styles.message}>No people found. Try a different spelling.</p>
+      ) : rows && !rows.length ? (
+        <p className={styles.message}>No titles found for {person.name}.</p>
+      ) : (
+        <Row
+          key={person.id}
+          focusKey={'search-res-person-' + person.id}
+          title={person.name}
+          tag={TMDB_TAG}
+          shape="poster"
+          visible={4}
+          items={rows ?? null}
+          onItemFocus={() => undefined}
+          onItemPress={(item) => {
+            recentSearches.add(term);
+            openDetails(item);
+          }}
+        />
       )}
-      {body}
+    </>
+  );
+}
+
+function SportOnly({ term, sources }: { term: string; sources: readonly CatalogSource[] }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [found, setFound] = useState(false);
+  const slide = useCallback((key: string) => {
+    memory.slideRow = key;
+    slideTrack(track.current, key);
+  }, []);
+  const layout = useCallback(() => slideTrack(track.current, memory.slideRow), []);
+  const leave = useCallback(() => {
+    void setFocus('search-filter-sports');
+  }, []);
+  return (
+    <div className={styles.results}>
+      {!found && <p className={styles.message}>No matching events yet.</p>}
+      <div ref={track} className={styles.track}>
+        <SportsResults
+          term={term}
+          sources={sources}
+          onFocusRow={slide}
+          onContent={setFound}
+          onLayout={layout}
+          onLeave={leave}
+        />
+      </div>
     </div>
   );
 }

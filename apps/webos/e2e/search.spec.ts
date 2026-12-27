@@ -52,7 +52,9 @@ test('Search finds titles as typing pauses, and Back returns to the result', asy
   await pressBack(page);
   await expectFocus(page, `${MOVIE_RESULTS}-tile-0`);
   await expect(input).toHaveValue('sintel');
-  await press(page, 'ArrowUp', FIELD);
+  // The first poster now sits directly below the best match. Left returns to the input.
+  await press(page, 'ArrowUp', 'search-play');
+  await press(page, 'ArrowLeft', FIELD);
 
   // Opening a result remembered the search, across launches too.
   await page.waitForTimeout(300);
@@ -538,6 +540,11 @@ test('a kids profile’s TMDB rows keep to titles within its UK rating', async (
   // Rated 12A at the cinema and 15 at home: a 15, above the profile's PG.
   await expect(titles.locator('[data-focus-key$="-tile-1"]')).toHaveCount(0);
   expect(tmdb.searches).toContain('titles?query=snow&ratings=1');
+  await expect(
+    page.locator(
+      '[data-focus-key="search-filter-people"], [data-focus-key="search-filter-sports"], [data-focus-key="search-providers"], [data-focus-key="search-play"]',
+    ),
+  ).toHaveCount(0);
   // A kids profile is never offered people, so nobody is looked for.
   expect(tmdb.searches.filter((asked) => asked.indexOf('multi') === 0)).toEqual([]);
 
@@ -590,7 +597,8 @@ test('Cinematic keypad keeps focus through the search pause and hands back to th
   await page.locator('[data-focus-key="search-key-submit"]').click();
   await expectFocus(page, FIELD);
   await expect(field).toHaveValue('SINTEL');
-  await expect(page.locator('[data-focus-key="search-key-A"]')).toHaveCount(0);
+  await expect(page.locator('[data-focus-key="search-key-A"]')).toBeVisible();
+  await expect(page.locator('[data-focus-key="search-play"]')).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(field).toBeFocused();
 });

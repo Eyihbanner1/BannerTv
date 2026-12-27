@@ -28,10 +28,12 @@ export interface ServiceFilter {
 }
 
 export function ServicePicker({
+  focusKey = 'discover-providers',
   services,
   onApply,
   onArrowPress,
 }: {
+  focusKey?: string;
   services: Platform[];
   onApply: (selected: Platform[]) => void;
   onArrowPress: (direction: string) => boolean;
@@ -50,7 +52,7 @@ export function ServicePicker({
   return (
     <>
       <Pressable
-        focusKey="discover-providers"
+        focusKey={focusKey}
         label={'Services: ' + title}
         className={picker.chip}
         focusedClassName={picker.focused}
@@ -62,8 +64,8 @@ export function ServicePicker({
       {draft && (
         <Menu
           title="Streaming services"
-          focusKey="discover-providers-menu"
-          returnFocusKey="discover-providers"
+          focusKey={focusKey + '-menu'}
+          returnFocusKey={focusKey}
           selected={draft.length ? undefined : 'all'}
           options={[
             { value: 'all', label: 'All services', detail: 'Clear services' },

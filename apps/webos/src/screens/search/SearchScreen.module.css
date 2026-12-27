@@ -19,7 +19,7 @@
 
 .field {
   position: relative;
-  width: 1280px;
+  width: 560px;
 }
 
 .searchIcon {
@@ -56,7 +56,7 @@
 }
 
 .recent {
-  width: 1300px;
+  width: 100%;
   padding: 8px 0 0 var(--bt-content-inset);
 }
 
@@ -88,7 +88,7 @@
 
 /* Under "Nothing found": Did you mean, genres to look through, or Try again. */
 .help {
-  width: 1300px;
+  width: 100%;
   padding: 8px 0 0 var(--bt-content-inset);
 }
 
@@ -132,11 +132,11 @@
   text-overflow: ellipsis;
 }
 
-.landing .field {
+.screen .field {
   width: 560px;
   margin-left: -1px;
 }
-.landing .field input {
+.screen .field input {
   font-size: 26px;
 }
 .keys {
@@ -194,23 +194,23 @@
   width: 322px;
   height: 181px;
 }
-.landing .message {
+.screen .message {
   font: 500 22px/1.3 var(--bt-font);
   max-width: 600px;
 }
-.landing .recent {
+.screen .recent {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   width: 1640px;
   padding-top: 14px;
 }
-.landing .chip,
-.landing .clear,
-.landing .heading {
+.screen .chip,
+.screen .clear,
+.screen .heading {
   margin: 0 12px 10px 0;
 }
-.landing .recent [role='button'] {
+.screen .recent [role='button'] {
   min-width: 0;
   max-width: 264px;
   white-space: nowrap;
@@ -219,100 +219,180 @@
   padding: 11px 24px;
 }
 
-.landing .title {
+.screen .title {
   margin-left: -1px;
   width: 560px;
   line-height: 57px;
   margin-bottom: 26px;
 }
-.landing .field > div {
+.screen .field > div {
   height: 84px;
 }
-.landing .field input {
+.screen .field input {
   height: 78px;
   line-height: 78px;
 }
 
-.screen[data-results] {
-  --bt-content-inset: 0px;
-  left: 668px;
-  width: 968px;
-}
-.screen[data-results] .field,
-.screen[data-results] .help,
-.screen[data-results] .recent {
-  width: 100%;
-}
-.screen[data-results] .header {
-  padding-right: 0;
-}
-.screen[data-results] .results {
-  overflow: hidden;
-}
-.screen[data-results] .title {
-  line-height: 65px;
-}
-
-.screen[data-results] .header {
-  height: 687px;
-}
-.screen[data-results] .field {
-  position: absolute;
-  top: 591.6px;
-}
-.screen[data-results] .results {
-  height: 393px;
-  --bt-poster-height: 292px;
-  --bt-poster-window: 330px;
-}
-.shortcuts {
-  position: absolute;
-  top: 292.8px;
-  left: 0;
-  right: 0;
-}
-.shortcut {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  height: 87.6px;
-  margin-bottom: 12px;
-  padding: 0 28px;
-  background: var(--bt-chip);
-  border-radius: 18px;
-  font: 600 29px/1.25 var(--bt-font);
-}
-.shortcut span {
-  color: var(--bt-text-muted);
-}
-.shortcut:not([role]) {
-  color: var(--bt-text-subtle);
-}
-.jumpFocus {
-  box-shadow: var(--bt-focus-ring);
-  background: var(--bt-action-focused);
-}
-
-.resultsButton {
-  position: absolute;
-  top: 46px;
-  right: 370px;
-}
-.resultsButton [role='button'] {
-  height: 60px;
-  font-size: 24px;
-  padding: 12px 24px;
-  border-radius: 36px;
-}
-
-.summaryButton {
+/* The input and keypad never move when the right pane changes. */
+.pane {
+  --bt-content-inset: 18px;
+  --bt-row-bottom: 22px;
   position: absolute;
   top: var(--bt-heading-y);
-  right: 0;
+  left: 638px;
+  width: 998px;
+  height: 870px;
+  display: flex;
+  flex-direction: column;
 }
-.summaryButton [role='button'] {
-  height: 65px;
-  padding: 0 32px;
-  line-height: 65px;
+
+.filters,
+.people,
+.match,
+.region {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin: 4px 0 24px 18px;
+}
+.filters > [role='button'],
+.people > [role='button'],
+.match > [role='button'],
+.region > [role='button'] {
+  max-width: 240px;
+  min-width: 0;
+  height: 58px;
+  padding: 0 21px;
+  margin-right: 12px;
+  border-radius: 32px;
+  line-height: 58px;
+  font-size: 24px;
+  white-space: nowrap;
+}
+.filters > [role='button']:last-child,
+.people > [role='button']:last-child,
+.match > [role='button']:last-child {
+  margin-right: 0;
+}
+.filters [data-focus-key='search-providers'] {
+  padding-top: 12px;
+}
+.filters [data-focus-key='search-providers'] span {
+  font-size: 24px;
+}
+.filter {
+  font: 600 24px/1 var(--bt-font);
+  background: var(--bt-chip);
+  color: var(--bt-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.selected {
+  color: var(--bt-text);
+  background: var(--bt-selected);
+  box-shadow: inset 0 0 0 2px var(--bt-focus);
+}
+.filter.keyFocus {
+  background: var(--bt-focus);
+  color: var(--bt-on-focus);
+  box-shadow: var(--bt-focus-ring);
+}
+.match {
+  min-height: 130px;
+  background: var(--bt-sheet-box);
+  border-radius: 22px;
+  padding: 20px 24px;
+}
+.matchText {
+  min-width: 0;
+  flex: 1;
+  margin-right: 16px;
+}
+.matchText h2,
+.matchText small,
+.pane [data-row-key] h2 {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.matchText h2 {
+  font: 700 36px/1.25 var(--bt-font);
+  margin-top: 4px;
+}
+.matchText small,
+.region {
+  font: 600 22px/1.25 var(--bt-font);
+  color: var(--bt-focus);
+}
+.region {
+  justify-content: space-between;
+}
+.pane .results {
+  flex: 1;
+  min-height: 0;
+}
+.pane .message {
+  max-width: 970px;
+  font-size: 26px;
+  padding-bottom: 20px;
+}
+.pane .suggestions {
+  display: flex;
+  height: 88px;
+}
+.pane .suggestion {
+  margin-right: 12px;
+  min-width: 0;
+}
+.pane .suggestion [role='button'] {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 22px;
+  font-size: 24px;
+  height: 58px;
+}
+.pane .suggestionLabel {
+  line-height: 1.4;
+}
+.pane .help {
+  padding-top: 10px;
+}
+.pane .track {
+  padding-top: 4px;
+}
+.region > [role='button'] {
+  max-width: 420px;
+}
+.pane .matchText small {
+  font-size: 21px;
+}
+.screen .recent [role='button'] {
+  height: 56px;
+  padding: 8px 18px;
+  font-size: 23px;
+}
+
+.genres {
+  display: flex;
+}
+.genres .chip {
+  min-width: 0;
+}
+.genres [role='button'] {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 14px 22px;
+  font-size: 24px;
+}
+.helpLine [role='button'] {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

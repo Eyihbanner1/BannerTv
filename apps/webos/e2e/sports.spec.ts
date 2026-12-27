@@ -629,6 +629,11 @@ test('Search finds a team by its everyday name, and can ask the sports addons', 
   await expectFocus(page, `${addonRow}-tile-0`);
   await page.waitForTimeout(500);
   await expectFocusLabel(page, 'Manchester City v Burnley, EFL Cup, 20:00');
+  await page.locator('[data-focus-key="search-filter-sports"]').click();
+  await expectFocus(page, 'search-filter-sports');
+  await press(page, 'ArrowDown', 'search-res-sports-tile-0');
+  await press(page, 'ArrowUp', 'search-filter-sports');
+  await expect(page.locator('[data-row-key^="search-res-0-"]')).toHaveCount(0);
   expect(realErrors(errors)).toEqual([]);
 });
 
