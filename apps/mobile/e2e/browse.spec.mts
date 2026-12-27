@@ -169,7 +169,9 @@ test('a genre on a title opens its catalog on it, and a name in the cast opens S
 
   await page.locator('[aria-label="Back"]:visible').first().click();
   await page.getByRole('button', { name: 'Emo, search for more with them' }).click();
-  await expect(page.getByLabel('Search', { exact: true })).toHaveValue('Emo');
+  // The outgoing title's header button is also labelled Search during the transition.
+  const searchField = page.locator('input[aria-label="Search"]:visible');
+  await expect(searchField).toHaveValue('Emo');
 
   // Again from a title opened while Search is open below it: the Search on show takes the name.
   await page.getByRole('tab', { name: 'Home' }).click();
@@ -178,7 +180,7 @@ test('a genre on a title opens its catalog on it, and a name in the cast opens S
     .first()
     .click();
   await page.getByRole('button', { name: 'Proog, search for more with them' }).click();
-  await expect(page.locator('input[aria-label="Search"]:visible')).toHaveValue('Proog');
+  await expect(searchField).toHaveValue('Proog');
   await expect(page.locator('input[aria-label="Search"]')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
