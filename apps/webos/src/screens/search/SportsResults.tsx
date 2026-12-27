@@ -57,6 +57,7 @@ function EventRow({ focusKey, title, tag, events, error, onRetry, onFocusRow }: 
   );
   return (
     <FixtureRow
+      layout="compact"
       focusKey={focusKey}
       title={title}
       tag={tag}
@@ -226,10 +227,11 @@ export function SportsResults({
       {sources.length > 0 && !asked && (
         // Not a row (no data-row-key), so spatial navigation measures the button.
         // It sits under the Sports row, so the track stays where that row put it.
-        <div className={styles.sportsSearch}>
+        <div data-search-line="body" className={styles.sportsSearch}>
           {found.length === 0 && <p className={styles.sportsNote}>{t('sports.notInLists')}</p>}
           <Button
             focusKey={SEARCH_SPORTS_BUTTON}
+            onFocus={() => onFocusRow(found.length ? SPORTS_RESULTS_KEY : '')}
             label={t('sports.searchAddons')}
             onPress={() => setAsked(true)}
           />

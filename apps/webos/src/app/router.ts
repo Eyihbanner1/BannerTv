@@ -64,6 +64,8 @@ export type Route =
       preview?: MetaPreview;
       video?: string;
       childPlay?: boolean;
+      /** Search's Episodes shortcut goes directly to the episode list, even on a resume. */
+      episodes?: boolean;
     }
   /** One sports event, as the Sports screen had it when it was opened. */
   | { name: 'event'; event: SportEvent }

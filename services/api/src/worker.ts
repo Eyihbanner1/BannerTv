@@ -16,6 +16,7 @@
  * A Worker module may export only its handler and Durable Object classes (and
  * types), so the rules the tests check live in rules.ts.
  */
+import { availability, availabilityQuery } from './availability';
 import { catalogue, releaseQuery, streamDates } from './releases';
 import pkg from '../package.json';
 import {
@@ -254,6 +255,12 @@ async function search(request: Request, env: Env, ctx: Context): Promise<Respons
   const key = secret(env.TMDB_API_KEY);
   if (!key) return json({ error: 'unconfigured' }, 503);
   const url = new URL(request.url);
+  if (url.pathname === '/search/availability') {
+    const params = availabilityQuery(url.searchParams);
+    if (!params) return json({ error: 'filters' }, 400);
+    // A batch represents one viewer's search. Do not put these lists in the edge cache.
+    return json(await availability(params, (call) => tmdbGet(call, key)), 200);
+  }
   const call = readSearchCall(url.pathname.slice('/search/'.length), url.search);
   if (!call) return json({ error: 'path' }, 400);
 
@@ -354,6 +361,7 @@ export default {
         // This Worker answers /search: an app finding it false or missing does not ask.
         search: Boolean(secret(env.TMDB_API_KEY)),
         releases: Boolean(secret(env.TMDB_API_KEY)),
+        availability: Boolean(secret(env.TMDB_API_KEY)),
         streamingDates: Boolean(secret(env.WATCHMODE_API_KEY)),
       });
     }

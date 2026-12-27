@@ -97,6 +97,7 @@ interface RowProps {
    * episodes): paging moves by it, and its width should fit them exactly.
    */
   visible?: number;
+  badgeAt?: (index: number) => string | undefined;
   /** Per item, in the same order: a progress bar and a short note on the tile. */
   extras?: ReadonlyArray<TileExtra | undefined>;
   /**
@@ -287,6 +288,7 @@ export const Row = memo(function Row(props: RowProps) {
         index={index}
         loadingLabel={loadingLabel}
         left={index * step}
+        badge={props.badgeAt?.(index)}
         extra={extras ? extras[index] : undefined}
         onTileFocus={onTileFocus}
         onTilePress={onTilePress}

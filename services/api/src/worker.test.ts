@@ -118,6 +118,7 @@ describe('status', () => {
       tmdb: true,
       search: true,
       releases: true,
+      availability: true,
       streamingDates: false,
     });
     expect(all.headers.get('Cache-Control')).toBe('no-store');
@@ -128,6 +129,7 @@ describe('status', () => {
       tmdb: false,
       search: false,
       releases: false,
+      availability: false,
       streamingDates: false,
     });
     // Trakt issues no secret to newer apps, so the client id alone is enough.
@@ -140,6 +142,7 @@ describe('status', () => {
         tmdb: false,
         search: false,
         releases: false,
+        availability: false,
         streamingDates: false,
       });
     }
@@ -149,6 +152,7 @@ describe('status', () => {
       tmdb: false,
       search: false,
       releases: false,
+      availability: false,
       streamingDates: false,
     });
     const tmdbOnly: Env = { TMDB_API_KEY: V4_TOKEN };
@@ -157,6 +161,7 @@ describe('status', () => {
       tmdb: true,
       search: true,
       releases: true,
+      availability: true,
       streamingDates: false,
     });
   });
@@ -171,6 +176,62 @@ describe('preflight', () => {
       expect(response.headers.get('Access-Control-Allow-Methods')).toContain('POST');
       expect(response.headers.get('Access-Control-Allow-Headers')).toBe('Content-Type');
       expect(response.headers.get('Cache-Control')).toBe('no-store');
+    }
+    expect(sent).toHaveLength(0);
+  });
+});
+
+describe('regional Search availability', () => {
+  it('checks exact title kind and region, ignores rentals and never caches incomplete lists', async () => {
+    const cache = fakeCache();
+    let failed = true;
+    const sent = fakeUpstream(({ url }) => {
+      const path = new URL(url).pathname;
+      if (path.endsWith('find/tt11')) return reply(JSON.stringify({ movie_results: [{ id: 8 }] }));
+      if (path.endsWith('find/tt22')) return reply(JSON.stringify({ tv_results: [{ id: 9 }] }));
+      if (path.endsWith('movie/8/watch/providers'))
+        return reply(
+          JSON.stringify({
+            results: {
+              GB: { ads: [{ provider_id: 8 }], rent: [{ provider_id: 9 }] },
+              US: { flatrate: [{ provider_id: 337 }] },
+            },
+          }),
+        );
+      if (path.endsWith('tv/9/watch/providers'))
+        return failed
+          ? reply('{}', 503)
+          : reply(
+              JSON.stringify({
+                results: {
+                  GB: { flatrate: [{ provider_id: 9111, provider_name: 'Paramount+ Premium' }] },
+                },
+              }),
+            );
+      return reply('{}', 404);
+    });
+    const route = '/search/availability?country=GB&titles=movie.tt11,series.tt22';
+    const first = await call('GET', route);
+    expect(first.json()).toEqual({ offers: { 'movie.tt11': ['netflix'] }, partial: true });
+    expect(first.headers.get('Cache-Control')).toBe('no-store');
+    failed = false;
+    expect((await call('GET', route)).json()).toEqual({
+      offers: { 'series.tt22': ['paramount'], 'movie.tt11': ['netflix'] },
+      partial: false,
+    });
+    expect(cache.size).toBe(0);
+    expect(sent).toHaveLength(8);
+  });
+  it('rejects arbitrary ids, duplicate, excessive and unsupported filters before any lookups', async () => {
+    const sent = fakeUpstream(() => reply('{}'));
+    for (const q of [
+      'country=ZZ&titles=movie.tt1',
+      'country=GB&titles=tt1',
+      'country=GB&titles=movie.tt1,movie.tt1',
+      'country=GB&titles=series.tt1&country=US',
+      'country=GB&titles=' + Array.from({ length: 13 }, (_, i) => 'movie.tt' + i).join(','),
+    ]) {
+      expect((await call('GET', '/search/availability?' + q)).status).toBe(400);
     }
     expect(sent).toHaveLength(0);
   });

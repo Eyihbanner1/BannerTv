@@ -16,6 +16,7 @@ export interface ServiceStatus {
   /** The service has Search's TMDB routes, so Search asks TMDB too. */
   search: boolean;
   releases?: boolean;
+  availability?: boolean;
   streamingDates?: boolean;
 }
 
@@ -25,12 +26,16 @@ const KEY = 'bannertv.apiStatus';
 
 function readStatus(value: unknown): ServiceStatus | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
-  const { trakt, tmdb, search, releases, streamingDates } = value as Record<string, unknown>;
+  const { trakt, tmdb, search, releases, availability, streamingDates } = value as Record<
+    string,
+    unknown
+  >;
   return {
     trakt: trakt === true,
     tmdb: tmdb === true,
     search: search === true,
     releases: releases === true,
+    availability: availability === true,
     streamingDates: streamingDates === true,
   };
 }
@@ -85,6 +90,7 @@ export function checkServiceStatus(): void {
         current.tmdb !== status.tmdb ||
         current.search !== status.search ||
         current.releases !== status.releases ||
+        current.availability !== status.availability ||
         current.streamingDates !== status.streamingDates
       ) {
         serviceStatus.set(status);

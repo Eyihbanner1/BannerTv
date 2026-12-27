@@ -93,6 +93,7 @@ function Screen({ route }: { route: Route }) {
           id={route.id}
           preview={route.preview}
           video={route.video}
+          episodes={route.episodes}
           childPlay={route.childPlay === true}
           visit={routeId(route)}
         />

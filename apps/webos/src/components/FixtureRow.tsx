@@ -158,7 +158,10 @@ export const FixtureRow = memo(function FixtureRow(props: FixtureRowProps) {
   }, [fixtures, focusKey]);
 
   const page = (direction: 1 | -1) => {
-    const target = Math.max(0, Math.min(count - visible, anchor + direction * (visible - 1)));
+    const target = Math.max(
+      0,
+      Math.min(count - visible, anchor + direction * Math.max(1, visible - 1)),
+    );
     if (target === anchor) return;
     setAnchor(target);
     rememberScroll(focusKey, target);

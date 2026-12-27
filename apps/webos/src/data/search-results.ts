@@ -298,9 +298,14 @@ export function useSmartSearch(
       states.map((state, index) => {
         if (!state.data) return state.status === 'error' ? NO_ITEMS : null;
         const items = visibleTitles(state.data);
-        return preference && !sources[index]?.addon.manifest.behaviorHints.adult
-          ? rankSearchPage(understanding, items, { ...rankContext, taste: preference })
-          : items;
+        // Lexical relevance also applies to a single source and to profiles without a taste model.
+        // Keep private and adult sources out of profile-based ranking.
+        const personal = preference && !sources[index]?.addon.manifest.behaviorHints.adult;
+        return rankSearchPage(
+          understanding,
+          items,
+          personal ? { ...rankContext, taste: preference } : {},
+        );
       }),
     [states, preference, understanding, sources],
   );
