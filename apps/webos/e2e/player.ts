@@ -33,7 +33,9 @@ export async function openMovie(page: Page) {
 
 /** Opens the audio and subtitle sheet from the controls, on the subtitles showing. */
 export async function openSheet(page: Page, focusKey: string) {
+  if ((await focusedKey(page))?.endsWith('-button')) await press(page, 'ArrowUp', 'player-seek');
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'Enter', focusKey);
 }
@@ -62,17 +64,24 @@ export async function leavePlayer(page: Page) {
 /** Settings > Diagnostics, from Home. */
 export async function openDiagnostics(page: Page) {
   await openSection(page, 'settings');
-  await expectFocus(page, 'settings-stream-choice');
-  for (const key of [
-    'settings-probing',
-    'settings-subtitle-style',
-    'settings-still-watching',
-    'settings-next-at-credits',
-    'settings-diagnostics',
-  ]) {
-    await press(page, 'ArrowDown', key);
-  }
-  await press(page, 'Enter', 'diagnostics-refresh');
+  await expectFocus(page, 'settings-profiles');
+  await press(page, 'ArrowDown', 'settings-stream-choice');
+  await press(page, 'ArrowDown', 'settings-subtitle-style');
+  await press(page, 'ArrowDown', 'settings-addons');
+  await press(page, 'ArrowDown', 'settings-stream-helper');
+  await press(page, 'ArrowDown', 'settings-recommendations');
+  await press(page, 'ArrowRight', 'settings-diagnostics');
+  await press(page, 'Enter', 'diagnostics-page');
+  await expect(page.getByRole('region', { name: 'Service summary' })).toBeVisible();
+  await press(page, 'ArrowUp', 'diagnostics-health');
+  await press(page, 'ArrowDown', 'diagnostics-page');
+  await press(page, 'ArrowUp', 'diagnostics-health');
+  await press(page, 'Enter', 'diagnostics-health');
+  await press(page, 'ArrowDown', 'health-live');
+  await press(page, 'ArrowUp', 'diagnostics-health');
+  await press(page, 'Enter', 'diagnostics-health');
+  await press(page, 'ArrowRight', 'diagnostics-page');
+  await press(page, 'ArrowRight', 'diagnostics-refresh');
 }
 
 /**

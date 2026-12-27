@@ -18,11 +18,23 @@ import {
   press,
   pressBack,
   pressTo,
+  focusedKey,
 } from './tv';
 
 // Spatial navigation ignores a key pressed sooner than 100 ms after the last one.
 const settle = (page: import('@playwright/test').Page) => page.waitForTimeout(150);
 
+// Cross the inline management actions to the adjacent column.
+async function across(page: import('@playwright/test').Page, dir: string, label: string) {
+  for (let i = 0; i < 10; i++) {
+    const key = await focusedKey(page);
+    if ((await page.locator('[data-focus-key="' + key + '"]').getAttribute('aria-label')) === label)
+      break;
+    await page.keyboard.press(dir);
+    await settle(page);
+  }
+  await expectFocusLabel(page, label);
+}
 test('Addons moves and removes addons, and asks before removing', async ({ page }) => {
   await mockAddons(page);
   await page.goto(APP_URL);
@@ -42,7 +54,7 @@ test('Addons moves and removes addons, and asks before removing', async ({ page 
   await settle(page);
   await expect(cards.first()).toContainText('Cinemeta');
 
-  await pressTo(page, 'ArrowDown', 'Move OpenSubtitles v3 up');
+  await across(page, 'ArrowRight', 'Move OpenSubtitles v3 up');
   await pressTo(page, 'ArrowRight', 'Move OpenSubtitles v3 down');
   await pressTo(page, 'ArrowRight', 'Remove OpenSubtitles v3');
   await press(page, 'Enter', 'remove-addon-cancel');
@@ -66,11 +78,11 @@ test('Add-on filters preserve priority, switch focus and remote access to Instal
   await page.goto(APP_URL);
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
   await openSection(page, 'addons');
-  await pressTo(page, 'ArrowDown', 'Move OpenSubtitles v3 up');
+  await across(page, 'ArrowRight', 'Move OpenSubtitles v3 up');
   await pressTo(page, 'ArrowLeft', 'OpenSubtitles v3 is on. Switch it off');
   await page.keyboard.press('Enter');
   await expectFocusLabel(page, 'OpenSubtitles v3 is off. Switch it on');
-  await pressTo(page, 'ArrowUp', 'Cinemeta is on. Switch it off');
+  await across(page, 'ArrowLeft', 'Cinemeta is on. Switch it off');
   await press(page, 'ArrowUp', 'addons-add');
   await press(page, 'ArrowLeft', 'addons-filter-disabled');
   await page.keyboard.press('Enter');
@@ -251,9 +263,7 @@ async function walkTo(
 
 /** From the first card's Move up, to the second card's Move up. */
 async function downToSecond(page: import('@playwright/test').Page, name: string): Promise<void> {
-  await page.keyboard.press('ArrowDown');
-  await settle(page);
-  await walkTo(page, 'ArrowLeft', `Move ${name} up`);
+  await across(page, 'ArrowRight', `Move ${name} up`);
 }
 
 test('an addon that stops answering says since when, and Check now asks it again', async ({
@@ -456,7 +466,7 @@ test('in a BannerTV account, switching an addon off and removing one say they re
 
   await openSection(page, 'addons');
   await expectFocusLabel(page, 'Move Cinemeta up');
-  await pressTo(page, 'ArrowDown', 'Move OpenSubtitles v3 up');
+  await across(page, 'ArrowRight', 'Move OpenSubtitles v3 up');
   await pressTo(page, 'ArrowLeft', 'OpenSubtitles v3 is on. Switch it off');
   const pushes = () => sync.requests.filter((request) => request === 'POST /v1/push').length;
   const before = pushes();

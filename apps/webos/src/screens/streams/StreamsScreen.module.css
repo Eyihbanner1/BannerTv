@@ -285,3 +285,34 @@
 .stream .addon {
   align-self: center;
 }
+
+.quick {
+  display: inline-flex;
+  vertical-align: middle;
+}
+.quick > [role='button'] {
+  font-size: 22px;
+  min-width: 0;
+  height: 60px;
+  border-radius: 30px;
+  padding: 14px 19px;
+  margin-right: 12px;
+}
+.cover + .header .buttons {
+  display: flex;
+  align-items: center;
+  width: 1192px;
+}
+.cover + .header .buttons > [role='button'] {
+  max-width: 320px;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  font-size: 22px;
+  margin-left: 12px;
+}
+.cover + .header .buttons > .quick {
+  max-width: unset;
+  overflow: visible;
+}

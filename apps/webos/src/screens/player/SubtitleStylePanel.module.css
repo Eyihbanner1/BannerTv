@@ -262,3 +262,53 @@
   height: 73.6px;
   margin-right: 6px;
 }
+
+.choices .field:not([data-editing]):not(:hover) .chip:not(.chosen):not(.reset) {
+  opacity: 0;
+}
+.choices .field:not([data-editing]):not(:hover) .chip.chosen {
+  background: none;
+  box-shadow: none;
+}
+.choices .field:not([data-editing]):not(:hover) .chosen .chipName {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  position: absolute;
+  right: 28px;
+  font-size: 25px;
+}
+.choices .field:not([data-editing]):not(:hover) .chosen > span:first-child {
+  opacity: 0;
+}
+.choices .field .name {
+  font-weight: 600;
+  color: var(--bt-text);
+}
+.choices .field .name::before {
+  content: '···';
+  margin-right: 14px;
+  color: var(--bt-text-muted);
+}
+.choices .field[data-editing] {
+  background: rgba(191, 153, 255, 0.22);
+}
+[data-overlay='settings-style'] .field {
+  flex-wrap: nowrap;
+}
+[data-overlay='settings-style'] .chip {
+  padding: 0 4px;
+  min-width: 0;
+}
+[data-overlay='settings-style'] .chip.reset {
+  position: absolute;
+  bottom: -99.6px;
+  left: 0;
+  width: 100%;
+  justify-content: flex-start;
+  padding: 0 28px;
+  height: 87.6px;
+}
+[data-overlay='settings-style'] .field .chipName {
+  font-size: 20px;
+}

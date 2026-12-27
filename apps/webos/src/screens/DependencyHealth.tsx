@@ -100,8 +100,8 @@ export function LocalTrials() {
 const periods = ['health-live', 'health-14', 'health-30', 'health-export'];
 function windowArrow(index: number) {
   return (direction: string) => {
-    if (direction !== 'left' && direction !== 'right') return true;
-    const next = periods[index + (direction === 'right' ? 1 : -1)];
+    if (direction !== 'up' && direction !== 'down') return true;
+    const next = periods[index + (direction === 'down' ? 1 : -1)];
     if (!next) return true;
     void setFocus(next);
     return false;
@@ -116,11 +116,108 @@ function age(at: number) {
   return Math.floor(min / 1440) + 'd ago';
 }
 
-export function DependencyHealth({ revision }: { revision: number }) {
+/** Existing, local aggregates only. Reading this overview issues no network requests. */
+export function ServiceOverview({ revision }: { revision: number }) {
+  const [report, setReport] = useState<HealthSnapshot>();
+  const [failed, setFailed] = useState(false);
+  const comparisons = useSyncExternalStore(trials.subscribe, trials.get);
+  useEffect(() => {
+    let mounted = true;
+    void dependencies.snapshot().then(
+      (value) => {
+        if (mounted) {
+          setFailed(false);
+          setReport(value);
+        }
+      },
+      () => {
+        if (mounted) setFailed(true);
+      },
+    );
+    return () => {
+      mounted = false;
+    };
+  }, [revision]);
+  const icons = [
+    'M3 12h5l3-8 4 16 3-8h3',
+    'M3 6h18v12H3zM7 10h10M7 14h5',
+    'M3 12a9 9 0 1 0 3-7L3 9m0-5v5h5m4-2v6l4 2',
+    'M3 5h18v14H3zM6 11h3m3 0h6M6 15h7m3 0h2',
+    'M5 5l11 7L5 19zM19 5v14',
+  ];
+  const groups = [
+    ['Catalogue', 'catalog', 'title'],
+    ['Title information', 'tmdb', 'search'],
+    ['History', 'trakt'],
+    ['Subtitles', 'open', 'subdl'],
+    ['Skip timings', 'intro'],
+  ];
+  return (
+    <section className={styles.overview} aria-label="Service summary">
+      <p>
+        Local samples ·{' '}
+        {comparisons.flagsError || !comparisons.ready
+          ? 'Comparison settings unavailable'
+          : comparisons.enabled.length
+            ? comparisons.enabled.length + ' comparisons on'
+            : 'Comparisons off'}
+      </p>
+      {groups.map(([name, ...keys], index) => {
+        const samples = report?.rows.filter((row) => keys.includes(row.service)) ?? [];
+        const attempts = samples.reduce((total, row) => total + row.attempts, 0);
+        const answers = samples.reduce((total, row) => total + row.answered, 0);
+        return (
+          <div key={name}>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              fill="none"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d={icons[index]} />
+            </svg>
+            <b>{name}</b>
+            <small>
+              {samples
+                .map((row) => SERVICES[row.service].split(' · ')[0])
+                .filter((v, i, list) => list.indexOf(v) === i)
+                .join(' / ')}
+            </small>
+            <strong data-answered={(!!attempts && answers === attempts) || undefined}>
+              {failed
+                ? 'Unavailable'
+                : !report
+                  ? 'Reading…'
+                  : attempts
+                    ? answers + ' / ' + attempts + ' answered'
+                    : 'No samples'}
+            </strong>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+export function DependencyHealth({
+  revision,
+  compact = false,
+  refresh,
+}: {
+  revision: number;
+  compact?: boolean;
+  refresh?: () => void;
+}) {
+  const [details, showDetails] = useState(!compact);
+
   const [report, setReport] = useState<HealthSnapshot>();
   const [period, setPeriod] = useState<WindowDays>();
   const [message, setMessage] = useState('');
   const select = (days?: WindowDays) => {
+    showDetails(true);
     setPeriod(days);
     setMessage('');
   };
@@ -151,6 +248,52 @@ export function DependencyHealth({ revision }: { revision: number }) {
   }, [revision, period]);
   if (!report) return <p>Reading service history…</p>;
   const attempts = report.rows.reduce((n, row) => n + row.attempts, 0);
+  if (!details) {
+    const answered = report.rows.reduce((n, r) => n + r.answered, 0);
+    const empty = report.rows.reduce((n, r) => n + r.empty, 0);
+    const timeouts = report.rows.reduce((n, r) => n + r.timeout, 0);
+    const options = [
+      ['health-live', 'Live', attempts ? attempts + ' lookups' : 'No samples'],
+      ['health-14', '14 days', '›'],
+      ['health-30', '30 days', '›'],
+      ['health-answered', 'Answered · Empty', attempts ? answered + ' · ' + empty : '—'],
+      [
+        'health-errors',
+        'Errors · Timeouts',
+        attempts ? attempts - answered + ' · ' + timeouts : '—',
+      ],
+      ['health-latency', 'Median · 95th percentile', 'By service'],
+      ['health-refresh', 'Refresh', ''],
+      ['health-export', 'Export to console', ''],
+    ] as const;
+    return (
+      <section className={styles.summary} aria-label="Service health">
+        {options.map(([key, label, value]) => (
+          <Button
+            key={key}
+            focusKey={key}
+            label={value ? label + ', ' + value : label}
+            onPress={() => {
+              if (key === 'health-export') {
+                void exportSummary();
+                return;
+              }
+              if (key === 'health-refresh') {
+                refresh?.();
+                return;
+              }
+              if (key !== 'health-14' && key !== 'health-30') void setFocus('health-live');
+              select(key === 'health-14' ? 14 : key === 'health-30' ? 30 : undefined);
+            }}
+          >
+            <span>{label}</span>
+            <span>{value}</span>
+          </Button>
+        ))}
+        <p role="status">{message}</p>
+      </section>
+    );
+  }
   return (
     <section className={styles.report} aria-label="Service health">
       <div className={styles.top}>

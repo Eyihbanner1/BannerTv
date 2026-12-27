@@ -216,3 +216,107 @@
 .screen[data-fixtures] .day:last-child {
   margin-right: 0;
 }
+
+.screen:not([data-fixtures]) .header {
+  padding-bottom: 33px;
+}
+.screen:not([data-fixtures]) .title {
+  margin-bottom: 27px;
+}
+.screen:not([data-fixtures]) .day {
+  height: 60px;
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
+.screen:not([data-fixtures]) .feature {
+  width: 1639px;
+  height: 382px;
+  margin: 0 0 41px 24px;
+}
+.screen[data-notice]:not([data-fixtures]) .feature {
+  height: 274px;
+  margin-bottom: 20px;
+}
+.headline {
+  left: 48px;
+  bottom: 46px;
+}
+.headline h2 {
+  font: 700 61px/1.1 var(--bt-font);
+  margin: 12px 0;
+}
+.actions {
+  display: flex;
+  margin-top: 29px;
+}
+.actions [role='button'] {
+  min-width: 0;
+  height: 74px;
+  padding: 0 36px;
+  line-height: 74px;
+  font-size: 29px;
+  margin-right: 20px;
+}
+.screen[data-notice] .headline {
+  bottom: 12px;
+}
+.screen[data-notice] .actions {
+  margin-top: 12px;
+}
+.screen[data-notice] .headline h2 {
+  font-size: 42px;
+  margin: 6px 0;
+}
+.screen:not([data-fixtures]) .rows {
+  --bt-content-inset: 24px;
+  --bt-shelf-line: 47px;
+}
+
+.switchStrip {
+  position: absolute;
+  left: 1153px;
+  top: 43px;
+}
+.switchStrip [role='button'] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  width: 206px;
+  height: 65px;
+  border-radius: 35px;
+  padding: 0 24px;
+  font-size: 26px;
+}
+.switchStrip [role='button']::before {
+  content: '☷';
+  font-size: 24px;
+  margin-right: 14px;
+}
+.categories {
+  position: relative;
+  white-space: nowrap;
+  overflow: hidden;
+  margin-left: -1px;
+}
+.categories .day {
+  padding-left: 28px;
+  padding-right: 28px;
+}
+.categories .dayFocused {
+  box-shadow: inset 0 0 0 3px var(--bt-focus);
+}
+.categories .dayFocused.selected {
+  background: var(--bt-focus);
+  color: var(--bt-on-focus);
+}
+.actions [data-focus-key='sport-watch']::before {
+  content: '▶';
+  margin-right: 15px;
+  font-size: 21px;
+}
+.actions [data-focus-key='sport-details']::before {
+  content: 'ⓘ';
+  margin-right: 15px;
+  font-size: 26px;
+}

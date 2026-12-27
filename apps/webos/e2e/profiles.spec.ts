@@ -12,6 +12,7 @@ import {
   openSection,
   press,
   pressBack,
+  railSections,
   watchErrors,
 } from './tv';
 
@@ -36,7 +37,7 @@ async function openSettings(page: Page): Promise<void> {
   for (const item of ['search', 'discover', 'library', 'addons', 'settings']) {
     await press(page, 'ArrowDown', `rail-${item}`);
   }
-  await press(page, 'Enter', 'settings-stream-choice');
+  await press(page, 'Enter', 'settings-profiles');
 }
 
 test('with one profile BannerTV opens on Home, and a profile added in Settings brings the picker', async ({
@@ -49,7 +50,6 @@ test('with one profile BannerTV opens on Home, and a profile added in Settings b
   await expect(page.locator('[data-focus-key="rail-profile"]')).toHaveCount(0);
 
   await openSettings(page);
-  await press(page, 'ArrowRight', 'settings-profiles');
   await press(page, 'Enter', 'profiles-main');
   await press(page, 'ArrowDown', 'profiles-add');
   await press(page, 'Enter', 'profile-name');
@@ -81,7 +81,14 @@ test('with one profile BannerTV opens on Home, and a profile added in Settings b
   await page.waitForTimeout(150);
   // The rail opens on the section in use.
   await press(page, 'ArrowLeft', 'rail-settings');
-  await press(page, 'ArrowDown', 'rail-profile');
+  await press(page, 'ArrowDown', 'rail-settings');
+  for (const item of (await railSections(page))
+    .filter((k) => k !== 'profile' && k !== 'settings')
+    .reverse())
+    await press(page, 'ArrowUp', 'rail-' + item);
+  await press(page, 'ArrowUp', 'rail-profile');
+  await press(page, 'ArrowDown', 'rail-home');
+  await press(page, 'ArrowUp', 'rail-profile');
   await expectFocusLabel(page, 'Switch profile, now Main');
   await press(page, 'Enter', 'profile-main');
   const picker = page.getByRole('dialog', { name: "Who's watching?" });
@@ -224,7 +231,6 @@ test('changing or removing a PIN asks for the one it has, unless it was entered 
 
   // Guest's own page opens without the PIN, but its PIN cannot be changed or removed without it.
   await openSettings(page);
-  await press(page, 'ArrowRight', 'settings-profiles');
   await press(page, 'Enter', 'profiles-main');
   await press(page, 'ArrowDown', `profiles-${GUEST_ID}`);
   await press(page, 'Enter', 'profile-name');
@@ -554,7 +560,14 @@ test('each profile keeps its own My List', async ({ page }) => {
   for (const item of ['addons', 'settings']) {
     await press(page, 'ArrowDown', `rail-${item}`);
   }
-  await press(page, 'ArrowDown', 'rail-profile');
+  await press(page, 'ArrowDown', 'rail-settings');
+  for (const item of (await railSections(page))
+    .filter((k) => k !== 'profile' && k !== 'settings')
+    .reverse())
+    await press(page, 'ArrowUp', 'rail-' + item);
+  await press(page, 'ArrowUp', 'rail-profile');
+  await press(page, 'ArrowDown', 'rail-home');
+  await press(page, 'ArrowUp', 'rail-profile');
   await press(page, 'Enter', 'profile-main');
   await press(page, 'ArrowRight', `profile-${GUEST_ID}`);
   await page.keyboard.press('Enter');
@@ -618,8 +631,7 @@ test('Home rows hides and moves rows for this profile only', async ({ page }) =>
   await expect(firstRowTitle).toBeVisible();
 
   await openSettings(page);
-  await press(page, 'ArrowRight', 'settings-profiles');
-  await press(page, 'ArrowDown', 'settings-home-rows');
+  await press(page, 'ArrowRight', 'settings-home-rows');
   // The personal rows come first; the catalogs follow.
   await press(page, 'Enter', 'home-rows-bannertv-continue-show');
   await press(page, 'ArrowDown', 'home-rows-bannertv-my-list-show');
@@ -664,6 +676,10 @@ async function savedProfiles(
 
 /** From the first key of an open PIN pad down to its "Forgot PIN?". */
 async function toForgot(page: Page, pad: string): Promise<void> {
+  if (pad === 'picker-pin') {
+    await press(page, 'ArrowUp', 'picker-pin-forgot');
+    return;
+  }
   for (const key of ['4', '7', 'delete']) await press(page, 'ArrowDown', `${pad}-${key}`);
   await press(page, 'ArrowDown', `${pad}-forgot`);
 }
@@ -782,7 +798,8 @@ test('Forgot PIN? for Main on a TV with no account resets BannerTV and starts it
   await press(page, 'Enter', 'forgot-pin-reset-cancel');
   const reset = page.getByRole('dialog', { name: 'Reset BannerTV on this TV?' });
   await expect(reset.getByText(/Every profile, addon, My List/)).toBeVisible();
-  await press(page, 'ArrowLeft', 'forgot-pin-reset-confirm');
+  await press(page, 'ArrowLeft', 'forgot-pin-reset-cancel');
+  await press(page, 'ArrowUp', 'forgot-pin-reset-confirm');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Welcome to BannerTV' })).toBeVisible({
     timeout: 15000,
@@ -815,7 +832,6 @@ test('making a kids profile offers to lock the grown-up profiles that have no PI
   await page.goto(APP_URL);
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
   await openSettings(page);
-  await press(page, 'ArrowRight', 'settings-profiles');
   await press(page, 'Enter', 'profiles-main');
   await press(page, 'ArrowDown', `profiles-${GUEST_ID}`);
   await press(page, 'ArrowDown', 'profiles-add');

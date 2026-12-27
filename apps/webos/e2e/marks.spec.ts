@@ -89,7 +89,7 @@ test('Details opens a series at the episode after the one finished, with Next on
   await press(page, 'ArrowUp', 'details-season-1');
   await press(page, 'ArrowLeft', 'details-season-0');
   await press(page, 'ArrowDown', 'details-episodes-0');
-  await press(page, 'ArrowDown', 'details-episodes-1');
+  await press(page, 'ArrowRight', 'details-episodes-1');
   await pressBack(page);
   // Home restores the same series even when this profile ranks it further along the row.
   await expect(
@@ -141,7 +141,7 @@ test('OK on an episode not out yet says when it is out, and opens nothing', asyn
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
   await press(page, 'ArrowDown', `${SERIES_ROW}-tile-0`);
   await press(page, 'Enter', 'details-episodes-0');
-  await press(page, 'ArrowDown', 'details-episodes-1');
+  await press(page, 'ArrowRight', 'details-episodes-1');
   await press(page, 'Enter', 'details-episodes-1');
   await expect(page.getByText(/^Not out yet\. Out on /)).toBeVisible();
   await page.waitForTimeout(500);
@@ -160,6 +160,10 @@ test('OK held on a Continue Watching tile takes the title off the row, and focus
 
   await holdOk(page);
   await expectFocus(page, 'continue-menu-0');
+  await expectFocusLabel(page, 'Resume');
+  await press(page, 'ArrowDown', 'continue-menu-1');
+  await press(page, 'ArrowDown', 'continue-menu-2');
+  await press(page, 'ArrowDown', 'continue-menu-3');
   await expectFocusLabel(page, 'Remove from Continue Watching');
   await expect(page.getByRole('dialog', { name: 'Morevna Project' })).toBeVisible();
   // Held, not pressed: nothing played.

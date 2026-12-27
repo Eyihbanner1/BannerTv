@@ -28,6 +28,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { push } from '../../app/router';
 import { useScreenFocus } from '../../app/use-screen-focus';
+import { Menu } from '../../components/Menu';
 import { Button } from '../../components/Button';
 import { Row } from '../../components/Row';
 import { slideTrack } from '../../components/row-track';
@@ -406,6 +407,8 @@ function firstHelpKey(allFailed: boolean, help: SearchHelp | undefined): string 
 }
 
 interface ResultsProps {
+  summary: boolean;
+  showSummary: (visible: boolean) => void;
   term: string;
   /** The words as typed so far, which suggestions follow before they are searched. */
   text: string;
@@ -425,7 +428,16 @@ interface ResultsProps {
  * then each addon's own results. When the words were read only by forgiving
  * a typo, the addons' rows come before the understood ones.
  */
-function Results({ term, text, sources, discover, sportsSources, onPick }: ResultsProps) {
+function Results({
+  summary,
+  showSummary,
+  term,
+  text,
+  sources,
+  discover,
+  sportsSources,
+  onPick,
+}: ResultsProps) {
   const { t } = useTranslation();
   // Results is keyed by the submitted term. Once the remote enters the results,
   // freeze that term's ranking while metadata continues to arrive.
@@ -680,6 +692,16 @@ function Results({ term, text, sources, discover, sportsSources, onPick }: Resul
         : undefined;
     return plannedLast ? (fromAddon ?? fromPlan) : (fromPlan ?? fromAddon);
   }
+  const destination = useRef(SEARCH_FIELD);
+  const person = suggestions.find((item) => item.kind === 'person');
+  const provider = sources.find((_, index) => !!results[index]?.length);
+  const countFor = (type: string) => {
+    const ids = new Set<string>();
+    results.forEach((group, index) => {
+      if (sources[index]?.catalog.type === type) group?.forEach((item) => ids.add(item.id));
+    });
+    return ids.size ? String(ids.size) : undefined;
+  };
   const movie = firstOf('movie');
   const series = firstOf('series');
   const targets = [
@@ -691,8 +713,76 @@ function Results({ term, text, sources, discover, sportsSources, onPick }: Resul
     { key: 'movie', label: t('library.films'), row: movie },
     { key: 'series', label: t('library.series'), row: series },
   ];
+  const detail = (row: string | undefined, value?: string) =>
+    row ? value || 'Show' : smart.settled ? '—' : '…';
+  const summaryRows = [
+    ...targets.map(({ key, label, row }) => ({
+      value: key,
+      label,
+      row,
+      detail: detail(
+        row,
+        key === 'top'
+          ? top.status === 'shown'
+            ? top.items[0]?.name
+            : candidates[0]?.name
+          : countFor(key),
+      ),
+    })),
+    {
+      value: 'people',
+      label: 'People',
+      row: person ? SUGGEST_PREFIX + person.key : undefined,
+      detail: person?.label ?? '—',
+    },
+    {
+      value: 'addons',
+      label: 'Results from each add-on',
+      row: provider ? RESULT_PREFIX + provider.key : undefined,
+      detail: provider ? 'Show' : '—',
+    },
+    {
+      value: 'retry',
+      label: t('common.tryAgain'),
+      row: undefined,
+      detail: someFailed || allFailed ? 'Unavailable sources' : '—',
+    },
+  ];
   return (
     <>
+      <div className={styles.summaryButton}>
+        <Button
+          focusKey="search-summary"
+          label="Search results"
+          onPress={() => {
+            destination.current = 'search-summary';
+            showSummary(true);
+          }}
+        />
+      </div>
+      {summary && (
+        <Menu
+          focusKey="search-summary-menu"
+          title="Search results"
+          cover={{
+            category: 'Home & discovery',
+            rows: 6,
+            ...(candidates[0]?.poster ? { src: candidates[0].poster } : {}),
+          }}
+          options={summaryRows}
+          selected={undefined}
+          returnFocusKey={() => destination.current}
+          onClose={() => showSummary(false)}
+          onSelect={(value) => {
+            const row = summaryRows.find((item) => item.value === value)?.row;
+            if (value === 'retry' ? !someFailed && !allFailed : !row || !doesFocusableExist(row))
+              return;
+            destination.current = row ?? SEARCH_FIELD;
+            showSummary(false);
+            if (value === 'retry' && (someFailed || allFailed)) onRetry();
+          }}
+        />
+      )}
       <div className={styles.shortcuts}>
         {targets.map(({ key, label, row }) =>
           row ? (
@@ -924,7 +1014,7 @@ export function SearchScreen() {
   }, [ready, collection.addons, sports.homeLeaveOut]);
   const [text, setText] = useState(memory.text);
   const [keypad, setKeypad] = useState(false);
-  const recent = useSyncExternalStore(recentSearches.subscribe, recentSearches.get);
+  const [summary, showSummary] = useState(false);
   const [term, setTerm] = useState(memory.term);
 
   useScreenFocus(SEARCH_FIELD);
@@ -995,6 +1085,8 @@ export function SearchScreen() {
     body = (
       <Results
         key={term}
+        summary={summary}
+        showSummary={showSummary}
         term={term}
         text={text}
         sources={sources}
@@ -1033,7 +1125,7 @@ export function SearchScreen() {
             }}
             onArrowPress={(dir) => {
               if (browsing && dir === 'down') {
-                void setFocus(recent.length ? 'search-recent-0' : 'search-key-A');
+                void setFocus('search-key-A');
                 return false;
               }
               return true;
@@ -1042,6 +1134,19 @@ export function SearchScreen() {
           />
         </div>
       </div>
+      {browsing && termOf(text) && (
+        <div className={styles.resultsButton}>
+          <Button
+            focusKey="search-results"
+            label="Results"
+            onPress={() => {
+              void setFocus(SEARCH_FIELD);
+              submit();
+              showSummary(true);
+            }}
+          />
+        </div>
+      )}
       {body}
     </div>
   );

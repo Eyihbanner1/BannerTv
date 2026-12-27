@@ -1,4 +1,6 @@
-import { PIN_LENGTH } from '@bannertv/core';
+import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
+import { Avatar } from './Avatar';
+import { type Profile, PIN_LENGTH } from '@bannertv/core';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Overlay } from './Overlay';
@@ -15,6 +17,7 @@ function digitOf(event: KeyboardEvent): string | null {
 }
 
 interface PinPadProps {
+  profile?: Profile;
   focusKey: string;
   title: string;
   /** Under the dots: what went wrong, or a hint. */
@@ -32,6 +35,7 @@ interface PinPadProps {
  * The fourth digit sends the PIN; the digits are never shown, only dots.
  */
 export function PinPad({
+  profile,
   focusKey,
   title,
   message,
@@ -86,6 +90,11 @@ export function PinPad({
       onClose={onClose}
       placement="center"
     >
+      {profile && (
+        <div className={styles.face}>
+          <Avatar profile={profile} size="large" />
+        </div>
+      )}
       <h2 className={styles.title}>{title}</h2>
       <div className={styles.dots} aria-label={t('pin.entered', { count: digits.length })}>
         {Array.from({ length: PIN_LENGTH }, (_, index) => (
@@ -102,6 +111,13 @@ export function PinPad({
           return (
             <Pressable
               key={key}
+              onArrowPress={(dir) => {
+                if (profile && onForgot && dir === 'up' && ['1', '2', '3'].includes(key)) {
+                  void setFocus(focusKey + '-forgot');
+                  return false;
+                }
+                return true;
+              }}
               focusKey={`${focusKey}-${key}`}
               label={label}
               className={key.length === 1 ? styles.key : `${styles.key} ${styles.word}`}
@@ -121,6 +137,13 @@ export function PinPad({
         <div className={styles.forgot}>
           <Pressable
             focusKey={`${focusKey}-forgot`}
+            onArrowPress={(dir) => {
+              if (profile && dir === 'down') {
+                void setFocus(focusKey + '-1');
+                return false;
+              }
+              return true;
+            }}
             label={t('pin.forgot')}
             className={styles.forgotButton}
             focusedClassName={styles.focused}

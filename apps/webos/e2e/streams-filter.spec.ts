@@ -170,6 +170,7 @@ test('Sources uses the same filter, keeps the stream playing listed, and changes
   await press(page, 'Enter', 'player-surface');
   await expect.poll(() => mock.media.length).toBeGreaterThan(0);
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
   await press(page, 'ArrowRight', 'player-streams-button');

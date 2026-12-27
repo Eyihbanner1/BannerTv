@@ -51,3 +51,45 @@
   font: var(--bt-text-label);
   color: var(--bt-text-subtle);
 }
+
+[data-overlay='player-info'] .tabs {
+  display: flex;
+  align-items: center;
+  width: 592px;
+  height: 74px;
+  margin: 0 0 25.3px;
+}
+[data-overlay='player-info'] .tab {
+  height: 64px;
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 210px;
+  margin: 0 5px 0 0;
+  padding: 0 9px;
+  display: flex;
+  align-items: center;
+  box-shadow: none;
+}
+[data-overlay='player-info'] .tabValue {
+  position: absolute;
+  clip: rect(0 0 0 0);
+  width: 1px;
+  height: 1px;
+}
+[data-overlay='player-info'] .tabName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 22px;
+}
+[data-overlay='player-info'] .current {
+  background: none;
+}
+[data-overlay='player-info'] .current .tabName {
+  color: var(--bt-text);
+  font-size: 32px;
+  font-weight: 700;
+}
+[data-overlay='player-info'] .tabFocused {
+  box-shadow: inset 0 -4px 0 var(--bt-focus);
+}

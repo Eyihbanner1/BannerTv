@@ -18,14 +18,16 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { openSection, push } from '../../app/router';
+import { eventPlay, openSection, push } from '../../app/router';
 import { useScreenFocus } from '../../app/use-screen-focus';
 import { Artwork } from '../../components/Artwork';
 import { Button } from '../../components/Button';
 import { FixtureRow, FixtureRowPlaceholder } from '../../components/FixtureRow';
 import { Pressable } from '../../components/Pressable';
 import { slideTrack } from '../../components/row-track';
-import { sportsFeed, sportsState } from '../../data/sports';
+import { displayName, previewOf } from './EventScreen';
+import { sportsStability } from '../../data/sports-stability';
+import { itemSources, sportsFeed, sportsState } from '../../data/sports';
 import { forgetFocus } from '../../navigation/focus-memory';
 import { focusedKey } from '../../navigation/spatial';
 import { useBack } from '../../navigation/use-back';
@@ -54,6 +56,8 @@ const rowKey = (group: SportsGroup) => `${ROW_PREFIX}${group.key}`;
 // Kept for the launch, so coming back to Sports finds the day it was on. The rows
 // as last drawn, for where a match opened from them is now.
 const memory = {
+  dates: false,
+  filter: 'all',
   day: undefined as SportsDay | undefined,
   groups: [] as readonly SportsGroup[],
 };
@@ -114,7 +118,29 @@ const DayStrip = memo(function DayStrip({
               focusedClassName={styles.dayFocused}
               onArrowPress={(direction) => {
                 // Keep Left and Right paging through dates, Down entering the matches.
-                if (day !== 'live') return true;
+                if (day !== 'live') {
+                  if (direction === 'up') {
+                    onLeave();
+                    void setFocus('sports-fixtures');
+                    return false;
+                  }
+                  if (direction !== 'down') return true;
+                  const destination = ['sports-retry', 'sport-watch', 'sport-details'].find((key) =>
+                    doesFocusableExist(key),
+                  );
+                  if (!destination) return true;
+                  onLeave();
+                  void setFocus(destination);
+                  return false;
+                }
+                if (index <= 2 && direction === 'down' && days[index + 1]) {
+                  void setFocus(dayKey(index + 1));
+                  return false;
+                }
+                if (index > 0 && direction === 'up') {
+                  void setFocus(dayKey(Math.min(2, index - 1)));
+                  return false;
+                }
                 if (direction === 'down') {
                   const first = memory.groups[0];
                   const destination = doesFocusableExist('sports-retry')
@@ -125,12 +151,17 @@ const DayStrip = memo(function DayStrip({
                   void setFocus(destination);
                   return false;
                 }
+                if (index < 3 || (index === 3 && direction === 'left')) return true;
                 const next = index + (direction === 'left' ? -1 : 1);
                 if ((direction !== 'left' && direction !== 'right') || !days[next]) return true;
                 void setFocus(dayKey(next));
                 return false;
               }}
-              onFocus={() => onRest(item)}
+              onFocus={() => {
+                // In the stacked Live list, focusing Today on the way to a fixture
+                // must not replace the list under the remote. OK chooses a date.
+                if (day !== 'live') onRest(item);
+              }}
               onPress={() => onPick(item)}
             >
               {label}
@@ -143,13 +174,14 @@ const DayStrip = memo(function DayStrip({
 });
 
 interface GroupRowProps {
+  compact: boolean;
   group: SportsGroup;
   near: boolean;
   view: ReturnType<typeof useViewOptions>;
   onFocusRow: (key: string, index?: number) => void;
 }
 
-const GroupRow = memo(function GroupRow({ group, near, view, onFocusRow }: GroupRowProps) {
+const GroupRow = memo(function GroupRow({ compact, group, near, view, onFocusRow }: GroupRowProps) {
   const { t } = useTranslation();
   const title = groupTitle(t, group);
   const fixtures = useMemo(
@@ -175,6 +207,7 @@ const GroupRow = memo(function GroupRow({ group, near, view, onFocusRow }: Group
   if (!near) return <FixtureRowPlaceholder title={title} />;
   return (
     <FixtureRow
+      layout={compact ? 'compact' : 'wide'}
       focusKey={key}
       title={title}
       fixtures={fixtures}
@@ -216,7 +249,36 @@ export function SportsScreen() {
     if (sports.ready && !sports.shown) openSection('home');
   }, [sports.ready, sports.shown]);
 
-  const groups = useMemo(() => buildDay(feed.events, day, view), [feed.events, day, view]);
+  const [dates, setDates] = useState(() => memory.dates || day !== today);
+  const [filter, setFilter] = useState(() => memory.filter);
+  const switchStrip = useRef(false);
+  const kinds = useMemo(
+    () => Array.from(new Set(['all', ...feed.events.map((event) => event.sport)])),
+    [feed.events],
+  );
+  const active = dates || !kinds.includes(filter) ? 'all' : filter;
+  const stripKey = dates ? dayKey(Math.max(0, days.indexOf(day))) : 'sports-kind-' + active;
+  const groups = useMemo(
+    () =>
+      buildDay(
+        active === 'all' ? feed.events : feed.events.filter((event) => event.sport === active),
+        day,
+        view,
+      ),
+    [feed.events, day, view, active],
+  );
+  useLayoutEffect(() => {
+    memory.dates = dates;
+    memory.filter = filter;
+    if (
+      switchStrip.current ||
+      (focusedKey().startsWith('sports-kind-') && !doesFocusableExist(focusedKey()))
+    ) {
+      switchStrip.current = false;
+      void setFocus(stripKey);
+    }
+  }, [dates, filter, stripKey, kinds]);
+
   // Before the screen places focus on being shown again, which asks returnTile.
   useLayoutEffect(() => {
     memory.groups = groups;
@@ -226,7 +288,7 @@ export function SportsScreen() {
     groups.findIndex((group) => rowKey(group) === focusedRow),
   );
 
-  useScreenFocus(dayKey(Math.max(0, days.indexOf(day))));
+  useScreenFocus(stripKey);
 
   const dayNow = useRef(day);
   useLayoutEffect(() => {
@@ -273,8 +335,8 @@ export function SportsScreen() {
     const nextKey = next ? rowKey(next) : undefined;
     const focused = focusedKey().indexOf(`${focusedRow}-tile-`) === 0;
     setFocusedRow(nextKey);
-    if (focused) void setFocus(nextKey ?? DAYS_KEY);
-  }, [groups, focusedRow]);
+    if (focused) void setFocus(nextKey ?? stripKey);
+  }, [groups, focusedRow, stripKey]);
   // Rows above the focused one can come and go as matches start and end.
   useLayoutEffect(() => {
     if (canSlide()) slideTrack(trackRef.current, focusedRow);
@@ -282,6 +344,14 @@ export function SportsScreen() {
 
   // Back first returns the strip to Today, then the router goes Home.
   useBack('screen', () => {
+    if (!dates) {
+      if (focusedKey().startsWith('sports-kind-') && active === 'all') return false;
+      setFilter('all');
+      forgetFocus(ROW_PREFIX);
+      setFocusedRow(undefined);
+      void setFocus('sports-kind-all');
+      return true;
+    }
     const onStrip = focusedKey().indexOf('sports-day-') === 0;
     if (onStrip && day === today) return false;
     changeDay(today);
@@ -295,6 +365,19 @@ export function SportsScreen() {
     headline?.sources.find((source) => source.background)?.background ??
     headline?.sources[0]?.poster;
   const fixtures = day === 'live';
+  const onFeatureArrow = (direction: string) => {
+    const target =
+      direction === 'up'
+        ? doesFocusableExist('sports-retry')
+          ? 'sports-retry'
+          : stripKey
+        : direction === 'down' && groups[0]
+          ? rowKey(groups[0])
+          : undefined;
+    if (!target || !doesFocusableExist(target)) return true;
+    void setFocus(target);
+    return false;
+  };
   const match = headline && fixtureText(t, headline, eventState(headline, view), { now: view.now });
   let body;
   if (groups.length > 0) {
@@ -310,6 +393,37 @@ export function SportsScreen() {
               </p>
               <h2>{match.lines.join(' – ')}</h2>
               <p>{[match.when, match.sources].filter(Boolean).join(' · ')}</p>
+              <div className={styles.actions}>
+                {match.live && itemSources(headline.sources).length > 0 && (
+                  <Button
+                    focusKey="sport-watch"
+                    label="Watch live"
+                    variant="primary"
+                    onArrowPress={onFeatureArrow}
+                    onPress={() => {
+                      const primary = itemSources(headline.sources)[0];
+                      if (!primary) return;
+                      push({
+                        name: 'player',
+                        type: primary.type,
+                        metaId: primary.id,
+                        videoId: primary.id,
+                        preview: previewOf(displayName(t, headline), headline, picture),
+                        event: {
+                          ...eventPlay(headline),
+                          stability: headline.kind !== 'replay' && sportsStability.get(),
+                        },
+                      });
+                    }}
+                  />
+                )}
+                <Button
+                  focusKey="sport-details"
+                  label="Details"
+                  onArrowPress={onFeatureArrow}
+                  onPress={() => push({ name: 'event', event: headline })}
+                />
+              </div>
             </div>
           </div>
         )}
@@ -319,6 +433,7 @@ export function SportsScreen() {
               // A new day's rows are new rows, even for a competition on both days:
               // they start at their first tiles.
               <GroupRow
+                compact={fixtures}
                 key={`${day}|${group.key}`}
                 group={group}
                 near={Math.abs(index - focusedIndex) <= ROWS_AROUND}
@@ -341,7 +456,11 @@ export function SportsScreen() {
   }
 
   return (
-    <div className={styles.screen} data-fixtures={fixtures || undefined}>
+    <div
+      className={styles.screen}
+      data-fixtures={fixtures || undefined}
+      data-notice={!!(feed.failed.length || feed.more) || undefined}
+    >
       {fixtures && (
         <div className={page.sideCover}>
           <CoverRail />
@@ -356,16 +475,93 @@ export function SportsScreen() {
           )}
         </div>
       )}
+      {!fixtures && (
+        <div className={styles.switchStrip}>
+          <Button
+            focusKey="sports-fixtures"
+            label={dates ? 'Sports' : 'Fixtures'}
+            onArrowPress={(dir) => {
+              if (dir === 'down') void setFocus(stripKey);
+              return false;
+            }}
+            onPress={() => {
+              switchStrip.current = true;
+              changeDay(today);
+              forgetFocus(ROW_PREFIX);
+              setFocusedRow(undefined);
+              setFilter('all');
+              setDates(!dates);
+            }}
+          />
+        </div>
+      )}
       <div className={styles.header}>
         <h1 className={styles.title}>{t('rail.sports')}</h1>
-        <DayStrip
-          days={days}
-          day={day}
-          now={view.now}
-          onRest={onRest}
-          onPick={changeDay}
-          onLeave={onLeaveStrip}
-        />
+        {dates ? (
+          <DayStrip
+            days={days}
+            day={day}
+            now={view.now}
+            onRest={onRest}
+            onPick={changeDay}
+            onLeave={onLeaveStrip}
+          />
+        ) : (
+          <div className={styles.categories} role="tablist">
+            {kinds.map((kind, i) => {
+              const label =
+                kind === 'mma'
+                  ? 'MMA'
+                  : kind.replace(
+                      /(^|-)([a-z])/g,
+                      (_, dash: string, c: string) => (dash ? ' ' : '') + c.toUpperCase(),
+                    );
+              return (
+                <Pressable
+                  key={kind}
+                  focusKey={'sports-kind-' + kind}
+                  label={label}
+                  className={active === kind ? styles.day + ' ' + styles.selected : styles.day}
+                  focusedClassName={styles.dayFocused}
+                  onFocus={({ node }) => {
+                    const box = node.parentElement;
+                    if (!box) return;
+                    const start = node.offsetLeft,
+                      end = start + node.offsetWidth;
+                    if (start < box.scrollLeft) box.scrollLeft = start;
+                    else if (end > box.scrollLeft + box.clientWidth)
+                      box.scrollLeft = end - box.clientWidth;
+                  }}
+                  onArrowPress={(dir) => {
+                    if (dir === 'up') {
+                      void setFocus('sports-fixtures');
+                      return false;
+                    }
+                    if (dir === 'down') {
+                      const key = ['sports-retry', 'sport-watch', 'sport-details'].find((k) =>
+                        doesFocusableExist(k),
+                      );
+                      if (key) void setFocus(key);
+                      return false;
+                    }
+                    if (dir === 'left' && !i) return true;
+                    const next = kinds[i + (dir === 'left' ? -1 : 1)];
+                    if (next) void setFocus('sports-kind-' + next);
+                    return false;
+                  }}
+                  onPress={() => {
+                    if (active === kind) return;
+                    forgetFocus(ROW_PREFIX);
+                    setFocusedRow(undefined);
+                    setFilter(kind);
+                  }}
+                >
+                  {label}
+                </Pressable>
+              );
+            })}
+          </div>
+        )}
         {feed.failed.length > 0 && (
           <div className={styles.problem}>
             <p className={styles.problemText}>

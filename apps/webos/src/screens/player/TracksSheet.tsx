@@ -1,4 +1,4 @@
-import { choiceArrows } from './choice-arrows';
+import { getCurrentFocusKey, doesFocusableExist } from '@noriginmedia/norigin-spatial-navigation';
 import { languageKey, languageName, numberBySource, type StreamEntry } from '@bannertv/core';
 import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
@@ -57,7 +57,7 @@ const SHEET = 'player-tracks';
 const VISIBLE = 5;
 /** Two-line rows: a version, a setting. */
 const TALL_ROW = 100;
-const VERSIONS_VISIBLE = 4;
+const VERSIONS_VISIBLE = 5;
 
 // The chip beside the player's controls reads it from here.
 export { subtitlesValue };
@@ -117,6 +117,37 @@ function SettingBody({ name, value }: { name: string; value: string }) {
   );
 }
 
+// The adjustment buttons form two pairs, with full-width actions above and below.
+function timingDirection(dir: string) {
+  const at = getCurrentFocusKey() || '';
+  if (!at.startsWith('player-tracks-timing-')) return true;
+  const key = at.slice('player-tracks-timing-'.length);
+  const down: Record<string, string> = {
+    match: 'm05',
+    m05: 'p01',
+    m01: 'p05',
+    p01: 'reset',
+    p05: 'reset',
+    reset: 'undo',
+  };
+  const up: Record<string, string> = {
+    m05: 'match',
+    m01: 'match',
+    p01: 'm05',
+    p05: 'm01',
+    reset: 'p01',
+    undo: 'reset',
+  };
+  const target = dir === 'up' ? up[key] : dir === 'down' ? down[key] : undefined;
+  if (target && doesFocusableExist('player-tracks-timing-' + target)) {
+    void setFocus('player-tracks-timing-' + target);
+    return false;
+  }
+  if (dir === 'left' || dir === 'right') {
+    return (dir === 'right' ? ['m05', 'p01'] : ['m01', 'p05']).includes(key);
+  }
+  return true;
+}
 function TrackTabs({
   tab,
   tabs,
@@ -146,18 +177,28 @@ function TrackTabs({
 function Shortcuts({ settingRows }: { settingRows: SheetRow[] }) {
   return (
     <div className={styles.shortcuts}>
-      {settingRows.map((row) => (
-        <button
-          key={row.focusKey}
-          type="button"
-          tabIndex={-1}
-          onClick={() => {
-            if (!clickCameWithOk()) row.onPress();
-          }}
-        >
-          {row.label}
-        </button>
-      ))}
+      {['versions', 'timing', 'style']
+        .map(
+          (id) =>
+            settingRows.find((row) => row.focusKey === SHEET + '-' + id) ?? {
+              focusKey: SHEET + '-' + id,
+              label: id === 'versions' ? 'Versions' : 'Timing',
+              onPress: undefined,
+            },
+        )
+        .map((row) => (
+          <button
+            key={row.focusKey}
+            disabled={!row.onPress}
+            type="button"
+            tabIndex={-1}
+            onClick={() => {
+              if (!clickCameWithOk()) row.onPress?.();
+            }}
+          >
+            {row.label}
+          </button>
+        ))}
     </div>
   );
 }
@@ -432,6 +473,7 @@ export function TracksSheet(props: TracksSheetProps) {
                   }
                   remember={false}
                   visible={VISIBLE}
+                  rowHeight={98.4}
                 />
               )}
             </div>
@@ -447,6 +489,7 @@ export function TracksSheet(props: TracksSheetProps) {
                 preferred={languageFocus}
                 remember
                 visible={VISIBLE}
+                rowHeight={98.4}
               />
               {groups.length === 0 && <Note>{status ?? t('player.noSubtitles')}</Note>}
             </div>
@@ -524,7 +567,7 @@ export function TracksSheet(props: TracksSheetProps) {
               preferred={rows.find((row) => row.selected)?.focusKey ?? rows[0]!.focusKey}
               remember={false}
               visible={Math.min(VERSIONS_VISIBLE, rows.length)}
-              rowHeight={TALL_ROW}
+              rowHeight={93.6}
               className={styles.versionList}
             />
             {shown && (
@@ -584,7 +627,7 @@ export function TracksSheet(props: TracksSheetProps) {
             rows={rows}
             preferred={matchFirst ?? rows[0]!.focusKey}
             remember={false}
-            visible={VERSIONS_VISIBLE}
+            visible={4}
             className={styles.wide}
           />
         )}
@@ -628,7 +671,7 @@ export function TracksSheet(props: TracksSheetProps) {
                 ? `${SHEET}-timing-match`
                 : `${SHEET}-timing-p01`
           }
-          className={styles.view}
+          className={styles.timingView}
         >
           {heading}
           {offer ? (
@@ -656,7 +699,7 @@ export function TracksSheet(props: TracksSheetProps) {
               </Pressable>
             </p>
           ) : (
-            <p className={styles.timing}>
+            <p className={styles.currentOffset}>
               <span className={styles.offset}>{formatOffset(subtitles.offset)}</span>
               <span className={styles.way}>
                 {way === 'later'
@@ -667,11 +710,11 @@ export function TracksSheet(props: TracksSheetProps) {
               </span>
             </p>
           )}
-          <div className={styles.steps}>
+          <div className={styles.steps} data-adjust="">
             {subtitles.canMatch && (
               <Pressable
                 focusKey={`${SHEET}-timing-match`}
-                onArrowPress={choiceArrows}
+                onArrowPress={timingDirection}
                 label={t('player.matchLine')}
                 className={styles.step}
                 focusedClassName={styles.stepFocused}
@@ -685,7 +728,7 @@ export function TracksSheet(props: TracksSheetProps) {
               return (
                 <Pressable
                   key={step}
-                  onArrowPress={choiceArrows}
+                  onArrowPress={timingDirection}
                   focusKey={`${SHEET}-timing-${step < 0 ? 'm' : 'p'}${size.replace('.', '')}`}
                   label={t(step < 0 ? 'player.earlierBy' : 'player.laterBy', { amount: size })}
                   className={styles.step}
@@ -698,7 +741,7 @@ export function TracksSheet(props: TracksSheetProps) {
             })}
             <Pressable
               focusKey={`${SHEET}-timing-reset`}
-              onArrowPress={choiceArrows}
+              onArrowPress={timingDirection}
               label={t('player.timingReset')}
               className={`${styles.step} ${styles.resetStep}`}
               focusedClassName={styles.stepFocused}
@@ -709,7 +752,7 @@ export function TracksSheet(props: TracksSheetProps) {
             {lastMatch && (
               <Pressable
                 focusKey={`${SHEET}-timing-undo`}
-                onArrowPress={choiceArrows}
+                onArrowPress={timingDirection}
                 label={t('player.matchUndo')}
                 className={styles.step}
                 focusedClassName={styles.stepFocused}
@@ -726,14 +769,14 @@ export function TracksSheet(props: TracksSheetProps) {
           {/* For a file timed for another frame rate, which slides further out as the film goes on.
               Not for the lines Android hands over from inside the file, which keep in step. */}
           {subtitles.canFixDrift && (
-            <div className={styles.steps}>
+            <div className={styles.steps} data-drift="">
               <span className={styles.rowLabel}>{t('player.drift')}</span>
               {DRIFT_CHOICES.map(({ name, drift, label }) => {
                 const on = driftOn(subtitles, drift);
                 return (
                   <Pressable
                     key={name}
-                    onArrowPress={choiceArrows}
+                    onArrowPress={timingDirection}
                     focusKey={`${SHEET}-drift-${name}`}
                     label={on ? `${t(label)}, ${t('player.driftChosen')}` : t(label)}
                     className={on ? `${styles.step} ${styles.stepOn}` : styles.step}

@@ -36,10 +36,11 @@ export function nextGridTile(
   direction: string,
   focusKey: string,
   siblings: FocusableComponent[],
+  columns = GRID_COLUMNS,
 ): FocusableComponent | null {
   if (focusKey.indexOf(TILE_PREFIX) !== 0) return null;
   const index = Number(focusKey.slice(TILE_PREFIX.length));
-  const column = index % GRID_COLUMNS;
+  const column = index % columns;
   const drawn = (target: number): FocusableComponent | null => {
     const key = gridTileKey(target);
     for (const sibling of siblings) if (sibling.focusKey === key) return sibling;
@@ -49,17 +50,17 @@ export function nextGridTile(
     case 'left':
       return column > 0 ? drawn(index - 1) : null;
     case 'right':
-      if (column === GRID_COLUMNS - 1) return null;
+      if (column === columns - 1) return null;
       // Past the end of a short last row, up to the next column of the row above.
-      return drawn(index + 1) ?? drawn(index + 1 - GRID_COLUMNS);
+      return drawn(index + 1) ?? drawn(index + 1 - columns);
     case 'up':
-      return drawn(index - GRID_COLUMNS);
+      return drawn(index - columns);
     case 'down': {
-      const below = drawn(index + GRID_COLUMNS);
+      const below = drawn(index + columns);
       if (below) return below;
       // Over the gap after a short last row: its last tile, the nearest.
-      const rowStart = index - column + GRID_COLUMNS;
-      for (let target = index + GRID_COLUMNS - 1; target >= rowStart; target--) {
+      const rowStart = index - column + columns;
+      for (let target = index + columns - 1; target >= rowStart; target--) {
         const tile = drawn(target);
         if (tile) return tile;
       }

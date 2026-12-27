@@ -116,6 +116,7 @@ export function HomeRowsScreen() {
         key={key}
         data-testid="home-choice"
         className={isHidden ? `${styles.line} ${styles.hidden}` : styles.line}
+        data-number={index + 1}
         style={{ top: index * LINE_STEP }}
       >
         <div className={styles.text}>

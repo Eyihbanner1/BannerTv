@@ -159,9 +159,14 @@ test('with "Start next at credits" on, the card counts ten seconds from the cred
   await page.goto(APP_URL);
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
   await openSection(page, 'settings');
-  await expectFocus(page, 'settings-stream-choice');
-  await press(page, 'ArrowDown', 'settings-probing');
+  await expectFocus(page, 'settings-profiles');
+  await press(page, 'ArrowDown', 'settings-stream-choice');
   await press(page, 'ArrowDown', 'settings-subtitle-style');
+  await press(page, 'ArrowDown', 'settings-addons');
+  await press(page, 'ArrowDown', 'settings-stream-helper');
+  await press(page, 'ArrowDown', 'settings-recommendations');
+  await press(page, 'ArrowDown', 'settings-about');
+  await press(page, 'ArrowDown', 'settings-probing');
   await press(page, 'ArrowDown', 'settings-still-watching');
   await press(page, 'ArrowDown', 'settings-next-at-credits');
   const setting = page.locator('[data-focus-key="settings-next-at-credits"]');
@@ -234,6 +239,7 @@ test('with "Start next at credits" on, a sleep timer set to stop at this end sto
   // Paused, nothing counts. In Info the sleep timer is set to the end of the episode, then off.
   await page.keyboard.press('Pause');
   await expectFocus(page, 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await pressUntil(page, 'ArrowRight', 'player-info-button');
   await press(page, 'Enter', 'player-info-about');
@@ -253,6 +259,7 @@ test('with "Start next at credits" on, a sleep timer set to stop at this end sto
   await pressBack(page);
   await pressBack(page);
   await expectFocus(page, 'player-info-button');
+  await press(page, 'ArrowUp', 'player-seek');
   await press(page, 'ArrowUp', 'player-play');
   await page.keyboard.press('Enter');
   await expect.poll(async () => (await video(page)).playing).toBe(true);

@@ -20,10 +20,11 @@ test('the TV reviews a one-time phone handoff and resumes only after local confi
   await page.goto(APP_URL);
   await expectFocus(page, FIRST_ROW + '-tile-0');
   await openSection(page, 'settings');
-  await press(page, 'ArrowRight', 'settings-profiles');
-  await press(page, 'ArrowDown', 'settings-home-rows');
-  await press(page, 'ArrowDown', 'settings-subdl');
-  await press(page, 'ArrowDown', 'settings-phone-watch');
+  await press(page, 'ArrowDown', 'settings-stream-choice');
+  await press(page, 'ArrowDown', 'settings-subtitle-style');
+  await press(page, 'ArrowDown', 'settings-addons');
+  await press(page, 'ArrowDown', 'settings-stream-helper');
+  await press(page, 'ArrowRight', 'settings-phone-watch');
   await expect(page.getByRole('button', { name: 'Play from phone' })).toBeInViewport({
     ratio: 0.999,
   });
@@ -65,19 +66,25 @@ test('the receiver remains reachable with every LG settings service enabled', as
   await page.goto(APP_URL);
   await expectFocus(page, FIRST_ROW + '-tile-0');
   await openSection(page, 'settings');
-  await press(page, 'ArrowRight', 'settings-profiles');
-  for (const key of ['home-rows', 'account', 'subdl', 'trakt', 'tmdb', 'homebrew', 'phone-watch']) {
+  await press(page, 'ArrowRight', 'settings-home-rows');
+  for (const key of ['languages', 'account', 'metadata', 'phone-watch']) {
     await press(page, 'ArrowDown', 'settings-' + key);
   }
   const receive = page.getByRole('button', { name: 'Play from phone' });
   await expect
     .poll(() => receive.evaluate((el) => el.getBoundingClientRect().bottom))
     .toBeLessThanOrEqual(1080 - 54);
-  await press(page, 'ArrowUp', 'settings-homebrew');
-  await press(page, 'ArrowUp', 'settings-tmdb');
+  await press(page, 'ArrowDown', 'settings-diagnostics');
+  await press(page, 'ArrowDown', 'settings-lab');
+  await press(page, 'ArrowDown', 'settings-subdl');
+  await press(page, 'ArrowDown', 'settings-trakt');
+  await press(page, 'ArrowDown', 'settings-tmdb');
   await press(page, 'ArrowDown', 'settings-homebrew');
-  await press(page, 'ArrowDown', 'settings-phone-watch');
-  await press(page, 'ArrowDown', 'settings-metadata');
-  await press(page, 'ArrowDown', 'settings-about');
+  await press(page, 'ArrowUp', 'settings-tmdb');
+  await press(page, 'ArrowUp', 'settings-trakt');
+  await press(page, 'ArrowUp', 'settings-subdl');
+  await press(page, 'ArrowUp', 'settings-lab');
+  await press(page, 'ArrowUp', 'settings-diagnostics');
+  await press(page, 'ArrowUp', 'settings-phone-watch');
   await press(page, 'ArrowUp', 'settings-metadata');
 });

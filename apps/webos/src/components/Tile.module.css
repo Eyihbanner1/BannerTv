@@ -207,3 +207,12 @@
 .continuing .shade {
   border-radius: 0 0 16px 16px;
 }
+
+[data-landscape] .continuing .continueCaption,
+[data-overlay$='-gallery'] .continuing .continueCaption {
+  top: 258px;
+}
+[data-landscape] .continuing .image,
+[data-overlay$='-gallery'] .continuing .image {
+  object-fit: cover;
+}

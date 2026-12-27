@@ -65,3 +65,29 @@
 .view .list [role='button'] {
   border-radius: 16px;
 }
+
+.done {
+  float: right;
+  font: 500 26px/45px var(--bt-font);
+  border: 0;
+  color: var(--bt-text-muted);
+  background: transparent;
+  padding: 0 12px;
+}
+.done:hover {
+  color: white;
+  background: var(--bt-chip);
+  border-radius: 22px;
+}
+.view .box {
+  border: 0;
+  box-shadow: none;
+  height: auto;
+  max-height: 255px;
+  padding: 6px 0;
+  opacity: 0.85;
+}
+
+.view .list [role='button'] {
+  max-height: 108px;
+}

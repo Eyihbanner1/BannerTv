@@ -35,10 +35,14 @@ const status = (page: Page) => updates(page).getByRole('status');
 async function openUpdates(page: Page): Promise<void> {
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
   await openSection(page, 'settings');
-  await expectFocus(page, 'settings-stream-choice');
-  await press(page, 'ArrowRight', 'settings-profiles');
-  await press(page, 'ArrowDown', 'settings-home-rows');
+  await expectFocus(page, 'settings-profiles');
+  await press(page, 'ArrowRight', 'settings-home-rows');
+  await press(page, 'ArrowDown', 'settings-languages');
   await press(page, 'ArrowDown', 'settings-subdl');
+  await press(page, 'ArrowDown', 'settings-metadata');
+  await press(page, 'ArrowDown', 'settings-phone-watch');
+  await press(page, 'ArrowDown', 'settings-diagnostics');
+  await press(page, 'ArrowDown', 'settings-lab');
   await press(page, 'ArrowDown', 'settings-homebrew');
   await expectFocusLabel(page, 'Get updates in Homebrew Channel');
 }
@@ -88,7 +92,12 @@ test('on an LG TV, Settings says a newer build is ready and opens Homebrew Chann
   expect(await launches(page)).toHaveLength(3);
 
   // One read for the visit, through a screen opened from Settings and back.
+  await press(page, 'ArrowUp', 'settings-lab');
+  await press(page, 'ArrowUp', 'settings-diagnostics');
+  await press(page, 'ArrowUp', 'settings-phone-watch');
+  await press(page, 'ArrowUp', 'settings-metadata');
   await press(page, 'ArrowUp', 'settings-subdl');
+  await press(page, 'ArrowUp', 'settings-languages');
   await press(page, 'ArrowUp', 'settings-home-rows');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Home rows' })).toBeVisible();
@@ -97,8 +106,7 @@ test('on an LG TV, Settings says a newer build is ready and opens Homebrew Chann
   expect(repo.requests).toHaveLength(1);
 
   // A new visit to Settings reads it again.
-  await press(page, 'ArrowUp', 'settings-profiles');
-  await press(page, 'ArrowLeft', 'settings-stream-choice');
+  await press(page, 'ArrowLeft', 'settings-profiles');
   await press(page, 'ArrowLeft', 'rail-settings');
   for (const item of ['addons', 'library', 'discover', 'search', 'home']) {
     await press(page, 'ArrowUp', `rail-${item}`);
@@ -108,7 +116,7 @@ test('on an LG TV, Settings says a newer build is ready and opens Homebrew Chann
   await expect(updates(page)).toHaveCount(0);
   repo.answer = { json: repoWith('0.1.0') };
   await openSection(page, 'settings');
-  await expectFocus(page, 'settings-stream-choice');
+  await expectFocus(page, 'settings-profiles');
   await expect(status(page)).toHaveText('You have the latest build.');
   expect(repo.requests).toHaveLength(2);
   expect(errors).toEqual([]);
@@ -184,8 +192,9 @@ test('Updates show only on an LG TV: not in a browser, and not in the Android ap
   await page.goto(APP_URL);
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
   await openSection(page, 'settings');
-  await expectFocus(page, 'settings-stream-choice');
-  await expect(page.getByRole('heading', { name: 'Profiles and Home' })).toBeVisible();
+  await expectFocus(page, 'settings-profiles');
+  await expect(page.getByRole('button', { name: 'Profiles', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Home rows', exact: true })).toBeVisible();
   await expect(updates(page)).toHaveCount(0);
   await expect(page.locator('[data-focus-key="settings-homebrew"]')).toHaveCount(0);
 
@@ -193,8 +202,9 @@ test('Updates show only on an LG TV: not in a browser, and not in the Android ap
   await page.goto(ANDROID_URL);
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
   await openSection(page, 'settings');
-  await expectFocus(page, 'settings-stream-choice');
-  await expect(page.getByRole('heading', { name: 'Profiles and Home' })).toBeVisible();
+  await expectFocus(page, 'settings-profiles');
+  await expect(page.getByRole('button', { name: 'Profiles', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Home rows', exact: true })).toBeVisible();
   await expect(updates(page)).toHaveCount(0);
   await expect(page.locator('[data-focus-key="settings-homebrew"]')).toHaveCount(0);
 

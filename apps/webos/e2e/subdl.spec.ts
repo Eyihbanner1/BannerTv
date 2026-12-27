@@ -77,9 +77,9 @@ async function playFilm(page: Page) {
 /** Settings > SubDL subtitles, from Home. */
 async function openSubdlScreen(page: Page) {
   await openSection(page, 'settings');
-  await expectFocus(page, 'settings-stream-choice');
-  await press(page, 'ArrowRight', 'settings-profiles');
-  await press(page, 'ArrowDown', 'settings-home-rows');
+  await expectFocus(page, 'settings-profiles');
+  await press(page, 'ArrowRight', 'settings-home-rows');
+  await press(page, 'ArrowDown', 'settings-languages');
   await press(page, 'ArrowDown', 'settings-subdl');
   await press(page, 'Enter', 'subdl-key');
 }
@@ -205,9 +205,9 @@ test('a SubDL key typed on the TV is checked, kept and never shown', async ({ pa
   await page.goto(APP_URL);
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
   await openSection(page, 'settings');
-  await expectFocus(page, 'settings-stream-choice');
-  await press(page, 'ArrowRight', 'settings-profiles');
-  await press(page, 'ArrowDown', 'settings-home-rows');
+  await expectFocus(page, 'settings-profiles');
+  await press(page, 'ArrowRight', 'settings-home-rows');
+  await press(page, 'ArrowDown', 'settings-languages');
   await press(page, 'ArrowDown', 'settings-subdl');
   await expectFocusLabel(page, 'SubDL subtitles: Off');
   await press(page, 'Enter', 'subdl-key');
@@ -605,9 +605,9 @@ test('a key SubDL refuses is marked so, and not sent again', async ({ page }) =>
   await page.goto(APP_URL);
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
   await openSection(page, 'settings');
-  await expectFocus(page, 'settings-stream-choice');
-  await press(page, 'ArrowRight', 'settings-profiles');
-  await press(page, 'ArrowDown', 'settings-home-rows');
+  await expectFocus(page, 'settings-profiles');
+  await press(page, 'ArrowRight', 'settings-home-rows');
+  await press(page, 'ArrowDown', 'settings-languages');
   await press(page, 'ArrowDown', 'settings-subdl');
   await expectFocusLabel(page, 'SubDL subtitles: Key not accepted');
   await press(page, 'Enter', 'subdl-key');
@@ -697,8 +697,8 @@ test("a season pack's file for the episode playing is downloaded, never another 
   await press(page, 'ArrowUp', 'details-season-0');
   await press(page, 'ArrowRight', 'details-season-1');
   await press(page, 'ArrowDown', 'details-episodes-0');
-  await press(page, 'ArrowDown', 'details-episodes-1');
-  await press(page, 'ArrowDown', 'details-episodes-2');
+  await press(page, 'ArrowRight', 'details-episodes-1');
+  await press(page, 'ArrowRight', 'details-episodes-2');
   await press(page, 'Enter', 'player-surface');
   await expect.poll(async () => (await video(page)).playing).toBe(true);
   await expect(page.getByText('SubDL episode 3, line 1')).toBeVisible();

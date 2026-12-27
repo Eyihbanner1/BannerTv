@@ -159,3 +159,69 @@
   width: auto;
   max-width: 100%;
 }
+
+.screen[data-section] .libraryFilters > [data-focus-key='library-controls'] {
+  position: absolute;
+  right: 288px;
+  top: -187px;
+  font-size: 24px;
+  min-width: 140px;
+  padding: 12px 20px;
+}
+.screen[data-section='history'] .libraryHeader,
+.screen[data-section='next'] .libraryHeader {
+  height: 205px;
+}
+.screen[data-section='history'] .tabs,
+.screen[data-section='next'] .tabs {
+  position: absolute;
+  top: 138px;
+  right: var(--bt-safe-x);
+  margin: 0;
+}
+.screen[data-section='history'] .libraryFilters,
+.screen[data-section='next'] .libraryFilters {
+  top: 48px;
+  right: calc(var(--bt-safe-x) + 470px);
+}
+.screen[data-section='history'] .libraryFilters > [data-focus-key='library-controls'],
+.screen[data-section='next'] .libraryFilters > [data-focus-key='library-controls'] {
+  top: 0;
+  right: -170px;
+}
+.screen[data-calendar] .libraryHeader .title {
+  display: none;
+}
+.screen[data-calendar] .libraryHeader .tabs {
+  margin-top: 0;
+}
+.screen[data-calendar] .libraryFilters {
+  top: 162px;
+}
+.screen[data-calendar] .libraryFilters > [data-focus-key='library-controls'] {
+  top: -94px;
+}
+.screen[data-calendar] .tabs [role='button'] {
+  font-size: 24px;
+  margin-right: 18px;
+}
+
+.quickGenres {
+  position: absolute;
+  top: 236px;
+  right: var(--bt-safe-x);
+  display: flex;
+}
+.genre {
+  margin-left: 16px;
+  background: var(--bt-chip);
+  font: 600 24px/1.25 var(--bt-font);
+  border-radius: 32px;
+  padding: 12px 22px;
+}
+.collections {
+  margin-top: 47px;
+}
+.shelf {
+  margin-top: 42px;
+}

@@ -9,7 +9,7 @@ import { backStack } from '../navigation/back';
 import { Clock } from './Clock';
 import markUrl from '../../../../brand/logo/bannertv-mark.svg';
 import wordmarkUrl from '../../../../brand/logo/bannertv-lockup-horizontal.svg';
-import { activeProfile, profiles, profileSwitcher } from '../data/profiles';
+import { isKidsProfile, activeProfile, profiles, profileSwitcher } from '../data/profiles';
 import { RAIL_PROFILE_FOCUS_KEY } from '../screens/profiles/ProfilePicker';
 import { Avatar } from './Avatar';
 import { Pressable } from './Pressable';
@@ -29,6 +29,7 @@ export function Rail() {
   const gallery = useSyncExternalStore(hasPageCover.subscribe, hasPageCover.get);
   const details =
     gallery ||
+    (route === 'settings' && isKidsProfile()) ||
     (route === 'settings' && !!activeProfile()?.kids) ||
     [
       'profiles',
@@ -77,6 +78,7 @@ export function Rail() {
           src={masthead || hasFocusedChild ? wordmarkUrl : markUrl}
           alt="BannerTV"
         />
+        {viewer?.kids && !details && <span className={styles.kids}>Kids</span>}
         {hasFocusedChild && viewer && !profile && (
           <div className={styles.viewer}>
             <Avatar profile={viewer} size="small" />
@@ -132,7 +134,7 @@ export function Rail() {
               key={item}
               focusKey={`rail-${item}`}
               onArrowPress={(direction) => {
-                if (direction === 'down' && profile && item === sections[sections.length - 1]) {
+                if (direction === 'up' && profile && item === sections[0]) {
                   void setFocus(RAIL_PROFILE_FOCUS_KEY);
                   return false;
                 }
@@ -158,8 +160,9 @@ export function Rail() {
             className={`${styles.item} ${styles.profile}`}
             focusedClassName={styles.focused}
             onArrowPress={(direction) => {
-              if (direction === 'up') {
-                void setFocus('rail-' + sections[sections.length - 1]);
+              if (direction === 'up') return false;
+              if (direction === 'down') {
+                void setFocus('rail-' + sections[0]);
                 return false;
               }
               return true;

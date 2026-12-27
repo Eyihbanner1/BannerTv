@@ -1,3 +1,4 @@
+import { clickCameWithOk } from '../../navigation/ok-click';
 import { languageName, type QualityChoice, type StreamEntry } from '@bannertv/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,7 +12,7 @@ import styles from './QualitySheet.module.css';
 
 const SHEET = 'player-quality';
 /** Two lines a row: the resolution, then what else is known of its stream. */
-const ROW_HEIGHT = 120;
+const ROW_HEIGHT = 123.6;
 const VISIBLE = 4;
 
 /** A choice's value: its resolution, or "other" for a stream that does not say. */
@@ -100,7 +101,19 @@ export function QualitySheet({
         className={styles.view}
         style={{ marginTop: Math.max(56, 164 - Math.max(0, Math.min(4, choices.length) - 2) * 54) }}
       >
-        <h2 className={styles.heading}>{t('player.playbackQuality')}</h2>
+        <h2 className={styles.heading}>
+          {t('player.playbackQuality')}
+          <button
+            type="button"
+            tabIndex={-1}
+            className={styles.done}
+            onClick={() => {
+              if (!clickCameWithOk()) onClose();
+            }}
+          >
+            {t('common.done')} ›
+          </button>
+        </h2>
         <SheetList
           focusKey={`${SHEET}-list`}
           rows={rows}

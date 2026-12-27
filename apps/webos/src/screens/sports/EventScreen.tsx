@@ -9,7 +9,6 @@ import {
   type SportEvent,
 } from '@bannertv/core';
 import type { MetaPreview } from '@bannertv/protocol';
-import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 import type { TFunction } from 'i18next';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,7 +27,7 @@ import { useReminder } from './use-reminder';
 import { useMinuteClock, useSportsFeed, useSportsMatcher, useViewOptions } from './use-sports';
 import styles from './EventScreen.module.css';
 
-function displayName(t: TFunction, event: SportEvent): string {
+export function displayName(t: TFunction, event: SportEvent): string {
   return event.home !== undefined && event.away !== undefined
     ? t('sports.teams', { home: event.home, away: event.away })
     : event.title;
@@ -61,7 +60,7 @@ function whenText(t: TFunction, event: SportEvent, state: EventState, now: numbe
 }
 
 /** What the player shows while it starts: the event's name and the addon's background. */
-function previewOf(name: string, event: SportEvent, background?: string): MetaPreview {
+export function previewOf(name: string, event: SportEvent, background?: string): MetaPreview {
   const source = event.sources[0]!;
   const preview: MetaPreview = {
     id: source.id,
@@ -170,16 +169,6 @@ export function EventScreen({ event: opened }: { event: SportEvent }) {
     push(choose ? { name: 'streams', ...route } : { name: 'player', ...route });
   };
 
-  // Preserve the remote's horizontal action shortcuts and the jump to the first team.
-  function move(key: string) {
-    void setFocus(key);
-    return false;
-  }
-  function toStability(direction: string) {
-    if (play.replay || direction !== 'right') return true;
-    void setFocus('event-stability');
-    return false;
-  }
   return (
     <section className={styles.event} aria-label={name}>
       <div className={styles.art}>
@@ -205,13 +194,6 @@ export function EventScreen({ event: opened }: { event: SportEvent }) {
             <div className={styles.actions}>
               <Button
                 focusKey="event-watch"
-                onArrowPress={(dir) =>
-                  dir === 'right'
-                    ? move('event-streams')
-                    : dir === 'down' && followTargets(event).length
-                      ? move(FIRST_FOLLOW_KEY)
-                      : true
-                }
                 label={t('details.watch')}
                 variant="primary"
                 onFocus={() => setResting(true)}
@@ -219,13 +201,6 @@ export function EventScreen({ event: opened }: { event: SportEvent }) {
               />
               <Button
                 focusKey="event-streams"
-                onArrowPress={(dir) =>
-                  dir === 'left'
-                    ? move('event-watch')
-                    : dir === 'right' && remind.offered
-                      ? move('event-remind')
-                      : toStability(dir)
-                }
                 label={t('details.allStreams')}
                 onFocus={() => setResting(true)}
                 onPress={() => watch(true)}
@@ -234,9 +209,6 @@ export function EventScreen({ event: opened }: { event: SportEvent }) {
                 <Button
                   focusKey="event-remind"
                   label={t(remind.reminder ? 'sportsRemind.on' : 'sportsRemind.remind')}
-                  onArrowPress={(dir) =>
-                    dir === 'left' ? move('event-streams') : toStability(dir)
-                  }
                   onPress={remind.toggle}
                 />
               )}
@@ -259,11 +231,6 @@ export function EventScreen({ event: opened }: { event: SportEvent }) {
               <Button
                 focusKey="event-stability"
                 label={t('sports.stability', { value: t(stability ? 'common.on' : 'common.off') })}
-                onArrowPress={(direction) => {
-                  if (direction !== 'left') return true;
-                  void setFocus(remind.offered ? 'event-remind' : 'event-streams');
-                  return false;
-                }}
                 onPress={toggleSportsStability}
               />
             </div>

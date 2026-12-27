@@ -88,6 +88,7 @@ export function StreamFilterMenu({
         detail: filter.language !== undefined ? languageName(filter.language) : any,
       },
       { value: 'clear', label: t('streams.filter.clear') },
+      { value: 'done', label: 'Show streams', detail: '›' },
     ];
     return (
       <Menu
@@ -100,6 +101,10 @@ export function StreamFilterMenu({
         landOn={from}
         returnFocusKey={returnFocusKey}
         onSelect={(value) => {
+          if (value === 'done') {
+            onClose();
+            return;
+          }
           if (value === 'cached') {
             setPart('cached', filter.cached ? undefined : true);
           } else if (value === 'clear') {

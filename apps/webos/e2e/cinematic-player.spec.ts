@@ -57,8 +57,16 @@ test('player keeps seek, transport and tools visible and in remote order', async
   const disc = await play.locator('svg').boundingBox();
   expect(Math.abs(disc!.x + disc!.width / 2 - 960)).toBeLessThan(3);
   expect(Math.abs(disc!.y + disc!.height / 2 - 1080 * 0.49)).toBeLessThan(4);
-  await press(page, 'ArrowUp', 'player-seek');
+  await press(page, 'ArrowUp', 'player-more-toggle');
+  await press(page, 'ArrowLeft', 'player-back');
+  await press(page, 'ArrowRight', 'player-more-toggle');
+  await press(page, 'ArrowUp', 'player-more-toggle');
   await press(page, 'ArrowDown', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
+  await press(page, 'ArrowDown', 'player-tracks-button');
+  await press(page, 'ArrowUp', 'player-seek');
+  await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await page.keyboard.press('Enter');
   await expect(

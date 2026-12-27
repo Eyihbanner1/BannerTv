@@ -65,3 +65,34 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+.line::after {
+  content: attr(data-number);
+  font: 500 26px/1 var(--bt-font);
+  color: var(--bt-text-muted);
+  margin-left: 20px;
+}
+.line::before {
+  content: '···';
+  color: var(--bt-focus);
+}
+.line:not(:focus-within):not(:hover) [role='button'] {
+  opacity: 0;
+}
+.line:not(:focus-within):not(:hover) .addon {
+  display: none;
+}
+.line:focus-within {
+  background: #37294c;
+}
+.line:focus-within .addon {
+  font-size: 20px;
+}
+.line .name {
+  font-weight: 600;
+  font-size: 26px;
+}
+.line [role='button'] {
+  padding: 12px 14px;
+  font-size: 22px;
+}

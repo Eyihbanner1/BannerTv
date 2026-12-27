@@ -357,6 +357,13 @@ function Browser({ upcoming, visit }: Props) {
         focusKey={'release-' + key}
         label={label}
         onPress={onPress}
+        onArrowPress={(direction) => {
+          if (!network && !mine && key === 'mode-' + s.mode && direction === 'down') {
+            void setFocus('release-all');
+            return false;
+          }
+          return true;
+        }}
         className={styles.chip + (picked ? ' ' + styles.selected : '')}
         focusedClassName={styles.focus}
       >
@@ -365,6 +372,9 @@ function Browser({ upcoming, visit }: Props) {
       </Pressable>
     );
   }
+  // Both the shortcut strip and grouped filters use exactly the options available
+  // for this catalogue, including listings where the provider controls sorting.
+  const fields: { summary: MenuOption; pick: () => void }[] = [];
   function menu(
     key: string,
     label: string,
@@ -372,25 +382,65 @@ function Browser({ upcoming, visit }: Props) {
     value: string,
     choose: (value: string) => void,
   ) {
-    return chip(
-      key,
-      values[value] ?? value,
-      () =>
-        open({
-          key: 'release-' + key,
-          title: label,
-          selected: value,
-          options: (key === 'year'
-            ? Object.keys(values).sort((a, b) =>
-                !a ? -1 : !b ? 1 : b.length - a.length || b.localeCompare(a),
-              )
-            : Object.keys(values)
-          ).map((k) => ({ label: values[k]!, value: k })),
-          choose,
-        }),
-      false,
-      label,
-    );
+    const pick = () =>
+      open({
+        key: 'release-' + key,
+        title: label,
+        selected: value,
+        options: (key === 'year'
+          ? Object.keys(values).sort((a, b) =>
+              !a ? -1 : !b ? 1 : b.length - a.length || b.localeCompare(a),
+            )
+          : Object.keys(values)
+        ).map((k) => ({ label: values[k]!, value: k })),
+        choose,
+      });
+    const detail = values[value] ?? value;
+    fields.push({ summary: { value: key, label, detail }, pick });
+    return chip(key, detail, pick, false, label);
+  }
+  function filterMenu() {
+    open({
+      key: 'release-filters',
+      title: 'Filters & order',
+      options: [
+        ...fields.map((f) => f.summary),
+        ...(s.mode === 'picks'
+          ? []
+          : [
+              {
+                label: 'Watch history',
+                value: 'watched',
+                detail: s.hide ? 'Unseen only' : 'Show all',
+              },
+            ]),
+        { label: 'Reset filters', value: 'reset' },
+      ],
+      choose: (key) => {
+        if (key === 'reset') change(initial(upcoming ? 'soon' : 'trending'));
+        else if (key === 'watched') change({ hide: !s.hide });
+        else fields.find((f) => f.summary.value === key)?.pick();
+      },
+    });
+  }
+  function serviceMenu() {
+    open({
+      key: 'release-providers',
+      title: 'Streaming filters',
+      options: [
+        ...keys.map((key) => ({
+          value: key,
+          label: platforms[key],
+          detail: s.services.includes(key) ? 'Selected' : '',
+        })),
+        { value: 'all', label: 'All services', detail: 'Reset' },
+        { value: 'filters', label: 'Genre, year & rating', detail: '›' },
+      ],
+      choose: (value) => {
+        if (value === 'filters') filterMenu();
+        else platform(value === 'all' ? undefined : (value as Platform));
+      },
+    });
   }
   const year = today.slice(0, 4);
   const years: Record<string, string> = {
@@ -440,6 +490,7 @@ function Browser({ upcoming, visit }: Props) {
   return (
     <section
       className={styles.screen}
+      data-mode={upcoming ? 'upcoming' : 'streaming'}
       data-collection={network || mine || undefined}
       data-network={network || undefined}
       data-personal={mine || undefined}
@@ -461,15 +512,21 @@ function Browser({ upcoming, visit }: Props) {
           className={styles.header}
           data-browse={(!network && !mine && !upcoming && !one) || undefined}
         >
-          <h1>{title}</h1>
+          <h1>{title === 'Streaming' ? 'Streaming services' : title}</h1>
           <div className={styles.flex}>
+            {!mine && chip('providers', selected, serviceMenu)}
+            {!mine && chip('filters', 'Filters', filterMenu)}
             {!mine &&
               chip('country', country, () =>
                 open({
                   key: 'release-country',
                   title: 'Streaming country',
                   selected: country,
-                  options: countries.map((k, i) => ({ value: k, label: countriesLabel[i]! })),
+                  options: countries.map((k, i) => ({
+                    value: k,
+                    label: countriesLabel[i]!,
+                    detail: k,
+                  })),
                   choose: (c) => {
                     void changeSaved((x) => ({ ...x, country: c }))
                       .then(() => change({}))
@@ -569,6 +626,14 @@ function Browser({ upcoming, visit }: Props) {
               </div>
               <h2>{featured.name}</h2>
               <p>{featured.description || featured.cast?.slice(0, 3).join(' · ')}</p>
+              {upcoming && !mine && !network && (
+                <div className={styles.featureActions}>
+                  {chip('details', 'View details', () => openDetails(featured))}
+                  {chip('options', '···  Options', () =>
+                    show(featured, Math.max(0, cards.indexOf(featured))),
+                  )}
+                </div>
+              )}
             </>
           ) : (
             <h2 className={styles.empty}>{empty}</h2>
@@ -654,7 +719,7 @@ function Browser({ upcoming, visit }: Props) {
             src: featured?.background ?? featured?.poster,
           }}
           focusKey="release-menu"
-          title={dialog.title}
+          title={dialog.key.startsWith('release-card-') ? 'Release options' : dialog.title}
           options={dialog.options}
           selected={dialog.selected}
           returnFocusKey={dialog.key}

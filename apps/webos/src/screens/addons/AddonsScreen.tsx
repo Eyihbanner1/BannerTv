@@ -31,8 +31,8 @@ import { SourceResult } from './SourceResult';
 import { clearInstallRequest, installRequested } from './install-request';
 import styles from './AddonsScreen.module.css';
 
-const CARD_STEP = 216;
-const VISIBLE_ROWS = 3;
+const CARD_STEP = 176;
+const VISIBLE_ROWS = 4;
 const FILTERS = ['all', 'enabled', 'disabled'] as const;
 const ADD_BUTTON = 'addons-add';
 
@@ -309,7 +309,12 @@ export function AddonsScreen() {
   // Keep the same action if available. Never land on Remove as a fallback.
   const vertical = (index: number, direction: string) => {
     if (direction !== 'up' && direction !== 'down') return true;
-    const next = addons[index + (direction === 'up' ? -1 : 1)];
+    const dest = index + (direction === 'up' ? -2 : 2);
+    const next =
+      addons[dest] ??
+      (direction === 'down' && dest === addons.length && index % 2 === 1
+        ? addons[dest - 1]
+        : undefined);
     if (next) {
       const current = getCurrentFocusKey();
       const target = addonFocusId(next.transportUrl) + current.slice(current.lastIndexOf('-'));

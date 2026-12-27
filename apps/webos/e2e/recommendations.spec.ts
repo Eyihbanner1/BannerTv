@@ -349,16 +349,12 @@ test('household sharing defaults to private, publishes only genre labels and can
   const key = 'recommendation-genres-v1';
   expect(await readKv(page, key)).toBeUndefined();
   const setting = page.locator('[data-focus-key="settings-recommendations"]');
-  await expectFocus(page, 'settings-stream-choice');
+  await expectFocus(page, 'settings-profiles');
   for (const key of [
-    'probing',
+    'stream-choice',
     'subtitle-style',
-    'still-watching',
-    'next-at-credits',
-    'diagnostics',
-    'lab',
+    'addons',
     'stream-helper',
-    'languages',
     'recommendations',
   ])
     await press(page, 'ArrowDown', 'settings-' + key);

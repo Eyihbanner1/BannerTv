@@ -561,3 +561,40 @@ span.face {
 .info.wide .actions > [data-focus-key='details-watch'] {
   margin-right: 20px;
 }
+
+.strip .seasons {
+  margin-left: auto;
+  width: 832px;
+  text-align: right;
+}
+.strip .seasonTrack {
+  text-align: right;
+}
+.strip .season {
+  font-size: 24px;
+  letter-spacing: 0;
+}
+.expanded .gridSwitch {
+  top: 42px;
+  padding: 12px 22px;
+}
+.expanded .seasons {
+  margin-left: 0;
+}
+.expanded .gridSwitch > span {
+  margin-right: 16px;
+}
+.actions [data-focus-key='details-my-list'],
+.actions [data-focus-key='details-rate'] {
+  padding: 0 22px;
+  min-width: 74px;
+  font-size: 24px;
+}
+.info .actions [data-focus-key='details-streams']::before {
+  content: '☷';
+  margin-right: 14px;
+}
+.info .actions [data-focus-key='details-rate']::before {
+  content: '♡';
+  margin-right: 12px;
+}

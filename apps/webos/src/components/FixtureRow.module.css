@@ -111,3 +111,19 @@
   line-height: 32px;
   color: var(--bt-text-muted);
 }
+
+[data-wide] .tile {
+  width: 532px;
+  height: 151px;
+  padding-top: 10px;
+}
+[data-wide] .side {
+  line-height: 31px;
+}
+[data-wide] .footer {
+  bottom: 8px;
+}
+
+[data-wide='compact'] .tile {
+  width: 968px;
+}

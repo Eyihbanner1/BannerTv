@@ -40,11 +40,10 @@ function ten(): ReactNode {
 // rather than cut by a mask, so no two icons share an id.
 const GLYPHS: Record<PlayerIconName, ReactNode> = {
   play: (
-    <g fill="currentColor" stroke="currentColor" strokeWidth="0.6" strokeLinejoin="round">
-      <path d="M6.96 4.24 18.25 11.23 10.85 11.23Z" />
-      <path d="M10.85 12.78 18.25 12.78 6.96 19.76Z" />
-      <path d="M5.6 4.99 9.51 12 5.6 19.01Z" />
-    </g>
+    <path
+      fill="currentColor"
+      d="M6 4.8a1.8 1.8 0 0 1 2.74-1.54l11.78 7.2a1.8 1.8 0 0 1 0 3.08l-11.78 7.2A1.8 1.8 0 0 1 6 19.2Z"
+    />
   ),
   pause: (
     <>
@@ -86,11 +85,8 @@ const GLYPHS: Record<PlayerIconName, ReactNode> = {
   ),
   subs: (
     <>
-      <path
-        d="M5 4.5h14A2.5 2.5 0 0 1 21.5 7v8.5A2.5 2.5 0 0 1 19 18h-7.5L7 21.5V18H5a2.5 2.5 0 0 1-2.5-2.5V7A2.5 2.5 0 0 1 5 4.5Z"
-        {...LINE}
-      />
-      <path d="M6.6 10h4.6M13.8 10h3.6M6.6 13.6h7.4M16.6 13.6h.8" {...LINE} />
+      <rect x="2" y="4" width="20" height="16" rx="2" {...LINE} />
+      <path d="M10 9a3.5 3.5 0 1 0 0 6M19 9a3.5 3.5 0 1 0 0 6" {...LINE} />
     </>
   ),
   quality: (
@@ -136,12 +132,7 @@ const GLYPHS: Record<PlayerIconName, ReactNode> = {
     </>
   ),
   sleep: <path d="M19 16A9 9 0 0 1 8 4a9 9 0 1 0 11 12Z" {...LINE} />,
-  back: (
-    <>
-      <path d="M9.2 14 4.4 9.2l4.8-4.8" {...LINE} />
-      <path d="M4.4 9.2h10a5.2 5.2 0 0 1 0 10.4h-3.8" {...LINE} />
-    </>
-  ),
+  back: <path d="M20 12H4m7-7-7 7 7 7" {...LINE} />,
 };
 
 /** A player icon. Its name is on the control it sits in, for Audio Guidance. */

@@ -125,3 +125,31 @@
   font-size: 25px;
   color: var(--bt-text-muted);
 }
+
+.thumb {
+  display: none;
+}
+.day {
+  width: 185px;
+  padding-left: 24px;
+  box-shadow: none;
+}
+.text {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.title {
+  flex: 1;
+  padding-right: 12px;
+}
+.line {
+  max-width: 44%;
+  margin: 0;
+  text-align: right;
+}
+.tag {
+  position: relative;
+  flex: none;
+  margin-left: 10px;
+}

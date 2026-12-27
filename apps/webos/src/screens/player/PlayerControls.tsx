@@ -1,6 +1,7 @@
 import { liveFraction, type LiveWindow } from '@bannertv/core';
 import { FocusContext, setFocus, useFocusable } from '@noriginmedia/norigin-spatial-navigation';
 import {
+  Fragment,
   type MouseEvent,
   type ReactNode,
   useEffect,
@@ -16,6 +17,7 @@ import { answeredOk, clickCameWithOk } from '../../navigation/ok-click';
 import { inputMode } from '../../platform/input-mode';
 import { formatClock, formatTime } from '../../player/media';
 import { SeekPreview, type PreviewSource } from './SeekPreview';
+import { verticalTarget } from './player-direction';
 import { PlayerIcon, type PlayerIconName } from './PlayerIcon';
 import styles from './PlayerScreen.module.css';
 
@@ -46,6 +48,7 @@ interface PlayerControlsProps {
   health?: import('../../player/sports-buffer').SportsHealth | null;
   visible: boolean;
   title: string;
+  sports?: boolean;
   subtitle?: string;
   /** Resolution, HDR and sound, as badges. */
   facts: readonly string[];
@@ -69,7 +72,7 @@ interface PlayerControlsProps {
   onCommit: () => void;
   /** A click on the bar, in seconds. */
   onSeekTo: (seconds: number) => void;
-  /** The back arrow at the top left, for the pointer: the same as Back with the controls hidden. */
+  /** The back arrow at the top left: the same as Back with the controls hidden. */
   onLeave: () => void;
   /**
    * Skip intro or Skip recap, while one plays: a button just above the right
@@ -127,10 +130,7 @@ function SeekBar({
         onScrub(direction === 'left' ? -1 : 1, (details.pressedKeys[direction] ?? 1) - 1);
         return false;
       }
-      // Up stops here, the back arrow above being the pointer's, unless Skip intro waits above.
-      if (direction === 'up' && skipAbove) void setFocus(SKIP_KEY);
-      if (direction === 'down') void setFocus('player-play');
-      return false;
+      return moveVertical(SEEK_KEY, direction, skipAbove);
     },
     // The Magic Remote OK over the bar also arrives as a click, which jumps:
     // the key press must not play or pause as well.
@@ -288,16 +288,30 @@ function classes(...names: (string | false | undefined)[]): string {
  * A round transport icon with its name under it. A control that can't be
  * used now stays in its place, dimmed, and says why when focused.
  */
-// Preserve the familiar remote order even with the controls in the centre.
-// Arrow navigation must not depend on the scrubber's distance from the picture.
-function transportArrow(direction: string) {
-  if (direction === 'up') void setFocus(SEEK_KEY);
-  else if (direction === 'down') void setFocus('player-tracks-button');
-  else return true;
+function moveVertical(key: string, direction: string, skip = false) {
+  if (direction !== 'up' && direction !== 'down') return true;
+  const target = verticalTarget(key, direction === 'down', skip);
+  if (target) void setFocus(target);
+  return false;
+}
+function headerArrow(key: string, direction: string) {
+  if (direction === 'left') void setFocus('player-back');
+  else if (direction === 'right') void setFocus('player-more-toggle');
+  else return moveVertical(key, direction);
   return false;
 }
 
-function TransportButton({ action, index }: { action: PlayerAction; index: number }) {
+function TransportButton({
+  action,
+  index,
+  skip,
+  showSides,
+}: {
+  action: PlayerAction;
+  index: number;
+  skip: boolean;
+  showSides: (visible: boolean) => void;
+}) {
   const large = action.icon === 'play' || action.icon === 'pause';
   const dim = action.unavailable !== undefined;
   return (
@@ -307,7 +321,8 @@ function TransportButton({ action, index }: { action: PlayerAction; index: numbe
       className={classes(styles.transportButton, large && styles.transportLarge, dim && styles.dim)}
       focusedClassName={styles.transportFocused}
       style={{ left: index * TRANSPORT_SLOT_PX }}
-      onArrowPress={transportArrow}
+      onFocus={() => showSides(!large)}
+      onArrowPress={(direction) => moveVertical(action.focusKey, direction, skip)}
       onPress={dim ? undefined : action.onPress}
     >
       <span className={styles.disc}>
@@ -338,11 +353,7 @@ function ToolChip({ action }: { action: PlayerAction }) {
       }
       className={classes(styles.chip, dim && styles.dim)}
       focusedClassName={styles.chipFocused}
-      onArrowPress={(direction) => {
-        if (direction !== 'up') return true;
-        void setFocus('player-play');
-        return false;
-      }}
+      onArrowPress={(direction) => moveVertical(action.focusKey, direction)}
       onPress={dim ? undefined : action.onPress}
     >
       <PlayerIcon name={action.icon} size={32} />
@@ -359,7 +370,7 @@ function ToolChip({ action }: { action: PlayerAction }) {
 
 /**
  * A row of controls. Up or Down from the row next to it lands on `first`.
- * Left and Right stay in the row: the back arrow at the top is the pointer's.
+ * Left and Right stay in the row: the header has its own horizontal navigation.
  */
 function ControlRow({
   focusKey,
@@ -391,13 +402,13 @@ function ControlRow({
 /**
  * Centred transport controls above the timeline and playback tools. At the
  * top: a back arrow for the pointer, the title, three facts, the clock and
- * when it ends. Down from Pause reaches Audio and subtitles; Up from the
- * tools comes back to Pause. During an intro or recap, Skip intro waits just
- * above the right end of the bar, Up from it. They stay mounted while
- * hidden, so focus can land on them the moment they show.
+ * when it ends. Down from Pause reaches Skip when available, then the
+ * timeline and the tools. Up follows the reverse order. They stay mounted
+ * while hidden, so focus can land on them the moment they show.
  */
 export function PlayerControls(props: PlayerControlsProps) {
   const { visible, title, subtitle, facts, transport, tools, live, duration, position } = props;
+  const [expanded, showSides] = useState(false);
   const { t } = useTranslation();
   const { ref, focusKey } = useFocusable<object, HTMLDivElement>({
     focusKey: 'player-controls',
@@ -433,6 +444,7 @@ export function PlayerControls(props: PlayerControlsProps) {
         <div className={styles.top} data-live={live || undefined} data-player-chrome>
           <Pressable
             focusKey="player-back"
+            onArrowPress={(direction) => headerArrow('player-back', direction)}
             label={t('player.leave')}
             className={styles.backButton}
             focusedClassName={styles.backFocused}
@@ -478,15 +490,13 @@ export function PlayerControls(props: PlayerControlsProps) {
             )}
           </div>
           {more && (
-            <button
-              type="button"
-              role="button"
-              tabIndex={-1}
+            <Pressable
+              focusKey="player-more-toggle"
+              label={t('player.moreTools')}
               className={styles.more}
-              aria-label={t('player.moreTools')}
-              onClick={() => {
-                if (!clickCameWithOk()) props.onMore();
-              }}
+              focusedClassName={styles.moreFocused}
+              onArrowPress={(direction) => headerArrow('player-more-toggle', direction)}
+              onPress={props.onMore}
             >
               <svg
                 viewBox="0 0 24 24"
@@ -500,7 +510,7 @@ export function PlayerControls(props: PlayerControlsProps) {
                 <circle cx="20" cy="12" r="2" />
               </svg>
               {t('player.moreTools')}
-            </button>
+            </Pressable>
           )}
           <div className={styles.clock}>
             <p className={styles.now}>{formatClock(now)}</p>
@@ -510,6 +520,12 @@ export function PlayerControls(props: PlayerControlsProps) {
           </div>
         </div>
         <div className={styles.bottom} data-player-chrome>
+          {live && props.sports && (
+            <div className={styles.liveEvent}>
+              <b>{t('sports.liveNowLabel')}</b>
+              {title}
+            </div>
+          )}
           <SeekBar
             preview={props.preview}
             position={position}
@@ -530,31 +546,43 @@ export function PlayerControls(props: PlayerControlsProps) {
                 variant="primary"
                 label={props.skip.label}
                 onPress={props.skip.onPress}
-                // Down goes back to the bar; nothing else leaves it, the back arrow being the pointer's.
-                onArrowPress={(direction) => {
-                  if (direction === 'down') void setFocus(SEEK_KEY);
-                  return false;
-                }}
+                onArrowPress={(direction) => moveVertical(SKIP_KEY, direction)}
               />
             </div>
           )}
           <ControlRow
             focusKey="player-transport"
             first={pause?.focusKey ?? 'player-play'}
-            className={styles.transport}
+            className={classes(styles.transport, expanded && styles.expanded)}
           >
             {transport.map(
               (action, index) =>
-                action && <TransportButton key={action.focusKey} action={action} index={index} />,
+                action && (
+                  <TransportButton
+                    key={action.focusKey}
+                    action={action}
+                    index={index}
+                    showSides={showSides}
+                    skip={!!props.skip}
+                  />
+                ),
             )}
           </ControlRow>
           <ControlRow
             focusKey="player-tools"
             first={tools[0]?.focusKey ?? 'player-tracks-button'}
-            className={styles.tools}
+            className={classes(styles.tools, tools.length > 4 && styles.crowded)}
           >
             {tools.map((action) => (
-              <ToolChip key={action.focusKey} action={action} />
+              <Fragment key={action.focusKey}>
+                <ToolChip action={action} />
+                {!live && action.focusKey === 'player-quality-button' && (
+                  <span className={styles.currentRate} aria-label={t('player.speed.title')}>
+                    <PlayerIcon name="speed" size={30} />
+                    {props.rate}×
+                  </span>
+                )}
+              </Fragment>
             ))}
           </ControlRow>
         </div>

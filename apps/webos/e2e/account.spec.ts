@@ -198,15 +198,17 @@ async function addProfile(page: Page, name: string): Promise<void> {
 async function syncFromProfiles(page: Page): Promise<void> {
   await pressBack(page);
   await expectFocus(page, 'settings-profiles');
-  await press(page, 'ArrowDown', 'settings-home-rows');
+  await press(page, 'ArrowRight', 'settings-home-rows');
+  await press(page, 'ArrowDown', 'settings-languages');
   await press(page, 'ArrowDown', 'settings-account');
   await press(page, 'Enter', 'account-sync');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status').filter({ hasText: 'In sync just now' })).toBeVisible();
   await pressBack(page);
   await expectFocus(page, 'settings-account');
+  await press(page, 'ArrowUp', 'settings-languages');
   await press(page, 'ArrowUp', 'settings-home-rows');
-  await press(page, 'ArrowUp', 'settings-profiles');
+  await press(page, 'ArrowLeft', 'settings-profiles');
   await press(page, 'Enter', 'profiles-main');
 }
 
@@ -227,8 +229,7 @@ test('Settings offers BannerTV account to Main only once its service answers, an
 
   // The service is not set up: Home rows is the last of Main's settings.
   await openSettings(page);
-  await press(page, 'ArrowRight', 'settings-profiles');
-  await press(page, 'ArrowDown', 'settings-home-rows');
+  await press(page, 'ArrowRight', 'settings-home-rows');
   await page.waitForTimeout(500);
   await expect(page.locator('[data-focus-key="settings-account"]')).toHaveCount(0);
 
@@ -249,8 +250,8 @@ test('Settings offers BannerTV account to Main only once its service answers, an
   await pressBack(page);
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
   await openSettings(page);
-  await press(page, 'ArrowRight', 'settings-profiles');
-  await press(page, 'ArrowDown', 'settings-home-rows');
+  await press(page, 'ArrowRight', 'settings-home-rows');
+  await press(page, 'ArrowDown', 'settings-languages');
   await press(page, 'ArrowDown', 'settings-account');
   expect(sync.requests).toEqual(['GET /v1/status']);
   expect(errors).toEqual([]);
@@ -272,8 +273,7 @@ test('no profile but Main sees BannerTV account, and new accounts can be closed'
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
 
   await openSettings(page);
-  await press(page, 'ArrowRight', 'settings-profiles');
-  await press(page, 'ArrowDown', 'settings-home-rows');
+  await press(page, 'ArrowRight', 'settings-home-rows');
   await page.waitForTimeout(500);
   await expect(page.locator('[data-focus-key="settings-account"]')).toHaveCount(0);
   // Guest's Settings never even asks the service.
@@ -283,9 +283,7 @@ test('no profile but Main sees BannerTV account, and new accounts can be closed'
   await pressBack(page);
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
   await press(page, 'ArrowLeft', 'rail-home');
-  for (const item of ['search', 'discover', 'library', 'addons', 'settings', 'profile']) {
-    await press(page, 'ArrowDown', `rail-${item}`);
-  }
+  await press(page, 'ArrowUp', 'rail-profile');
   await press(page, 'Enter', `profile-${GUEST_ID}`);
   await press(page, 'ArrowLeft', 'profile-main');
   await page.keyboard.press('Enter');
@@ -713,7 +711,7 @@ test("a join's reload that misses what the join wrote to localStorage puts it ba
   expect(await profileIds(other)).toEqual(['main', ADA.id]);
   expect(await other.evaluate(() => localStorage.getItem('bannertv.syncOn'))).toBe('1');
   await openSettings(other);
-  await press(other, 'ArrowRight', 'settings-profiles');
+  await expectFocus(other, 'settings-profiles');
   await press(other, 'Enter', 'profiles-main');
   await expect(other.getByRole('button', { name: 'Guest' })).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -967,12 +965,13 @@ test('Settings > Profiles says when the account has more profiles than a screen 
   // Both screens add a sixth profile before they hear of the other's: the account has seven.
   await pressBack(page);
   await expectFocus(page, 'settings-account');
+  await press(page, 'ArrowUp', 'settings-languages');
   await press(page, 'ArrowUp', 'settings-home-rows');
-  await press(page, 'ArrowUp', 'settings-profiles');
+  await press(page, 'ArrowLeft', 'settings-profiles');
   await press(page, 'Enter', 'profiles-main');
   await addProfile(page, 'Zed');
   await openSettings(other);
-  await press(other, 'ArrowRight', 'settings-profiles');
+  await expectFocus(other, 'settings-profiles');
   await press(other, 'Enter', 'profiles-main');
   await addProfile(other, 'Yan');
   const note = 'The account has 1 more profile. Screens show six, and deleting one here shows it.';
@@ -1062,8 +1061,9 @@ test("Show account code and Delete ask for Main's PIN, which cannot be taken off
   // The only profile opens without its PIN, but Main's page asks for it before removing it.
   await pressBack(page);
   await expectFocus(page, 'settings-account');
+  await press(page, 'ArrowUp', 'settings-languages');
   await press(page, 'ArrowUp', 'settings-home-rows');
-  await press(page, 'ArrowUp', 'settings-profiles');
+  await press(page, 'ArrowLeft', 'settings-profiles');
   await press(page, 'Enter', 'profiles-main');
   await press(page, 'Enter', 'profile-name');
   await page.keyboard.press('ArrowDown');
@@ -1080,7 +1080,8 @@ test("Show account code and Delete ask for Main's PIN, which cannot be taken off
   await expectFocus(page, 'profiles-main');
   await pressBack(page);
   await expectFocus(page, 'settings-profiles');
-  await press(page, 'ArrowDown', 'settings-home-rows');
+  await press(page, 'ArrowRight', 'settings-home-rows');
+  await press(page, 'ArrowDown', 'settings-languages');
   await press(page, 'ArrowDown', 'settings-account');
   await press(page, 'Enter', 'account-sync');
 
@@ -1201,13 +1202,14 @@ test("a profile's page opened with its PIN asks for it again once another screen
   // Guest's page opens here with its PIN.
   await pressBack(page);
   await expectFocus(page, 'settings-account');
+  await press(page, 'ArrowUp', 'settings-languages');
   await press(page, 'ArrowUp', 'settings-home-rows');
-  await press(page, 'ArrowUp', 'settings-profiles');
+  await press(page, 'ArrowLeft', 'settings-profiles');
   await openGuest(page, 'profile-pin-remove');
 
   // There, Guest's PIN changes.
   await openSettings(other);
-  await press(other, 'ArrowRight', 'settings-profiles');
+  await expectFocus(other, 'settings-profiles');
   await openGuest(other, 'profile-pin');
   const pushes = () => sync.requests.filter((request) => request === 'POST /v1/push').length;
   const pushed = pushes();
@@ -1298,15 +1300,16 @@ test('a new PIN being chosen when another screen changes it asks for the changed
   // Here, Change PIN on Guest's page opened with its PIN goes straight to the new one.
   await pressBack(page);
   await expectFocus(page, 'settings-account');
+  await press(page, 'ArrowUp', 'settings-languages');
   await press(page, 'ArrowUp', 'settings-home-rows');
-  await press(page, 'ArrowUp', 'settings-profiles');
+  await press(page, 'ArrowLeft', 'settings-profiles');
   await openGuest(page);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog', { name: 'Choose a four-digit PIN' })).toBeVisible();
 
   // There, Guest's PIN changes, and the regular pull brings it here while the pad is open.
   await openSettings(other);
-  await press(other, 'ArrowRight', 'settings-profiles');
+  await expectFocus(other, 'settings-profiles');
   await openGuest(other);
   const pushes = () => sync.requests.filter((request) => request === 'POST /v1/push').length;
   const pushed = pushes();
@@ -1445,12 +1448,23 @@ test('Diagnostics says whether this is a secure context and Web Crypto gives the
   await page.goto(APP_URL);
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
   await openSettings(page);
-  await press(page, 'ArrowDown', 'settings-probing');
+  await press(page, 'ArrowDown', 'settings-stream-choice');
   await press(page, 'ArrowDown', 'settings-subtitle-style');
-  await press(page, 'ArrowDown', 'settings-still-watching');
-  await press(page, 'ArrowDown', 'settings-next-at-credits');
-  await press(page, 'ArrowDown', 'settings-diagnostics');
-  await press(page, 'Enter', 'diagnostics-refresh');
+  await press(page, 'ArrowDown', 'settings-addons');
+  await press(page, 'ArrowDown', 'settings-stream-helper');
+  await press(page, 'ArrowDown', 'settings-recommendations');
+  await press(page, 'ArrowRight', 'settings-diagnostics');
+  await press(page, 'Enter', 'diagnostics-page');
+  await expect(page.getByRole('region', { name: 'Service summary' })).toBeVisible();
+  await press(page, 'ArrowUp', 'diagnostics-health');
+  await press(page, 'ArrowDown', 'diagnostics-page');
+  await press(page, 'ArrowUp', 'diagnostics-health');
+  await press(page, 'Enter', 'diagnostics-health');
+  await press(page, 'ArrowDown', 'health-live');
+  await press(page, 'ArrowUp', 'diagnostics-health');
+  await press(page, 'Enter', 'diagnostics-health');
+  await press(page, 'ArrowRight', 'diagnostics-page');
+  await press(page, 'ArrowRight', 'diagnostics-refresh');
   const row = (label: string) =>
     page.locator('div', { has: page.getByText(label, { exact: true }) }).last();
   await expect(row('Secure context')).toContainText('yes');

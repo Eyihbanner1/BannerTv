@@ -1,4 +1,5 @@
 import {
+  setFocus,
   FocusContext,
   type FocusableComponentLayout,
   useFocusable,
@@ -227,6 +228,21 @@ export function SheetList({
   );
   const onRowPress = useCallback((index: number) => latest.current.rows[index]?.onPress(), []);
 
+  // Use row order even while the translated list is still sliding. At its
+  // edges let the sheet handle movement into a header or footer.
+  const listArrow = useCallback(
+    (direction: string) => {
+      if (onArrowPress && !onArrowPress(direction)) return false;
+      if (direction !== 'up' && direction !== 'down') return true;
+      const items = latest.current.rows;
+      const index = items.findIndex((item) => item.focusKey === focusedKey());
+      const next = items[index + (direction === 'up' ? -1 : 1)];
+      if (index < 0 || !next) return true;
+      void setFocus(next.focusKey);
+      return false;
+    },
+    [onArrowPress],
+  );
   const drawn = [];
   for (const index of indexes) {
     const row = rows[index]!;
@@ -251,7 +267,7 @@ export function SheetList({
         progress={row.progress}
         onRowFocus={onRowFocus}
         onRowPress={onRowPress}
-        onArrowPress={onArrowPress}
+        onArrowPress={listArrow}
       />,
     );
   }

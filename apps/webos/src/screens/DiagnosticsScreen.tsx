@@ -3,6 +3,7 @@ import { CoverRail } from '../components/CoverRail';
 import { SPEED_KINDS, type SpeedResults } from '@bannertv/core';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { push } from '../app/router';
 import { useScreenFocus } from '../app/use-screen-focus';
 import { Button } from '../components/Button';
 import { firstFrameEngine, scorecard, speedMemory } from '../data/playback';
@@ -16,7 +17,7 @@ import {
 import { formatClock } from '../player/media';
 import { playRows, scorecardRows } from '../player/scorecard-rows';
 import { recentSubtitleTraces, subtitleTraceRows } from '../player/subtitle-trace';
-import { DependencyHealth, LocalTrials } from './DependencyHealth';
+import { DependencyHealth, LocalTrials, ServiceOverview } from './DependencyHealth';
 import screenStyles from './Screen.module.css';
 import styles from './DiagnosticsScreen.module.css';
 
@@ -100,6 +101,7 @@ export function DiagnosticsScreen() {
   const [sections, setSections] = useState<DiagnosticSection[] | null>(null);
   // The device report, or how the plays on this screen went (the playback scorecard).
   const [page, setPage] = useState<'device' | 'plays' | 'health' | 'trials'>('device');
+  const [overview, setOverview] = useState(true);
   const [offset, more] = useState(0);
   const [revision, setRevision] = useState(0);
   const [played, setPlayed] = useState<DiagnosticSection[] | null>(null);
@@ -133,10 +135,11 @@ export function DiagnosticsScreen() {
       setRevision((value) => value + 1);
       return;
     }
+    setRevision((value) => value + 1);
     setSkipCheck({ direct: CHECKING, service: CHECKING });
     refresh();
   };
-  useScreenFocus('diagnostics-refresh');
+  useScreenFocus('diagnostics-page');
   const skipSection: DiagnosticSection = {
     title: 'Skip timings',
     rows: [
@@ -153,6 +156,7 @@ export function DiagnosticsScreen() {
 
   return (
     <div
+      data-overview={(page === 'device' && overview) || undefined}
       data-report={page}
       className={[screenStyles.screen, styles.health, page !== 'device' && styles.secondary]
         .filter(Boolean)
@@ -172,24 +176,68 @@ export function DiagnosticsScreen() {
         </h1>
       )}
       <div className={styles.actions}>
+        {page === 'device' && !overview && (
+          <Button
+            focusKey="diagnostics-view"
+            label="Service summary"
+            onPress={() => {
+              void setFocus('diagnostics-page');
+              setOverview(true);
+            }}
+          />
+        )}
         <Button
           focusKey="diagnostics-health"
-          label={t(page === 'health' ? 'diagnostics.device' : 'diagnostics.dependencies')}
-          onPress={() => setPage(page === 'health' ? 'device' : 'health')}
+          onArrowPress={(direction) => {
+            if (page !== 'device' || !overview) return true;
+            if (direction === 'down') void setFocus('diagnostics-page');
+            return false;
+          }}
+          label={
+            overview && page === 'device'
+              ? 'Services'
+              : t(page === 'health' ? 'diagnostics.device' : 'diagnostics.dependencies')
+          }
+          onPress={() => {
+            if (page === 'health') setOverview(false);
+            setPage(page === 'health' ? 'device' : 'health');
+          }}
         />
         <Button
           focusKey="diagnostics-page"
-          label={t(
-            page === 'plays' || page === 'trials'
-              ? 'diagnostics.device'
-              : page === 'health'
-                ? 'diagnostics.trials'
-                : 'diagnostics.plays',
-          )}
+          onArrowPress={(direction) => {
+            if (page !== 'device' || !overview || direction !== 'up') return true;
+            void setFocus('diagnostics-health');
+            return false;
+          }}
+          label={
+            page === 'device' && overview
+              ? 'Plays'
+              : t(
+                  page === 'plays' || page === 'trials'
+                    ? 'diagnostics.device'
+                    : page === 'health'
+                      ? 'diagnostics.trials'
+                      : 'diagnostics.plays',
+                )
+          }
           onPress={() =>
             setPage(page === 'health' ? 'trials' : page === 'device' ? 'plays' : 'device')
           }
         />
+        {page === 'device' && overview && (
+          <>
+            <Button
+              focusKey="diagnostics-compare"
+              label="Comparisons"
+              onPress={() => {
+                void setFocus('diagnostics-page');
+                setPage('trials');
+              }}
+            />
+            <Button focusKey="diagnostics-lab" label="Lab" onPress={() => push({ name: 'lab' })} />
+          </>
+        )}
         {page === 'plays' && count > pageSize && (
           <Button
             focusKey="plays-more"
@@ -197,22 +245,38 @@ export function DiagnosticsScreen() {
             label={base + pageSize >= count ? 'First plays' : 'More plays'}
           />
         )}
-        <Button
-          focusKey="diagnostics-refresh"
-          onArrowPress={(direction) => {
-            if (direction !== 'down' || page !== 'health' || !doesFocusableExist('health-export'))
-              return true;
-            void setFocus('health-export');
-            return false;
-          }}
-          label={t('diagnostics.refresh')}
-          onPress={refreshAll}
-        />
+        {!(page === 'device' && overview) && (
+          <Button
+            focusKey="diagnostics-refresh"
+            onArrowPress={(direction) => {
+              if (direction !== 'down' || page !== 'health' || !doesFocusableExist('health-live'))
+                return true;
+              void setFocus('health-live');
+              return false;
+            }}
+            label={t('diagnostics.refresh')}
+            onPress={refreshAll}
+          />
+        )}
       </div>
-      {page === 'trials' ? (
+      {page === 'device' && overview ? (
+        <ServiceOverview revision={revision} />
+      ) : page === 'trials' ? (
         <LocalTrials />
       ) : page === 'health' ? (
-        <DependencyHealth revision={revision} />
+        <DependencyHealth revision={revision} compact={overview} refresh={refreshAll} />
+      ) : page === 'plays' && !latest && overview ? (
+        <div className={styles.emptyReport}>
+          {['Recent plays', 'Player engine', 'Startup', 'Buffering', 'Video and audio tracks'].map(
+            (key, index) => (
+              <div key={key}>
+                <span>{key}</span>
+                <span>{index ? '—' : 'No plays yet'}</span>
+              </div>
+            ),
+          )}
+          <Button focusKey="plays-refresh" label={t('diagnostics.refresh')} onPress={refreshAll} />
+        </div>
       ) : shown === null ? (
         <p className={screenStyles.lead}>{t('diagnostics.loading')}</p>
       ) : (

@@ -166,6 +166,7 @@ test("the Android app plays in Android's player under the page, and its remote d
   await expect.poll(async () => (await playerOps(page)).at(-1)).toBe('pause');
   await playerState(page, { playing: false, playWhenReady: false, position: 2 });
   // Info says whose player it is.
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
   await press(page, 'ArrowRight', 'player-streams-button');
@@ -325,9 +326,10 @@ test("subtitles inside the file are drawn in the profile's style on Android, and
   await openTiming(page);
   await expect(page.getByText('Kept for this file.')).toBeVisible();
   await expect(page.locator('[data-focus-key^="player-tracks-drift-"]')).toHaveCount(0);
-  await press(page, 'ArrowRight', 'player-tracks-timing-m05');
+  await press(page, 'ArrowDown', 'player-tracks-timing-m05');
   await press(page, 'ArrowRight', 'player-tracks-timing-m01');
-  await press(page, 'ArrowRight', 'player-tracks-timing-p01');
+  await press(page, 'ArrowLeft', 'player-tracks-timing-m05');
+  await press(page, 'ArrowDown', 'player-tracks-timing-p01');
   await press(page, 'ArrowRight', 'player-tracks-timing-p05');
   await page.keyboard.press('Enter');
   await expect(page.getByText('Subtitles 0.5 s later')).toBeVisible();

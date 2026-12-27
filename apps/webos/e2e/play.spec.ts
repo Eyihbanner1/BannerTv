@@ -320,6 +320,7 @@ test('a clip picked by hand plays with no Up Next over it, and at its end says i
   await playFirstEpisode(page);
   expect((await video(page)).src).toBe('/long-episode-1080p.webm');
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
   await press(page, 'ArrowRight', 'player-streams-button');
@@ -391,6 +392,7 @@ test('a clip picked after the episode tells Trakt nothing of its own: a pause or
   await page.waitForTimeout(500);
 
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
   await press(page, 'ArrowRight', 'player-streams-button');
@@ -465,6 +467,7 @@ test('a clip picked while the episode is paused opens paused, and closing it sto
   expect(paused.progress).toBeGreaterThanOrEqual(5);
   expect(paused.progress).toBeLessThan(6);
 
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
   await press(page, 'ArrowRight', 'player-streams-button');
@@ -701,6 +704,7 @@ test('Play passes over a dub for a release in the language wanted, and Audio can
 
   // The dub picked by hand, Audio offers the language back from the other stream.
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
   await press(page, 'ArrowRight', 'player-streams-button');
@@ -710,10 +714,11 @@ test('Play passes over a dub for a release in the language wanted, and Audio can
   await expect.poll(async () => (await video(page)).src).toBe('/movie-1080p-castellano.webm');
 
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await page.keyboard.press('Enter');
-  // Audio, the column left of the subtitles: this stream lists no tracks of its own.
-  await press(page, 'ArrowLeft', 'player-tracks-audio-switch');
+  // Audio, the tab right of the subtitles: this stream lists no tracks of its own.
+  await press(page, 'ArrowRight', 'player-tracks-audio-switch');
   const offer = page.locator('[data-focus-key="player-tracks-audio-switch"]');
   await expect(offer).toContainText('English audio: switch stream');
   await expect(offer).toContainText('720p');
@@ -765,19 +770,9 @@ test('Languages and picture in Settings: the highest picture keeps Play within i
   await page.goto(APP_URL);
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
   await openSection(page, 'settings');
-  await expectFocus(page, 'settings-stream-choice');
-  for (const key of [
-    'settings-probing',
-    'settings-subtitle-style',
-    'settings-still-watching',
-    'settings-next-at-credits',
-    'settings-diagnostics',
-    'settings-lab',
-    'settings-stream-helper',
-    'settings-languages',
-  ]) {
-    await press(page, 'ArrowDown', key);
-  }
+  await expectFocus(page, 'settings-profiles');
+  await press(page, 'ArrowRight', 'settings-home-rows');
+  await press(page, 'ArrowDown', 'settings-languages');
   await press(page, 'Enter', 'languages-audio');
   await expect(page.locator('[data-focus-key="languages-audio"]')).toHaveAttribute(
     'aria-label',
@@ -971,6 +966,7 @@ test('subtitles come from the subtitles addon: languages in a column, each one�
   expect(mock.subtitles.join()).not.toContain('filename=');
 
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'Enter', 'player-tracks-off');
   const sheet = page.getByRole('dialog', { name: 'Audio & subtitles' });
@@ -1032,6 +1028,7 @@ test('near the end of an episode, Up Next plays the next one from the same relea
 
   // The 720p release, picked by hand: auto-play chooses 1080p.
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
   await press(page, 'ArrowRight', 'player-streams-button');
@@ -1345,6 +1342,7 @@ test('an end held by a sheet waits for it, then counts 10 s to the next episode'
 
 /** From the controls' Pause, through the tools to Info's Sleep timer tab. */
 async function openSleepTimer(page: Page, tools: readonly string[]) {
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   for (const tool of tools) await press(page, 'ArrowRight', `player-${tool}-button`);
   await press(page, 'ArrowRight', 'player-info-button');
@@ -1378,6 +1376,7 @@ test('Speed shows in Info once the Lab passed one, and offers only what passed f
       .evaluate((element: HTMLVideoElement) => element.playbackRate);
 
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   for (const tool of ['quality', 'streams', 'info']) {
     await press(page, 'ArrowRight', `player-${tool}-button`);
@@ -1393,7 +1392,7 @@ test('Speed shows in Info once the Lab passed one, and offers only what passed f
     '1.25×',
   ]);
   await press(page, 'Enter', 'player-info-speed-1');
-  await press(page, 'ArrowRight', 'player-info-speed-1.25');
+  await press(page, 'ArrowDown', 'player-info-speed-1.25');
   await page.keyboard.press('Enter');
   await expect.poll(rate).toBe(1.25);
   await expect(tab).toHaveAttribute('aria-label', 'Speed, 1.25×');
@@ -1405,7 +1404,7 @@ test('Speed shows in Info once the Lab passed one, and offers only what passed f
   await expect.poll(async () => (await video(page)).playing).toBe(true);
 
   // Back to Normal, and the sleep timer is still the next tab along.
-  await press(page, 'ArrowLeft', 'player-info-speed-1');
+  await press(page, 'ArrowUp', 'player-info-speed-1');
   await page.keyboard.press('Enter');
   await expect.poll(rate).toBe(1);
   await expect(tab).toHaveAttribute('aria-label', 'Speed, Normal');
@@ -1426,7 +1425,7 @@ test('the sleep timer, set in Info, warns a minute before, takes 15 minutes more
   const tab = page.locator('[data-focus-key="player-info-tab-sleep"]');
   await expect(tab).toHaveAttribute('aria-label', 'Sleep timer, Off');
   await press(page, 'ArrowDown', 'player-info-sleep-off');
-  await press(page, 'ArrowRight', 'player-info-sleep-15');
+  await press(page, 'ArrowDown', 'player-info-sleep-15');
   await page.keyboard.press('Enter');
   await expect(tab).toHaveAttribute('aria-label', 'Sleep timer, Until 22:15');
   await expect(page.getByText('Pauses at 22:15, playing or paused.')).toBeVisible();
@@ -1486,7 +1485,7 @@ test('the sleep timer, set in Info, warns a minute before, takes 15 minutes more
   // Set again: Up on the warning brings the controls up in its place, as over the picture.
   await openSleepTimer(page, ['quality', 'streams']);
   await press(page, 'ArrowDown', 'player-info-sleep-off');
-  await press(page, 'ArrowRight', 'player-info-sleep-15');
+  await press(page, 'ArrowDown', 'player-info-sleep-15');
   await page.keyboard.press('Enter');
   await expect(tab).toHaveAttribute('aria-label', /^Sleep timer, Until 22:4[56]$/);
   await pressBack(page);
@@ -1517,7 +1516,7 @@ test('a sleep timer goes with the player: the film played again starts with it o
   await press(page, 'ArrowUp', 'player-play');
   await openSleepTimer(page, ['quality', 'streams']);
   await press(page, 'ArrowDown', 'player-info-sleep-off');
-  await press(page, 'ArrowRight', 'player-info-sleep-15');
+  await press(page, 'ArrowDown', 'player-info-sleep-15');
   await page.keyboard.press('Enter');
   await pressBack(page);
   await pressBack(page);
@@ -1553,7 +1552,7 @@ test('a sleep timer carried into All streams goes when All streams is left for a
   await press(page, 'ArrowUp', 'player-play');
   await openSleepTimer(page, ['quality', 'streams']);
   await press(page, 'ArrowDown', 'player-info-sleep-off');
-  await press(page, 'ArrowRight', 'player-info-sleep-15');
+  await press(page, 'ArrowDown', 'player-info-sleep-15');
   await page.keyboard.press('Enter');
   await pressBack(page);
   await pressBack(page);
@@ -1602,7 +1601,7 @@ test('"End of episode" pauses at its end in place of the next one, and waking co
   // OK on the tab goes on to its choices.
   await press(page, 'Enter', 'player-info-sleep-off');
   for (const choice of ['15', '30', '45', '60', '90', 'end']) {
-    await press(page, 'ArrowRight', `player-info-sleep-${choice}`);
+    await press(page, 'ArrowDown', `player-info-sleep-${choice}`);
   }
   await page.keyboard.press('Enter');
   await expect(
@@ -1684,7 +1683,8 @@ test('after 90 minutes with nothing pressed the next episode asks "Still watchin
   await press(page, 'ArrowDown', 'player-still-stop');
   await press(page, 'ArrowUp', 'player-still-play');
   // Stop goes back to the series.
-  await press(page, 'ArrowRight', 'player-still-stop');
+  await press(page, 'ArrowRight', 'player-still-play');
+  await press(page, 'ArrowDown', 'player-still-stop');
   await page.keyboard.press('Enter');
   await expect(page.locator('[data-focused="true"]')).toHaveAttribute(
     'data-focus-key',
@@ -1695,9 +1695,14 @@ test('after 90 minutes with nothing pressed the next episode asks "Still watchin
   await pressBack(page);
   await expectFocus(page, `${SERIES_ROW}-tile-0`);
   await openSection(page, 'settings');
-  await expectFocus(page, 'settings-stream-choice');
-  await press(page, 'ArrowDown', 'settings-probing');
+  await expectFocus(page, 'settings-profiles');
+  await press(page, 'ArrowDown', 'settings-stream-choice');
   await press(page, 'ArrowDown', 'settings-subtitle-style');
+  await press(page, 'ArrowDown', 'settings-addons');
+  await press(page, 'ArrowDown', 'settings-stream-helper');
+  await press(page, 'ArrowDown', 'settings-recommendations');
+  await press(page, 'ArrowDown', 'settings-about');
+  await press(page, 'ArrowDown', 'settings-probing');
   await press(page, 'ArrowDown', 'settings-still-watching');
   const setting = page.locator('[data-focus-key="settings-still-watching"]');
   await expect(setting).toHaveAttribute('aria-label', 'Ask "Still watching?": On');
@@ -1793,6 +1798,7 @@ test('HLS with audio and subtitle choices plays through hls.js, and both show in
   expect((await video(page)).src).toMatch(/^blob:/);
 
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'Enter', 'player-tracks-off');
   // The stream's own English track is one more version of English, the first.
@@ -1811,9 +1817,10 @@ test('HLS with audio and subtitle choices plays through hls.js, and both show in
   await pressBack(page);
   await expectFocus(page, 'player-tracks-versions');
 
-  // French audio, in the column on the left, remembered for the next stream.
-  await press(page, 'ArrowLeft', 'player-tracks-lang-en');
+  // Audio is between subtitle languages and settings.
   await press(page, 'ArrowLeft', 'player-tracks-audio-eng|English');
+  await press(page, 'ArrowLeft', 'player-tracks-lang-en');
+  await press(page, 'ArrowRight', 'player-tracks-audio-eng|English');
   const french = page.locator('[data-focus-key="player-tracks-audio-fre|French"]');
   await expect(french).not.toHaveClass(/selected/);
   await press(page, 'ArrowDown', 'player-tracks-audio-fre|French');
@@ -1924,6 +1931,7 @@ test('Quality leaves the resolution playing alone, and another starts without it
   });
 
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
   // The resolution already playing: nothing reloads, though another 1080p now ranks first.
@@ -2240,6 +2248,7 @@ test('BannerTV Demo’s subtitle checks wait to be picked, and leave the languag
   await expect(page.getByText('Hello from the stream')).toHaveCount(0);
 
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'Enter', 'player-tracks-off');
   const focused = page.locator('[data-focused="true"]');
@@ -2252,7 +2261,8 @@ test('BannerTV Demo’s subtitle checks wait to be picked, and leave the languag
   await expectFocus(page, 'player-tracks-lang-ko');
   await press(page, 'Enter', 'player-tracks-lang-ko');
   await expect(page.getByText('Subtitle check in Korean')).toBeVisible();
-  // Its version, across, names the Demo; one step in, the release name it sends.
+  // The audio tab is between the subtitle language and its version settings.
+  await press(page, 'ArrowRight', 'player-tracks-audio-eng|English');
   await press(page, 'ArrowRight', 'player-tracks-versions');
   await expect(focused).toContainText('BannerTV Demo');
   await page.keyboard.press('Enter');
@@ -2425,21 +2435,20 @@ test('the wheel never skips: a notch brings the controls up on Pause, and with t
   });
   await expectFocus(page, 'player-play');
   await expect(play).toBeFocused();
-  // Rested, a notch is a row, down to the tools and up to the bar, where it stops, as Up does.
+  // A wheel notch follows the visible rows in both directions.
   await page.waitForTimeout(600);
-  expect(await focusedKey(page)).toBe('player-play');
-  await page.mouse.wheel(0, 100);
-  await expectFocus(page, 'player-tracks-button');
-  await page.waitForTimeout(200);
-  await page.mouse.wheel(0, -100);
-  await expectFocus(page, 'player-play');
-  await page.waitForTimeout(200);
-  await page.mouse.wheel(0, -100);
-  await expectFocus(page, 'player-seek');
-  await page.waitForTimeout(200);
-  await page.mouse.wheel(0, -100);
-  await page.waitForTimeout(200);
-  expect(await focusedKey(page)).toBe('player-seek');
+  for (const [delta, target] of [
+    [100, 'player-seek'],
+    [100, 'player-tracks-button'],
+    [-100, 'player-seek'],
+    [-100, 'player-play'],
+    [-100, 'player-more-toggle'],
+    [-100, 'player-more-toggle'],
+  ] as const) {
+    await page.mouse.wheel(0, delta);
+    await page.waitForTimeout(200);
+    await expectFocus(page, target);
+  }
 
   // Away from the viewer too.
   await pressBack(page);
@@ -2514,6 +2523,7 @@ test('Sources comes over the film, which plays on, and Back from All streams goe
   const src = (await video(page)).src;
 
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
   await press(page, 'ArrowRight', 'player-streams-button');
@@ -2543,6 +2553,7 @@ test('Sources comes over the film, which plays on, and Back from All streams goe
 
   // All streams is in its header, and Back from it goes back to the film where it was.
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
   await press(page, 'ArrowRight', 'player-streams-button');
@@ -2595,6 +2606,7 @@ test('a stream picked in Sources plays from where the film was, and one that fai
   await expect.poll(async () => (await video(page)).time).toBeGreaterThan(15);
 
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
   await press(page, 'ArrowRight', 'player-streams-button');
@@ -2614,6 +2626,7 @@ test('a stream picked in Sources plays from where the film was, and one that fai
 
   // Picked by hand, a stream that fails is not swapped for another behind the viewer's back.
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
   await press(page, 'ArrowRight', 'player-streams-button');
@@ -2656,6 +2669,7 @@ test('in Sources, rows keep their places as a late addon answers, Sort is kept f
   await expect.poll(async () => (await video(page)).playing).toBe(true);
 
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
   await press(page, 'ArrowRight', 'player-streams-button');
@@ -2740,6 +2754,7 @@ for (const [list, streams] of [
     await expect.poll(async () => (await video(page)).playing).toBe(true);
     const playing = (await video(page)).src;
     await press(page, 'ArrowUp', 'player-play');
+    await press(page, 'ArrowDown', 'player-seek');
     await press(page, 'ArrowDown', 'player-tracks-button');
     await press(page, 'ArrowRight', 'player-quality-button');
     await press(page, 'ArrowRight', 'player-streams-button');
@@ -2850,6 +2865,7 @@ test('Blue opens and closes audio and subtitles, which stay open while the film 
 
   // Opened from the controls, the panel outlasts their 5 s, a skip included.
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await page.keyboard.press('Enter');
   await expect(panel).toBeVisible();
@@ -2896,8 +2912,9 @@ test('Blue opens and closes audio and subtitles, which stay open while the film 
   await press(page, 'ArrowRight', 'player-tracks-style-choices-size-large');
   await page.keyboard.press('Enter');
   await expect.poll(() => sample.evaluate((line) => getComputedStyle(line).fontSize)).toBe('64px');
-  // The sample stays on the visible picture beside the drawer.
-  await expect(page.locator('[data-focus-key="player-play"]')).toBeVisible();
+  // Style leaves the sample and the picture clear of the transport.
+  await expect(page.locator('[data-focus-key="player-play"]')).toBeHidden();
+  await expect(sample).toBeInViewport({ ratio: 1 });
   const styleSheet = (await panel.boundingBox())!;
   expect(styleSheet.x).toBeGreaterThan(960);
   const line = (await sample.boundingBox())!;
@@ -2960,6 +2977,7 @@ test('Quality on a paused film opens the other stream paused, with Play ready', 
   await press(page, 'Enter', 'player-play');
   await expect(play).toHaveText('Play');
 
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
   await press(page, 'Enter', 'player-quality-0');
@@ -2991,6 +3009,7 @@ test('LG quality switch lands on the paused frame before Play', async ({ page })
   await press(page, 'Enter', 'player-play');
   await expect(play).toHaveText('Play');
 
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
   await press(page, 'Enter', 'player-quality-0');
@@ -3111,6 +3130,7 @@ test('the controls are two rows, the transport over the tools, with the time lef
   await expectFocus(page, 'player-fwd10');
 
   // Down from anywhere on the transport reaches the first tool, and Up from any tool reaches Pause.
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await page.keyboard.press('ArrowLeft');
   await expectFocus(page, 'player-tracks-button');
@@ -3128,9 +3148,8 @@ test('the controls are two rows, the transport over the tools, with the time lef
   await expect(page.locator('[data-focus-key="player-streams-button"]')).toHaveText('Sources');
   // A film has no Episodes.
   await expect(page.locator('[data-focus-key="player-episodes-button"]')).toHaveCount(0);
-  await press(page, 'ArrowUp', 'player-play');
   await press(page, 'ArrowUp', 'player-seek');
-  await press(page, 'ArrowDown', 'player-play');
+  await press(page, 'ArrowUp', 'player-play');
 
   // The time played, the bar and the time left; the clock, and when the film would end.
   const seek = page.locator('[data-focus-key="player-seek"]');
@@ -3156,7 +3175,7 @@ test('on a series, Next episode sits after Forward 10 s and plays the next one; 
   await press(page, 'ArrowUp', 'details-season-0');
   await press(page, 'ArrowRight', 'details-season-1');
   await press(page, 'ArrowDown', 'details-episodes-0');
-  await press(page, 'ArrowDown', 'details-episodes-1');
+  await press(page, 'ArrowRight', 'details-episodes-1');
   await press(page, 'Enter', 'player-surface');
   await expect.poll(async () => (await video(page)).playing).toBe(true);
 
@@ -3191,14 +3210,16 @@ async function playFirstEpisode(page: Page, opensAt = 0) {
   await press(page, 'ArrowDown', `${SERIES_ROW}-tile-0`);
   await press(page, 'Enter', `details-episodes-${opensAt}`);
   for (let index = opensAt - 1; index >= 0; index--) {
-    await press(page, 'ArrowUp', `details-episodes-${index}`);
+    await press(page, 'ArrowLeft', `details-episodes-${index}`);
   }
   await press(page, 'Enter', 'player-surface');
   await expect.poll(async () => (await video(page)).playing).toBe(true);
 }
 
 async function openEpisodes(page: Page, focusKey: string) {
+  if ((await focusedKey(page))?.endsWith('-button')) await press(page, 'ArrowUp', 'player-seek');
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
   await press(page, 'ArrowRight', 'player-streams-button');
@@ -3217,6 +3238,7 @@ test('Episodes opens on the episode playing, says where each one is, and plays a
 
   // The 720p release, picked in Quality: auto-play chooses 1080p.
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
   await press(page, 'Enter', 'player-quality-0');
@@ -3249,12 +3271,12 @@ test('Episodes opens on the episode playing, says where each one is, and plays a
 
   // Left to the seasons, on the one playing; down a season shows its episodes beside it.
   await press(page, 'ArrowLeft', 'player-episodes-season-1');
-  await press(page, 'ArrowDown', 'player-episodes-season-2');
+  await press(page, 'ArrowRight', 'player-episodes-season-2');
   await expect(page.locator('[data-focus-key="player-episodes-ep-2"]')).toHaveAttribute(
     'aria-label',
     /^3\. Season 2 episode 3, Coming /,
   );
-  await press(page, 'ArrowRight', 'player-episodes-ep-0');
+  await press(page, 'ArrowDown', 'player-episodes-ep-0');
   // One not out yet says when, and does nothing.
   await press(page, 'ArrowDown', 'player-episodes-ep-1');
   await press(page, 'ArrowDown', 'player-episodes-ep-2');
@@ -3278,8 +3300,8 @@ test('Episodes opens on the episode playing, says where each one is, and plays a
     '2. Season 2 episode 2, Playing now',
   );
   await press(page, 'ArrowLeft', 'player-episodes-season-2');
-  await press(page, 'ArrowUp', 'player-episodes-season-1');
-  await press(page, 'ArrowRight', 'player-episodes-ep-0');
+  await press(page, 'ArrowLeft', 'player-episodes-season-1');
+  await press(page, 'ArrowDown', 'player-episodes-ep-0');
   const first = page.locator('[data-focus-key="player-episodes-ep-0"]');
   await expect(first).toHaveAttribute('aria-label', '1. Season 1 episode 1, 1 minute left');
   await expect(first.locator('span > span')).toHaveCount(1);
@@ -3407,6 +3429,7 @@ test('Quality keeps to the language heard, says when a resolution has only anoth
   expect((await video(page)).src).toBe('/movie-1080p.webm');
 
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
   await press(page, 'Enter', 'player-quality-0');
@@ -3437,6 +3460,7 @@ test('Quality with one stream found keeps its place, dimmed, says why, and does 
   await expect.poll(async () => (await video(page)).playing).toBe(true);
 
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
   const quality = page.locator('[data-focus-key="player-quality-button"]');
@@ -3454,6 +3478,7 @@ test('Info says what plays and what it is over the picture, and OK or Back close
 }) => {
   await playMovie(page);
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
   await press(page, 'ArrowRight', 'player-streams-button');
@@ -3472,6 +3497,10 @@ test('Info says what plays and what it is over the picture, and OK or Back close
   await expect(sheet).toContainText('1.4 GB');
   expect((await video(page)).playing).toBe(true);
 
+  await press(page, 'ArrowDown', 'player-info-about');
+  await expect(sheet.getByText('1.4 GB', { exact: true })).toBeVisible();
+  await press(page, 'ArrowUp', 'player-info-about');
+  await expect(sheet.getByText('Runtime', { exact: true })).toBeVisible();
   // Nothing to choose: OK closes it, as Back does, onto its chip.
   await page.waitForTimeout(500);
   await page.keyboard.press('Enter');
@@ -3498,10 +3527,12 @@ test('the tools row fits the screen at its widest: a series, subtitles off, and 
   });
   await playFirstEpisode(page);
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await expect(page.locator('[data-focus-key="player-quality-button"]')).toContainText(
     'No other quality found',
   );
+  await press(page, 'ArrowUp', 'player-seek');
   await press(page, 'ArrowUp', 'player-play');
   const keys = await page
     .locator('[data-focus-key^="player-"][data-focus-key$="-button"]')
@@ -3520,7 +3551,7 @@ test('the tools row fits the screen at its widest: a series, subtitles off, and 
   // With the sleep timer on, Info says until when, and still fits.
   await openSleepTimer(page, ['quality', 'streams', 'episodes']);
   await press(page, 'ArrowDown', 'player-info-sleep-off');
-  await press(page, 'ArrowRight', 'player-info-sleep-15');
+  await press(page, 'ArrowDown', 'player-info-sleep-15');
   await page.keyboard.press('Enter');
   await pressBack(page);
   await pressBack(page);
@@ -3549,6 +3580,7 @@ test('a held OK opens a menu and leaves it open, but still repeats on what it we
   await press(page, 'Enter', 'player-surface');
   await expect.poll(async () => (await video(page)).playing).toBe(true);
   await press(page, 'ArrowUp', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'ArrowRight', 'player-quality-button');
   // The remote sends a held OK as one press and then its repeats: they must
@@ -3559,6 +3591,7 @@ test('a held OK opens a menu and leaves it open, but still repeats on what it we
   await page.waitForTimeout(300);
   await expectFocus(page, 'player-quality-0');
   await press(page, 'Enter', 'player-quality-button');
+  await press(page, 'ArrowUp', 'player-seek');
   // Held on Forward 10 s, which had focus when it went down, OK keeps adding 10 s.
   await press(page, 'ArrowUp', 'player-play');
   await press(page, 'ArrowRight', 'player-fwd10');
@@ -3624,8 +3657,14 @@ test('a click on the picture hides the controls and another brings them back; th
 
   // After the wheel moved focus, OK is the focused control's even with the pointer on the picture.
   await page.mouse.wheel(0, -100);
+  await expectFocus(page, 'player-seek');
+  await page.waitForTimeout(200);
+  await page.mouse.wheel(0, -100);
   await expectFocus(page, 'player-play');
   // One row a notch, and notches closer than 150 ms count once.
+  await page.waitForTimeout(200);
+  await page.mouse.wheel(0, 100);
+  await expectFocus(page, 'player-seek');
   await page.waitForTimeout(200);
   await page.mouse.wheel(0, 100);
   await expectFocus(page, 'player-tracks-button');
@@ -3753,14 +3792,16 @@ test('each version says where it is from and how it is doing, and its timing is 
   await press(page, 'ArrowDown', 'player-tracks-timing');
   await press(page, 'Enter', 'player-tracks-timing-match');
   await expect(page.getByText('Subtitles as the file has them')).toBeVisible();
-  await press(page, 'ArrowRight', 'player-tracks-timing-m05');
+  await press(page, 'ArrowDown', 'player-tracks-timing-m05');
   await press(page, 'ArrowRight', 'player-tracks-timing-m01');
-  await press(page, 'ArrowRight', 'player-tracks-timing-p01');
+  await press(page, 'ArrowLeft', 'player-tracks-timing-m05');
+  await press(page, 'ArrowDown', 'player-tracks-timing-p01');
   await press(page, 'ArrowRight', 'player-tracks-timing-p05');
   await page.keyboard.press('Enter');
   await expect(page.getByText('Subtitles 0.5 s later')).toBeVisible();
   await press(page, 'ArrowLeft', 'player-tracks-timing-p01');
-  await press(page, 'ArrowLeft', 'player-tracks-timing-m01');
+  await press(page, 'ArrowUp', 'player-tracks-timing-m05');
+  await press(page, 'ArrowRight', 'player-tracks-timing-m01');
   await page.keyboard.press('Enter');
   await expect(page.getByText('Subtitles 0.4 s later')).toBeVisible();
   await expect
@@ -3788,11 +3829,13 @@ test('each version says where it is from and how it is doing, and its timing is 
   // Reset puts it back, and nothing is kept.
   await press(page, 'ArrowDown', 'player-tracks-timing');
   await press(page, 'Enter', 'player-tracks-timing-match');
-  await press(page, 'ArrowRight', 'player-tracks-timing-m05');
+  await press(page, 'ArrowDown', 'player-tracks-timing-m05');
   await press(page, 'ArrowRight', 'player-tracks-timing-m01');
-  await press(page, 'ArrowRight', 'player-tracks-timing-p01');
-  for (let step = 0; step < 3; step++) await page.keyboard.press('ArrowRight');
-  await expectFocus(page, 'player-tracks-timing-reset');
+  await press(page, 'ArrowLeft', 'player-tracks-timing-m05');
+  await press(page, 'ArrowDown', 'player-tracks-timing-p01');
+  await press(page, 'ArrowRight', 'player-tracks-timing-p05');
+  await press(page, 'ArrowRight', 'player-tracks-timing-p05');
+  await press(page, 'ArrowDown', 'player-tracks-timing-reset');
   await page.keyboard.press('Enter');
   await expect(page.getByText('Subtitles as the file has them')).toBeVisible();
   await expect.poll(async () => readKv(page, 'subtitleOffsets')).toEqual([]);
@@ -4540,9 +4583,10 @@ test('the first subtitles to show are the full file: signs only, lines for the h
     'aria-label',
     'Falling behind, in use',
   );
-  await press(page, 'ArrowRight', 'player-tracks-timing-m05');
+  await press(page, 'ArrowDown', 'player-tracks-timing-m05');
   await press(page, 'ArrowRight', 'player-tracks-timing-m01');
-  await press(page, 'ArrowRight', 'player-tracks-timing-p01');
+  await press(page, 'ArrowLeft', 'player-tracks-timing-m05');
+  await press(page, 'ArrowDown', 'player-tracks-timing-p01');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog', { name: 'Audio & subtitles' })).toContainText('+0.1 s');
   await expect(page.locator('[data-focus-key="player-tracks-drift-behind"]')).toHaveAttribute(
@@ -4636,6 +4680,7 @@ test('a version picked by hand comes back first when the film plays again, thoug
   // Paused, so the short stream does not end, and OpenSubtitles' first file picked by hand:
   // kept for this release.
   await press(page, 'Enter', 'player-play');
+  await press(page, 'ArrowDown', 'player-seek');
   await press(page, 'ArrowDown', 'player-tracks-button');
   await press(page, 'Enter', 'player-tracks-lang-en');
   await press(page, 'Enter', 'player-tracks-track-eng|English');
@@ -4837,9 +4882,9 @@ test('an English commentary listed first gives way to the main English track, wh
   await expect.poll(async () => (await video(page)).playing).toBe(true);
 
   await openSheet(page, 'player-tracks-off');
-  // Audio, the column left of the subtitles: the commentary played first; the main track took
-  // over, and Left lands on it.
-  await press(page, 'ArrowLeft', 'player-tracks-audio-eng|English');
+  // Audio, the tab right of the subtitles: the commentary played first; the main track took
+  // over, and Right lands on it.
+  await press(page, 'ArrowRight', 'player-tracks-audio-eng|English');
   const main = page.locator('[data-focus-key="player-tracks-audio-eng|English"]');
   await expect(main).toHaveClass(/selected/);
   await expect(main).toHaveText('EnglishOpus 5.1');
@@ -4999,8 +5044,8 @@ test('Settings shows subtitle style in the same sheet, with a sample line beside
   await page.goto(APP_URL);
   await expectFocus(page, `${FIRST_ROW}-tile-0`);
   await openSection(page, 'settings');
-  await expectFocus(page, 'settings-stream-choice');
-  await press(page, 'ArrowDown', 'settings-probing');
+  await expectFocus(page, 'settings-profiles');
+  await press(page, 'ArrowDown', 'settings-stream-choice');
   await press(page, 'ArrowDown', 'settings-subtitle-style');
   await press(page, 'Enter', 'settings-style-choices-size-medium');
   const dialog = page.getByRole('dialog', { name: 'Subtitle style' });
@@ -5011,7 +5056,7 @@ test('Settings shows subtitle style in the same sheet, with a sample line beside
   const left = await chips.evaluateAll((elements) =>
     Math.min(...elements.map((el) => el.getBoundingClientRect().left)),
   );
-  expect(left).toBeGreaterThan(960);
+  expect(left).toBe(852);
   expect(left).toBeLessThan(1920);
   const line = (await page.getByText('This is how subtitles will look.').boundingBox())!;
   expect(line.x + line.width).toBeLessThanOrEqual(left);
@@ -5025,11 +5070,10 @@ test('Settings shows subtitle style in the same sheet, with a sample line beside
         .evaluate((line) => getComputedStyle(line).color),
     )
     .toBe('rgb(255, 228, 92)');
-  // Reset to default, at the end of the last row.
+  // Reset is a separate row below Position.
   await press(page, 'ArrowDown', 'settings-style-choices-background-outline');
   await press(page, 'ArrowDown', 'settings-style-choices-position-bottom');
-  for (let step = 0; step < 3; step++) await page.keyboard.press('ArrowRight');
-  await expectFocus(page, 'settings-style-choices-reset');
+  await press(page, 'ArrowDown', 'settings-style-choices-reset');
   await page.keyboard.press('Enter');
   await expect
     .poll(() =>
@@ -5180,7 +5224,12 @@ test('Match a line: one press puts the line heard on time, kept for the file, an
 
   // Undo, after Reset, puts back the timing there was: none.
   for (const key of ['m05', 'm01', 'p01', 'p05', 'reset', 'undo']) {
-    await press(page, 'ArrowRight', `player-tracks-timing-${key}`);
+    if (key === 'p01') await press(page, 'ArrowLeft', 'player-tracks-timing-m05');
+    await press(
+      page,
+      key === 'p05' || key === 'm01' ? 'ArrowRight' : 'ArrowDown',
+      `player-tracks-timing-${key}`,
+    );
   }
   await page.keyboard.press('Enter');
   await expect.poll(async () => readKv(page, 'subtitleOffsets')).toEqual([]);
@@ -5249,7 +5298,12 @@ test('Last episode’s timing is offered on the next episode of the same release
   await playFirstEpisode(page);
   await openTiming(page);
   for (const key of ['m05', 'm01', 'p01', 'p05']) {
-    await press(page, 'ArrowRight', `player-tracks-timing-${key}`);
+    if (key === 'p01') await press(page, 'ArrowLeft', 'player-tracks-timing-m05');
+    await press(
+      page,
+      key === 'p05' || key === 'm01' ? 'ArrowRight' : 'ArrowDown',
+      `player-tracks-timing-${key}`,
+    );
   }
   await page.keyboard.press('Enter');
   await expect(sheet).toContainText('+0.5 s');

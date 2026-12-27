@@ -54,33 +54,29 @@
   margin-bottom: 10px;
   line-height: 57px;
 }
-/* Keep direct settings shortcuts in their existing remote order. Seven rows
-   fit in each column. Revealing a lower row leaves the title in place. */
-.page .left,
-.page .right {
+.grid {
   position: absolute;
+  left: 24px;
   top: 241px;
-  width: 812px;
-  max-height: 784px;
+  width: 1638px;
+  height: 784px;
+  display: flex;
   overflow-y: auto;
   overflow-x: hidden;
+  align-items: flex-start;
 }
-.page .left::-webkit-scrollbar,
-.page .right::-webkit-scrollbar {
+.grid::-webkit-scrollbar {
   width: 0;
 }
-.page .left {
-  left: 24px;
+.grid .left,
+.grid .right {
+  width: 812px;
+  flex: none;
 }
-.page .right {
-  left: 850px;
+.grid .right {
+  margin-left: 14px;
 }
-.page .lead {
-  position: absolute;
-  top: 213px;
-  left: 24px;
-  font-size: 18px;
-}
+.page .lead,
 .page .heading {
   position: absolute;
   width: 1px;
@@ -121,14 +117,8 @@
 .page [data-focused='true'] .setting svg {
   color: var(--bt-focus);
 }
-.about {
-  position: absolute;
-  top: 145px;
-  right: 74px;
-  width: 1020px;
-  text-align: right;
-}
-.about p {
-  font: 500 19px/1.25 var(--bt-font);
-  margin: 0;
+
+.credit {
+  margin: 24px 0 36px;
+  font: var(--bt-text-body);
 }

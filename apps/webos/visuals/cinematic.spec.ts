@@ -10,6 +10,7 @@ import { pressBack, APP_URL } from '../e2e/tv';
 
 import { layoutReport } from './layout-report';
 import { stateChecks, stateData } from './states';
+import { checkDirections } from './directions';
 import { measure } from './geometry';
 
 const reference = process.env.CINEMATIC_REFERENCE;
@@ -323,6 +324,7 @@ export async function shot(page: Page, device: Device, key: string) {
     JSON.stringify(await page.evaluate(measure, false)),
   );
   captured.add(device + '-' + key);
+  if (device === 'tv' && process.env.CINEMATIC_DPAD === '1') await checkDirections(page, key, out);
 }
 test('Compare the production UIs with the supplied Cinematic states', async ({ browser }) => {
   test.setTimeout(1800000);
@@ -352,7 +354,7 @@ test('Compare the production UIs with the supplied Cinematic states', async ({ b
         d,
         key === 'welcome',
         key === 'sports' || key === 'fixtures' || key === 'config',
-        key === 'continue',
+        key === 'continue' || (d === 'tv' && key === 'sections'),
         key === 'speed',
         key,
       );
@@ -499,7 +501,7 @@ test('Compare the production UIs with the supplied Cinematic states', async ({ b
   }
   await scenario('tv', 'sections', async (p) => {
     await snap(p, 'home');
-    await tap(p, /Add Dune: Part Two to My List/);
+    await tap(p, /Add .+ to My List/);
     for (const name of ['search', 'library', 'addons', 'settings', 'discover']) {
       await click(p, 'rail-' + name);
       await snap(p, name);
@@ -509,7 +511,11 @@ test('Compare the production UIs with the supplied Cinematic states', async ({ b
         await back(p);
       }
       if (name === 'library') {
-        await click(p, 'library-kind');
+        await click(p, 'library-controls');
+        await expect(p.locator('[data-focused="true"]')).toHaveAttribute(
+          'data-focus-key',
+          /^library-control-menu-/,
+        );
         await snap(p, 'libFilter');
         await back(p);
         await click(p, 'library-next');
@@ -527,10 +533,10 @@ test('Compare the production UIs with the supplied Cinematic states', async ({ b
     await click(p, 'release-country');
     await snap(p, 'region');
     await back(p);
-    await click(p, 'release-genre');
+    await click(p, 'release-providers');
     await snap(p, 'serviceFilter');
     await back(p);
-    await click(p, 'release-sort');
+    await click(p, 'release-filters');
     await snap(p, 'sorting');
     await back(p);
     await click(p, 'release-service-netflix');
@@ -741,8 +747,9 @@ test('Compare the production UIs with the supplied Cinematic states', async ({ b
   await scenario('tv', 'profileOptions', async (p) => {
     await click(p, 'rail-settings');
     await click(p, 'settings-profiles');
-    await click(p, 'profiles-add');
-    await expect(p.getByText(/Kids profile/i).first()).toBeVisible();
+    await click(p, 'profiles-main');
+    await click(p, 'profile-options');
+    await expect(p.getByRole('dialog', { name: 'Profile options' })).toBeVisible();
     await snap(p, 'profileOptions');
   });
   await scenario('mob', 'fixtures', async (p) => {
@@ -1080,6 +1087,7 @@ test('Compare the production UIs with the supplied Cinematic states', async ({ b
       if (d === 'tv') {
         await click(p, 'rail-sports');
         await snap(p, 'sports');
+        await click(p, 'sports-fixtures');
         await click(p, 'sports-day-0');
         await snap(p, 'fixtures');
         await p.locator('[data-focus-key^="sports-row-"][aria-label^="Arsenal"]').first().click();
@@ -1212,6 +1220,7 @@ test('Compare the production UIs with the supplied Cinematic states', async ({ b
     await p.keyboard.press('Enter');
     await p.keyboard.type('sintel');
     await p.waitForSelector('[data-row-key="search-res-0-movie-top"]');
+    await click(p, 'search-summary');
     await snap(p, 'results');
   });
   await scenario('mob', 'mark', async (p) => {

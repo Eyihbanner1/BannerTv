@@ -142,10 +142,10 @@
 .keys {
   display: grid;
   grid-template-columns: repeat(6, 82px);
-  grid-auto-rows: 68px;
+  grid-auto-rows: 69px;
   grid-column-gap: 14px;
   grid-row-gap: 10px;
-  margin: 18px 0 0 24px;
+  margin: 27px 0 0 24px;
   width: 560px;
 }
 .key {
@@ -162,12 +162,12 @@
   box-shadow: var(--bt-focus-ring);
 }
 .key:nth-last-child(4) {
-  grid-column: span 4;
+  grid-column: span 3;
 }
 .key:last-child {
-  grid-column: span 6;
+  font-size: 21px;
   background: var(--bt-chip);
-  border-radius: 34px;
+  border-radius: 10px;
 }
 .key:last-child.keyFocus {
   background: var(--bt-focus);
@@ -292,4 +292,27 @@
 .jumpFocus {
   box-shadow: var(--bt-focus-ring);
   background: var(--bt-action-focused);
+}
+
+.resultsButton {
+  position: absolute;
+  top: 46px;
+  right: 370px;
+}
+.resultsButton [role='button'] {
+  height: 60px;
+  font-size: 24px;
+  padding: 12px 24px;
+  border-radius: 36px;
+}
+
+.summaryButton {
+  position: absolute;
+  top: var(--bt-heading-y);
+  right: 0;
+}
+.summaryButton [role='button'] {
+  height: 65px;
+  padding: 0 32px;
+  line-height: 65px;
 }

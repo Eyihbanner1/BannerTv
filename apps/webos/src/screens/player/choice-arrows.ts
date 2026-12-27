@@ -5,6 +5,7 @@ import { setFocus } from '@noriginmedia/norigin-spatial-navigation';
 export function choiceArrows(direction: string) {
   if (direction !== 'left' && direction !== 'right') return true;
   const current = document.querySelector('[data-focus-key="' + focusedKey() + '"]');
+  if (current?.parentElement?.hasAttribute('data-stack')) return false;
   const next = direction === 'left' ? current?.previousElementSibling : current?.nextElementSibling;
   const key = next?.getAttribute('data-focus-key');
   if (!key) return false;
