@@ -173,7 +173,7 @@ test('at 360 wide, the kind pills keep their height once Search and My List fill
   // under Top results, the list runs well past the bottom of the screen.
   await page.getByRole('tab', { name: 'Search' }).click();
   await page.getByPlaceholder('Search for a film or series').fill('er');
-  await expect(page.getByText('Top results', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Top results', exact: true })).toBeVisible();
   const hero = page.getByRole('button', { name: 'Hero, 2018' });
   await expect(hero).toHaveCount(1);
   await expectWhole(page, KINDS);
@@ -271,13 +271,38 @@ test('at 360 wide, a Sports day under the fade slides into view when tapped', as
     };
   }, FADE);
   expect(covered.index).toBeGreaterThan(1);
-  const day = strip.getByRole('tab').nth(covered.index);
+  // Opening Fixtures moves Live, Today and Tomorrow into a separate group.
+  // Follow the actual date the user touched across that reflow.
+  const label = await strip.getByRole('tab').nth(covered.index).innerText();
+  const day = page.getByRole('tab', { name: label, exact: true });
   await page.mouse.click(covered.x, covered.y);
+  await expect(day).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('fixture-day')).toHaveCount(3);
+  const dates = page.getByRole('tablist').filter({ has: day });
   await expect
     .poll(() => day.evaluate((tab) => getComputedStyle(tab).backgroundColor))
     .toBe(chosenColour);
   await expect(async () => {
-    const state = await expectInView(strip, day);
+    await expectInView(dates, day);
+  }).toPass({ timeout: 5000 });
+  // Exercise the actual overflow on the new, shorter strip as well.
+  const edge = await dates.evaluate((element) => {
+    const right = element.getBoundingClientRect().right;
+    return Array.from(element.querySelectorAll('[role="tab"]'))
+      .map((tab) => ({ name: tab.textContent!, box: tab.getBoundingClientRect() }))
+      .filter(({ box }) => box.left < right - 3)
+      .map(({ name, box }) => ({
+        name,
+        x: Math.min(right - 3, box.left + 12),
+        y: box.top + box.height / 2,
+      }))
+      .pop()!;
+  });
+  const lastVisible = dates.getByRole('tab', { name: edge.name, exact: true });
+  await page.mouse.click(edge.x, edge.y);
+  await expect(lastVisible).toHaveAttribute('aria-selected', 'true');
+  await expect(async () => {
+    const state = await expectInView(dates, lastVisible);
     expect(state.offset).toBeGreaterThan(0);
     expect(state.fadeBefore).toBe(true);
   }).toPass({ timeout: 5_000 });

@@ -1,3 +1,5 @@
+import type { Profile } from '@bannertv/core';
+import { Avatar } from './Avatar';
 import { PIN_LENGTH } from '@bannertv/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,7 +21,9 @@ export function PinPad({
   onPin,
   onCancel,
   onForgot,
+  profile,
 }: {
+  profile?: Profile;
   visible: boolean;
   title: string;
   message?: string;
@@ -54,6 +58,12 @@ export function PinPad({
       }}
     >
       <View style={styles.box}>
+        {profile && (
+          <View style={{ alignItems: 'center', gap: space.s }}>
+            <Avatar profile={profile} size={94} />
+            <Text style={{ ...type.body, color: colors.textMuted }}>This profile is locked.</Text>
+          </View>
+        )}
         <View
           style={styles.dots}
           accessibilityLabel={t('pin.entered', { count: digits.length })}
@@ -78,6 +88,18 @@ export function PinPad({
             </Pressable>
           ))}
         </View>
+        {profile && (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              setDigits('');
+              onCancel();
+            }}
+            style={styles.forgot}
+          >
+            <Text style={styles.forgotText}>Switch profile</Text>
+          </Pressable>
+        )}
         {onForgot ? (
           <Pressable
             onPress={() => {

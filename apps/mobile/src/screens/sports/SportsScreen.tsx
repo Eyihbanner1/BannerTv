@@ -137,6 +137,7 @@ export function SportsScreen() {
               key={item}
               accessibilityRole="tab"
               testID="fixture-day"
+              aria-selected={item === day}
               accessibilityState={{ selected: item === day }}
               onPress={() => setPicked(item)}
               style={[styles.date, item === day && styles.dateActive]}
@@ -158,6 +159,7 @@ export function SportsScreen() {
               key={item}
               onPress={() => setPicked(item)}
               accessibilityRole="tab"
+              aria-selected={selected}
               accessibilityState={{ selected }}
               style={[styles.chip, selected && styles.chipOn]}
             >

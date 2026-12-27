@@ -294,6 +294,22 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
 
   // Controls: shown on a tap, hidden again after a while of playing.
   const [controls, setControls] = useState(true);
+  const [muted, setMuted] = useState(() => phonePlayer().muted);
+  // The host reuses one player. A temporary mute must not silence the next title.
+  useEffect(() => {
+    const player = phonePlayer();
+    const original = player.muted;
+    return () => {
+      player.muted = original;
+    };
+  }, []);
+  const toggleMute = () => {
+    poke();
+    const player = phonePlayer();
+    const next = !player.muted;
+    player.muted = next;
+    setMuted(next);
+  };
   const [panel, setPanel] = useState<Panel>(null);
   // Each opening of Audio and subtitles starts on its columns, though the body of a panel
   // still fading out may be drawn yet.
@@ -914,7 +930,15 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
   };
 
   // The scene preview, for a swipe or a finger on the bar, names the intro or recap it lands in.
-  const previewAt = swipe ? swipe.target : barAt;
+  const [still, setStill] = useState<number | null>(null);
+  useEffect(() => {
+    if (still === null) return;
+    const timer = setTimeout(() => setStill(null), 4000);
+    return () => clearTimeout(timer);
+  }, [still]);
+  const stillVisible =
+    controls && wideControls && !panel && !state.live && !waiting && !pip && still !== null;
+  const previewAt = swipe ? swipe.target : (barAt ?? (stillVisible ? still : null));
   const previewIn =
     previewAt === null
       ? undefined
@@ -1293,6 +1317,19 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
                 {qualityValue}
               </Text>
             ) : null}
+            {showTools && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={muted ? 'Unmute' : 'Mute'}
+                onPress={toggleMute}
+                hitSlop={3}
+                style={styles.soundButton}
+              >
+                <View style={styles.soundCircle}>
+                  <OutlineIcon name={muted ? 'silent' : 'sound'} size={19} />
+                </View>
+              </Pressable>
+            )}
           </View>
 
           {/* On short screens the preview needs the transport area. */}
@@ -1433,12 +1470,27 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => setPanel(metaQuery ? 'episodes' : 'info')}
+                  onLongPress={() => setPanel(metaQuery ? 'episodes' : 'info')}
+                  onPress={() => {
+                    if (metaQuery || state.live || !state.duration) {
+                      setPanel(metaQuery ? 'episodes' : 'info');
+                      return;
+                    }
+                    poke();
+                    setStill(
+                      still === null ? (session?.trustedPosition() ?? state.position) : null,
+                    );
+                  }}
                   style={({ pressed }) => [styles.shortcut, pressed && styles.pillPressed]}
                 >
-                  <OutlineIcon name={metaQuery ? 'library' : 'info'} size={19} />
+                  <OutlineIcon
+                    name={metaQuery ? 'library' : state.live || !state.duration ? 'info' : 'clock'}
+                    size={19}
+                  />
                   <Text style={styles.toolLabel}>
-                    {t(metaQuery ? 'player.episodes' : 'player.info')}
+                    {!metaQuery && !state.live && state.duration > 0
+                      ? 'Preview'
+                      : t(metaQuery ? 'player.episodes' : 'player.info')}
                   </Text>
                 </Pressable>
               </View>
@@ -1461,7 +1513,7 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
       {previewAt !== null && !problem ? (
         <ScenePreview
           at={previewAt}
-          origin={swipe ? swipe.origin : barFrom}
+          origin={swipe ? swipe.origin : barAt !== null ? barFrom : previewAt}
           duration={state.duration}
           swiping={swipe !== null}
           dockBottom={dockPreview ? 90 + insets.bottom : 0}
@@ -2146,8 +2198,23 @@ const styles = StyleSheet.create({
     left: '50%',
     marginLeft: -124,
   },
+  soundButton: {
+    width: 42,
+    height: 48,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
+  soundCircle: {
+    width: 37,
+    height: 37,
+    borderRadius: 19,
+    backgroundColor: colors.control,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   qualityBadge: {
-    marginRight: 50,
     marginLeft: 58,
     minWidth: 48,
     ...type.small,

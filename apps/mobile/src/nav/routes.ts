@@ -63,7 +63,23 @@ export function handed<T>(key: string | string[] | undefined): T | undefined {
 }
 
 export function openTitle(item: MetaPreview): void {
-  router.push({ pathname: '/title', params: { type: item.type, id: item.id, key: keep(item) } });
+  showTitle(item, false);
+}
+
+export function openEpisodes(item: MetaPreview): void {
+  showTitle(item, true);
+}
+
+function showTitle(item: MetaPreview, episodes: boolean) {
+  router.push({
+    pathname: '/title',
+    params: {
+      type: item.type,
+      id: item.id,
+      key: keep(item),
+      ...(episodes ? { episodes: '1' } : {}),
+    },
+  });
 }
 
 /** How the match page hands an event to the player and All streams (as the TV's router). */

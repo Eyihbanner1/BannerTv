@@ -1,7 +1,11 @@
+import { router } from 'expo-router';
+import { unlockForEdit } from './profiles/unlocked';
 import { PageGlow } from '../ui/PageGlow';
 import type { Profile } from '@bannertv/core';
 import {
   activeProfileId,
+  canAddProfile,
+  isKidsProfile,
   chooseProfile,
   hiddenProfiles,
   pinGuard,
@@ -24,7 +28,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { goBack } from '../nav/routes';
 import { Avatar } from '../ui/Avatar';
 import { Button } from '../ui/Button';
-import { Icon } from '../ui/icons';
+import { Icon, OutlineIcon } from '../ui/icons';
 import { PinPad } from '../ui/PinPad';
 import { colors, space, type } from '../ui/theme';
 import { ForgotPin } from './profiles/ForgotPin';
@@ -40,6 +44,12 @@ export function ProfilePicker({ mode }: { mode: 'launch' | 'switch' }) {
   const { height } = useWindowDimensions();
   const { profiles: list } = useSyncExternalStore(profiles.subscribe, profiles.get);
   const current = useSyncExternalStore(activeProfileId.subscribe, activeProfileId.get);
+  const adult = mode === 'switch' && !!current && !isKidsProfile();
+  const edit = (id?: string) => {
+    if (!adult || isKidsProfile() || (!id && !canAddProfile())) return;
+    unlockForEdit(null);
+    router.replace(id ? { pathname: '/profile-edit', params: { id } } : '/profile-edit');
+  };
   const hidden = useSyncExternalStore(hiddenProfiles.subscribe, hiddenProfiles.get);
   const [asking, setAsking] = useState<Profile | null>(null);
   const [message, setMessage] = useState<string | undefined>();
@@ -90,6 +100,28 @@ export function ProfilePicker({ mode }: { mode: 'launch' | 'switch' }) {
       ]}
     >
       <PageGlow />
+      {mode === 'switch' && height >= 645 && (
+        <View style={[styles.top, { top: Math.max(35, insets.top + 4) }]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('common.back')}
+            style={styles.back}
+            onPress={goBack}
+          >
+            <OutlineIcon name="back" size={20} />
+          </Pressable>
+          {adult && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.replace('/manage-profiles')}
+              style={styles.manage}
+            >
+              <OutlineIcon name="rows" size={15} />
+              <Text style={styles.tag}>Manage</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
       <Text style={styles.title} accessibilityRole="header">
         {t('phone.whoIsWatching')}
       </Text>
@@ -123,13 +155,12 @@ export function ProfilePicker({ mode }: { mode: 'launch' | 'switch' }) {
               accessibilityRole="button"
               accessibilityLabel={label}
               accessibilityState={{ selected: profile.id === current }}
-              style={({ pressed }) => [
-                styles.tile,
-                profile.id === current && styles.selected,
-                pressed && styles.pressed,
-              ]}
+              style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
             >
-              <Avatar profile={profile} size={100} />
+              <View>
+                {profile.id === current && <View pointerEvents="none" style={styles.selected} />}
+                <Avatar profile={profile} size={100} />
+              </View>
               <View style={styles.nameRow}>
                 <Text style={styles.name} numberOfLines={1}>
                   {profile.name}
@@ -140,6 +171,24 @@ export function ProfilePicker({ mode }: { mode: 'launch' | 'switch' }) {
             </Pressable>
           );
         })}
+        {adult && canAddProfile() && (
+          <Pressable
+            accessibilityLabel={t('profiles.add')}
+            accessibilityRole="button"
+            onPress={() => edit()}
+            style={styles.tile}
+          >
+            <View style={styles.add}>
+              <Icon name="plus" size={30} />
+            </View>
+            <Text style={styles.name}>Add profile</Text>
+          </Pressable>
+        )}
+        {adult && current && (
+          <View style={styles.edit}>
+            <Button label="Edit profile" onPress={() => edit(current)} />
+          </View>
+        )}
       </ScrollView>
       {hidden > 0 ? (
         <Text style={styles.note}>{t('profiles.hidden', { count: hidden })}</Text>
@@ -148,6 +197,8 @@ export function ProfilePicker({ mode }: { mode: 'launch' | 'switch' }) {
         <Button label={t('common.cancel')} kind="quiet" onPress={goBack} style={styles.cancel} />
       ) : null}
       <PinPad
+        key={asking?.id ?? 'closed'}
+        profile={asking ?? undefined}
         visible={asking !== null}
         title={asking ? t('phone.pinFor', { name: asking.name }) : ''}
         {...(message ? { message } : {})}
@@ -173,7 +224,53 @@ export function ProfilePicker({ mode }: { mode: 'launch' | 'switch' }) {
 }
 
 const styles = StyleSheet.create({
-  selected: { backgroundColor: colors.selected, borderColor: colors.prismTop },
+  selected: {
+    position: 'absolute',
+    left: -8,
+    top: -8,
+    width: 116,
+    height: 116,
+    borderRadius: 35,
+    borderWidth: 3,
+    borderColor: colors.prismTop,
+  },
+  top: {
+    position: 'absolute',
+    left: 19,
+    right: 19,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  manage: {
+    minHeight: 38,
+    paddingHorizontal: 13,
+    backgroundColor: colors.surface2,
+    borderRadius: 20,
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 7,
+  },
+  tag: { ...type.meta, color: colors.text },
+  back: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: colors.surface2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  add: {
+    height: 100,
+    width: 100,
+    backgroundColor: colors.surface2,
+    borderColor: colors.line,
+    borderWidth: 3,
+    borderRadius: 27,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  edit: { width: '100%', alignItems: 'center', marginTop: 20 },
   screen: { flex: 1, backgroundColor: colors.bg },
   title: {
     ...type.display,
@@ -203,7 +300,7 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.7 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  name: { ...type.label, color: colors.text, maxWidth: 100 },
+  name: { ...type.label, fontSize: 17, lineHeight: 22, color: colors.text, maxWidth: 100 },
   kids: { ...type.small, color: colors.prismTop, fontWeight: '700' },
   note: { ...type.small, color: colors.textMuted, textAlign: 'center', padding: space.l },
   cancel: { alignSelf: 'center', marginBottom: space.xxl },

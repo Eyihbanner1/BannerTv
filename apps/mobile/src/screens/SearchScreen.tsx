@@ -1,9 +1,11 @@
 import { useWindowDimensions } from 'react-native';
+import { Sheet, SheetOption } from '../ui/Sheet';
 import { PageCover } from '../ui/ScreenHeader';
 import { Masthead } from '../ui/Masthead';
 import { PageGlow } from '../ui/PageGlow';
 import {
   type CatalogSource,
+  topResults,
   type DiscoverSource,
   canPersonalizeCatalog,
   discoverSources,
@@ -19,6 +21,7 @@ import { describeAddonError, typeLabel } from '@tv/data/describe';
 import { isKidsProfile } from '@tv/data/profiles';
 import { loadRecentSearches, recentSearches } from '@tv/data/search';
 import {
+  isSearchTitle,
   plannedCatalog,
   plannedQuery,
   plannedTitle,
@@ -45,7 +48,12 @@ import { openCatalog, openTitle } from '../nav/routes';
 import { reportTyping } from '../runtime/whereabouts';
 import { takeSearchRequests } from '../data/search-request';
 import { phone } from '@brand/tokens/design';
-import { AskSportsAddons, SportsResults } from './sports/SportsResults';
+import { BestMatch, PeoplePanel, RegionalPanel, SportsPanel } from './SearchPanels';
+import { ServicePicker } from './ServicePicker';
+import { useSearchTmdbOn } from '@tv/data/tmdb';
+import { useWatchTaste } from '@tv/data/watch-taste';
+import { serviceStatus } from '@tv/data/api';
+import { type Platform, useReleaseSettings } from '@tv/data/releases';
 import { Artwork } from '../ui/Artwork';
 import { Button } from '../ui/Button';
 import { Chip } from '../ui/Chip';
@@ -57,7 +65,7 @@ import { phoneArt } from '../ui/Tile';
 import { TmdbLogo } from '../ui/TmdbLogo';
 import { colors, gutter, radius, space, touch, type } from '../ui/theme';
 
-const TYPING_PAUSE_MS = 500;
+const TYPING_PAUSE_MS = 350;
 /** Results shown per section before "See all". */
 const FIRST_RESULTS = 6;
 /** Titles a row for what the words mean shows at most, as Home's rows. */
@@ -69,9 +77,10 @@ const TMDB_TAG = <TmdbLogo />;
 const NO_SOURCES: readonly CatalogSource[] = [];
 const NO_DISCOVER: readonly DiscoverSource[] = [];
 
-type Kind = 'all' | 'movie' | 'series';
+type Kind = 'all' | 'movie' | 'series' | 'people' | 'sports';
 const KINDS: readonly Kind[] = ['all', 'movie', 'series'];
 type Items = readonly MetaPreview[];
+type Summary = { term: string; kind: Kind; movie: number; series: number; art?: string };
 
 /** Whether the kind chip keeps things of this type. */
 const keeps = (kind: Kind, type: string) => kind === 'all' || type === kind;
@@ -390,29 +399,17 @@ type Section =
   | { key: string; kind: 'planned'; index: number }
   | { key: string; kind: 'fold' }
   | { key: string; kind: 'addon'; index: number }
-  | { key: string; kind: 'sports' };
+  | { key: string; kind: 'suggestions' };
 
-/** What the Sports group has said: undefined until it has looked through BannerTV's lists. */
-type SportsContent = { found: boolean; listed: boolean | undefined };
-const NO_SPORTS: SportsContent = { found: false, listed: undefined };
-
-/**
- * The results for a term, top to bottom: suggestions, TMDB's rows for who or what the words name
- * ("With Tom Hanks"), Top results, Sports, rows for what the words mean ("Stand-up comedy
- * films", "Comedy films"), then each addon's own results, folded under Top results. When the
- * words were read only by forgiving a typo, the addons' results come before the understood rows.
- * Sports comes after Top results (or the addons' own results, when they stand in for it), so a
- * film's results lead; with no titles found it may lead itself. When nothing in BannerTV's copy
- * of the sports lists matches, it waits at the end, by a quiet "Search sports addons".
- * The kind chip narrows what is asked: `sources` holds only its type's catalogs, and only the
- * understood rows of its type are asked.
- */
+/** Put the best match and ranked titles first. Keep every catalogue and its retry actions. */
 function Results({
   term,
   text,
   kind,
   sources,
-  sportsSources,
+  services,
+  country,
+  onSummary,
   discover,
   onPick,
 }: {
@@ -421,16 +418,27 @@ function Results({
   text: string;
   kind: Kind;
   sources: readonly CatalogSource[];
-  /** With sport installed: the Sports group's own searches, or null without sport. */
-  sportsSources: readonly CatalogSource[] | null;
+  services: Platform[];
+  country: string;
+  onSummary: (summary: Summary) => void;
   /** Catalogs that can answer what the words mean. */
   discover: readonly DiscoverSource[];
   /** A spelling or genre from the help: search for it instead. */
   onPick: (text: string) => void;
 }) {
   const { t } = useTranslation();
-  const smart = useSmartSearch(term, sources, discover);
-  const { queries, states, results, failed, top, plannedLast } = smart;
+  const live = useWatchTaste(true);
+  // A query keeps its initial ordering while opening a title and coming back.
+  const [taste] = useState(live);
+  const smart = useSmartSearch(term, sources, discover, taste);
+  const { queries, states, failed, top, plannedLast } = smart;
+  const results = useMemo(
+    () =>
+      kind === 'all'
+        ? smart.results
+        : smart.results.map((group) => group?.filter((item) => keeps(kind, item.type)) ?? null),
+    [smart.results, kind],
+  );
   // The understood rows the kind chip keeps.
   const planned = useMemo(
     () => smart.planned.filter((row) => keeps(kind, row.type)),
@@ -454,19 +462,28 @@ function Results({
     [remote, smart.named],
   );
   const remoteStates = useQueryStates(useMemo(() => remote.map((row) => row.query), [remote]));
+  const eligible = useMemo(
+    () =>
+      results.map((items, i) =>
+        sources[i]?.addon.manifest.behaviorHints.adult
+          ? []
+          : (items ?? []).filter(
+              (item) => isSearchTitle(item) && (item.type === 'movie' || item.type === 'series'),
+            ),
+      ),
+    [results, sources],
+  );
   const suggestions = useMemo(
-    () => searchSuggestions(text, smart.multi, MAX_SUGGESTIONS),
-    [text, smart.multi],
+    () =>
+      searchSuggestions(
+        text,
+        smart.multi,
+        MAX_SUGGESTIONS,
+        taste,
+        eligible.flatMap((group) => group.slice(0, 12)),
+      ),
+    [text, smart.multi, taste, eligible],
   );
-  const [sports, setSports] = useState<SportsContent>(NO_SPORTS);
-  const onSportsContent = useCallback(
-    (found: boolean, listed: boolean) =>
-      setSports((was) => (was.found === found && was.listed === listed ? was : { found, listed })),
-    [],
-  );
-  // The sports addons' own searches, asked from either place "Search sports addons" shows.
-  const [sportsAsked, setSportsAsked] = useState(false);
-  const askSports = useCallback(() => setSportsAsked(true), []);
   const [unfolded, setUnfolded] = useState(false);
 
   // Two catalogs of one addon and type need the catalog name to tell them apart.
@@ -509,6 +526,12 @@ function Results({
     () => (top.status === 'shown' ? top.items.filter((item) => keeps(kind, item.type)) : []),
     [top, kind],
   );
+  const best = useMemo(() => {
+    const first = topItems[0];
+    return first && eligible.some((group) => group.includes(first))
+      ? first
+      : topResults(smart.understanding, eligible, { taste }, 1)[0];
+  }, [topItems, eligible, smart.understanding, taste]);
   const open = useCallback(
     (item: MetaPreview) => {
       recentSearches.add(term);
@@ -517,6 +540,24 @@ function Results({
     [term],
   );
 
+  useEffect(() => {
+    if (services.length) return;
+    const movies = new Set<string>(),
+      series = new Set<string>();
+    for (const group of [...results, ...remoteItems, ...plannedItems])
+      for (const item of group ?? []) {
+        if (item.type === 'movie') movies.add(item.id);
+        if (item.type === 'series') series.add(item.id);
+      }
+    const cover = best ?? plannedItems[0]?.[0] ?? remoteItems[0]?.[0];
+    onSummary({
+      term,
+      kind,
+      movie: movies.size,
+      series: series.size,
+      art: cover?.background ?? cover?.poster,
+    });
+  }, [term, kind, services.length, onSummary, results, plannedItems, remoteItems, best]);
   const rowFailed = (index: number) => {
     const state = plannedStates[index];
     return state !== undefined && state.status === 'error' && state.data === undefined;
@@ -530,7 +571,7 @@ function Results({
     plannedItems.some((items) => (items?.length ?? 0) > 0) ||
     remoteItems.some((items) => (items?.length ?? 0) > 0);
   // Only while the group is there: it says nothing as it goes.
-  const found = searchFound || plannedFound || (sportsSources !== null && sports.found);
+  const found = searchFound || plannedFound;
   const done =
     smart.settled &&
     results.every((items) => items != null) &&
@@ -565,16 +606,23 @@ function Results({
   const addonFailed = someFailed || planned.some((_, index) => rowFailed(index));
   const canRetry = addonFailed || multiFailed || remote.some((_, index) => remoteFailed(index));
 
+  if (services.length)
+    return (
+      <RegionalPanel
+        term={term}
+        smart={smart}
+        kind={kind}
+        sources={sources}
+        services={services}
+        country={country}
+      />
+    );
   const sections: Section[] = [];
   // A TMDB row only adds to what the addons found: it goes quietly when it has nothing.
   const fromTmdb = (index: number) => {
     const items = remoteItems[index];
     return !remoteFailed(index) && !(items && items.length === 0);
   };
-  for (let index = 0; index < namedCount; index++) {
-    if (fromTmdb(index))
-      sections.push({ key: `remote-${remote[index]!.key}`, kind: 'remote', index });
-  }
   // Until Top results is decided, the addons' sections wait behind the fold, so the list
   // only grows: they never fold away under the finger. With every addon failed it waits on,
   // for Try again, so there is nothing to wait for.
@@ -583,7 +631,11 @@ function Results({
     sections.push({ key: 'waiting', kind: 'waiting' });
   }
   if (topItems.length > 0) sections.push({ key: 'top', kind: 'top', items: topItems });
-  const afterTop = sections.length;
+  if (suggestions.length) sections.push({ key: 'suggestions', kind: 'suggestions' });
+  for (let index = 0; index < namedCount; index++) {
+    if (fromTmdb(index))
+      sections.push({ key: 'remote-' + remote[index]!.key, kind: 'remote', index });
+  }
   const understood: Section[] = [];
   for (let index = namedCount; index < remote.length; index++) {
     if (fromTmdb(index)) {
@@ -611,18 +663,6 @@ function Results({
   if (addons.length > 0 && behindFold) folded.push({ key: 'fold', kind: 'fold' });
   if (!behindFold || unfolded) folded.push(...addons);
   sections.push(...(plannedLast ? folded.concat(understood) : understood.concat(folded)));
-  if (sportsSources) {
-    // Sports follows the titles the words found, so "Ava" leads with the film, not a night's
-    // fixtures: after Top results (or its place while it is decided), or after the addons' own
-    // results where they stand in for it (one catalog asked, as with Films). With no titles it
-    // leads. With no match in the lists it comes at the end, by "Search sports addons", and
-    // shows what they find once asked. One key wherever it goes, so moving keeps what it has.
-    const sportsSection: Section = { key: 'sports', kind: 'sports' };
-    const last = sports.listed === false || (!behindFold && addons.length > 0);
-    if (last) sections.push(sportsSection);
-    else sections.splice(afterTop, 0, sportsSection);
-  }
-
   const renderItem = ({ item: section }: { item: Section }) => {
     switch (section.kind) {
       case 'waiting':
@@ -666,16 +706,8 @@ function Results({
             onPress={open}
           />
         );
-      case 'sports':
-        return sportsSources ? (
-          <SportsResults
-            term={term}
-            sources={sportsSources}
-            asked={sportsAsked}
-            onAsk={askSports}
-            onContent={onSportsContent}
-          />
-        ) : null;
+      case 'suggestions':
+        return <Suggestions items={suggestions} onPick={onPick} />;
     }
   };
 
@@ -706,26 +738,15 @@ function Results({
       />
     );
   }
-  // The lists hold no match: the sports addons can still be asked, quietly, after the rest.
-  const askAtEnd =
-    sportsSources !== null && sportsSources.length > 0 && sports.listed === false && !sportsAsked;
-
   return (
     <FlatList
       data={sections}
       keyExtractor={(section) => section.key}
       renderItem={renderItem}
-      ListHeaderComponent={<Suggestions items={suggestions} onPick={onPick} />}
-      ListFooterComponent={
-        askAtEnd ? (
-          <>
-            {footer}
-            <AskSportsAddons onPress={askSports} />
-          </>
-        ) : (
-          footer
-        )
+      ListHeaderComponent={
+        best ? <BestMatch key={best.type + best.id} item={best} term={term} /> : undefined
       }
+      ListFooterComponent={footer}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ paddingBottom: space.xxl }}
     />
@@ -737,7 +758,11 @@ function BrowseShelf({ source }: { source: DiscoverSource }) {
   const active = useIsFocused();
   const { state } = useDiscoverPage(source, undefined, null, active);
   const items = useMemo(
-    () => state.items.slice(0, 10).map((item) => ({ item, key: item.type + '-' + item.id })),
+    () =>
+      state.items
+        .filter(isSearchTitle)
+        .slice(0, 10)
+        .map((item) => ({ item, key: item.type + '-' + item.id })),
     [state.items],
   );
   return items.length ? (
@@ -753,11 +778,38 @@ function BrowseShelf({ source }: { source: DiscoverSource }) {
 export function SearchScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const [overview, showOverview] = useState(false);
   const [text, setText] = useState('');
-  const [kind, setKind] = useState<Kind>('all');
+  const [summary, report] = useState<Summary>();
+  const onSummary = useCallback(
+    (next: Summary) =>
+      report((old) =>
+        old &&
+        old.term === next.term &&
+        old.kind === next.kind &&
+        old.movie === next.movie &&
+        old.series === next.series &&
+        old.art === next.art
+          ? old
+          : next,
+      ),
+    [],
+  );
+  const [selection, select] = useState<Kind>('all');
+  const [chosen, choose] = useState<Platform[]>([]);
+  const canFindPeople = useSearchTmdbOn() && !isKidsProfile();
+  const lookup = useSyncExternalStore(
+    serviceStatus.subscribe,
+    () => serviceStatus.get().availability === true,
+  );
+  const { country, loaded } = useReleaseSettings();
+  const setKind = (value: Kind) => {
+    if (value === 'sports' || value === 'people') choose([]);
+    select(value);
+  };
   const [term, setTerm] = useState('');
-  const { height: available } = useWindowDimensions();
-  const resultsCover = !!term && available >= 760;
+  const { height: available, fontScale } = useWindowDimensions();
+  const resultsCover = !!term && available >= 760 && fontScale <= 1.15;
   const collection = useSyncExternalStore(addonCollection.subscribe, addonCollection.get);
   const sports = useSyncExternalStore(sportsState.subscribe, sportsState.get);
   const recent = useSyncExternalStore(recentSearches.subscribe, recentSearches.get);
@@ -787,6 +839,18 @@ export function SearchScreen() {
       (source) => !leaveOut?.(source.addon, source.catalog),
     );
   }, [ready, collection.addons, sports.homeLeaveOut]);
+  const kind =
+    (selection === 'people' && !canFindPeople) || (selection === 'sports' && !sportsSources)
+      ? 'all'
+      : selection;
+  const canFilter = canFindPeople && lookup && loaded && kind !== 'sports' && kind !== 'people';
+  const services = canFilter ? chosen : [];
+  const current =
+    summary?.term === term && summary.kind === kind && !services.length ? summary : undefined;
+  const kinds = KINDS.slice();
+  if (term && canFindPeople) kinds.push('people');
+  if (term && sportsSources) kinds.push('sports');
+  const picker = term && canFilter ? <ServicePicker services={services} onApply={choose} /> : null;
   // The kind chip narrows what is asked, as it always has.
   const shownSources = useMemo(
     () => (kind === 'all' ? sources : sources.filter((source) => source.catalog.type === kind)),
@@ -797,11 +861,15 @@ export function SearchScreen() {
     setTerm(termOf(next));
   }, []);
   const kindLabel = (value: Kind) =>
-    value === 'all'
-      ? t('library.all')
-      : value === 'movie'
-        ? t('library.films')
-        : t('library.series');
+    value === 'people'
+      ? 'People'
+      : value === 'sports'
+        ? t('sports.title')
+        : value === 'all'
+          ? t('library.all')
+          : value === 'movie'
+            ? t('library.films')
+            : t('library.series');
 
   useEffect(() => {
     loadRecentSearches();
@@ -811,13 +879,24 @@ export function SearchScreen() {
     () =>
       takeSearchRequests((next) => {
         setText(next);
-        setKind('all');
+        select('all');
+        choose([]);
         setTerm(termOf(next));
       }),
     [],
   );
   useEffect(() => {
-    const timer = setTimeout(() => setTerm(termOf(text)), TYPING_PAUSE_MS);
+    const next = termOf(text);
+    const timer = setTimeout(
+      () => {
+        setTerm(next);
+        if (!next) {
+          select('all');
+          choose([]);
+        }
+      },
+      next ? TYPING_PAUSE_MS : 0,
+    );
     return () => clearTimeout(timer);
   }, [text]);
 
@@ -833,10 +912,36 @@ export function SearchScreen() {
       ]}
     >
       <PageGlow />
-      <Masthead search={false} />
+      <Masthead search={false} action={{ label: 'Results', onPress: () => showOverview(true) }} />
+      {overview && (
+        <Sheet visible title="Search results" onClose={() => showOverview(false)}>
+          {kinds.map((value) => {
+            const n = value === 'movie' || value === 'series' ? current?.[value] : undefined;
+            return (
+              <SheetOption
+                key={value}
+                label={value === 'all' ? t('search.topResults') : kindLabel(value)}
+                detail={
+                  value === 'all'
+                    ? term
+                    : n === undefined
+                      ? undefined
+                      : n + (n === 1 ? ' result' : ' results')
+                }
+                selected={kind === value}
+                inlineDetail
+                onPress={() => {
+                  setKind(value);
+                  showOverview(false);
+                }}
+              />
+            );
+          })}
+        </Sheet>
+      )}
       {resultsCover ? (
         <View style={{ marginHorizontal: 17, marginBottom: 17 }}>
-          <PageCover title="Search results" category="Home & discovery" />
+          <PageCover title="Search results" category="Home & discovery" src={current?.art} />
         </View>
       ) : (
         <Text style={styles.title} accessibilityRole="header">
@@ -882,34 +987,70 @@ export function SearchScreen() {
       </View>
       {resultsCover ? (
         <View style={styles.shortcuts}>
-          {KINDS.map((value) => (
-            <Pressable
-              key={value}
-              testID={'search-kind-' + value}
-              accessibilityLabel={kindLabel(value)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: kind === value }}
-              onPress={() => setKind(value)}
-              style={({ pressed }) => [
-                styles.shortcut,
-                kind === value && styles.selected,
-                pressed && styles.pressed,
-              ]}
-            >
-              <OutlineIcon name="search" color={colors.prismTop} size={17} />
-              <Text numberOfLines={1} style={styles.shortcutName}>
-                {value === 'all' ? t('search.topResults') + ' · ' + term : kindLabel(value)}
-              </Text>
-            </Pressable>
-          ))}
+          {KINDS.map((value) => {
+            const count = value === 'movie' || value === 'series' ? current?.[value] : undefined;
+            const detail =
+              value === 'all'
+                ? term
+                : count
+                  ? String(count) + (count === 1 ? ' result' : ' results')
+                  : '';
+            return (
+              <Pressable
+                key={value}
+                testID={'search-kind-' + value}
+                accessibilityLabel={kindLabel(value)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: kind === value }}
+                onPress={() => setKind(value)}
+                style={({ pressed }) => [
+                  styles.shortcut,
+                  kind === value && styles.selected,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <OutlineIcon
+                  name={value === 'all' ? 'sparkles' : value === 'movie' ? 'info' : 'chevron'}
+                  color={colors.prismTop}
+                  size={17}
+                />
+                <Text numberOfLines={1} style={styles.shortcutName}>
+                  {value === 'all' ? t('search.topResults') : kindLabel(value)}
+                </Text>
+                {!!detail && (
+                  <Text numberOfLines={1} style={styles.count}>
+                    {detail}
+                  </Text>
+                )}
+                {value === 'movie' && (
+                  <OutlineIcon name="chevron" color={colors.prismTop} size={14} />
+                )}
+              </Pressable>
+            );
+          })}
+          {(canFindPeople || sportsSources || picker) && (
+            <ChipRow inset={0} keyboardShouldPersistTaps="handled">
+              {canFindPeople && (
+                <Chip label="People" on={kind === 'people'} onPress={() => setKind('people')} />
+              )}
+              {!!sportsSources && (
+                <Chip
+                  label={t('sports.title')}
+                  on={kind === 'sports'}
+                  onPress={() => setKind('sports')}
+                />
+              )}
+              {picker}
+            </ChipRow>
+          )}
         </View>
       ) : (
         <ChipRow
           style={styles.chips}
-          selected={KINDS.indexOf(kind)}
+          selected={kinds.indexOf(kind)}
           keyboardShouldPersistTaps="handled"
         >
-          {KINDS.map((value) => (
+          {kinds.map((value) => (
             <Chip
               key={value}
               label={kindLabel(value)}
@@ -917,18 +1058,25 @@ export function SearchScreen() {
               onPress={() => setKind(value)}
             />
           ))}
+          {picker}
         </ChipRow>
       )}
       {!ready ? null : sources.length === 0 && !sportsSources ? (
         <Message lead={t('search.noAddons')} />
+      ) : term && kind === 'sports' && sportsSources ? (
+        <SportsPanel key={term} term={term} sources={sportsSources} />
+      ) : term && kind === 'people' ? (
+        <PeoplePanel key={term} term={term} />
       ) : term ? (
         <Results
-          key={term}
+          key={JSON.stringify([term, kind, country, services])}
           term={term}
           text={text}
           kind={kind}
           sources={shownSources}
-          sportsSources={sportsSources}
+          services={services}
+          onSummary={onSummary}
+          country={country}
           discover={discover}
           onPick={pick}
         />
@@ -1009,6 +1157,7 @@ const styles = StyleSheet.create({
   },
   coverQuery: { position: 'absolute', left: 13, right: 13, marginHorizontal: 17, minHeight: 48 },
   shortcuts: { marginHorizontal: 17, marginBottom: 7, gap: 7 },
+  count: { ...type.meta, color: colors.prismTop, fontWeight: '700', maxWidth: '55%' },
   shortcut: {
     minHeight: 54,
     flexDirection: 'row',
@@ -1019,7 +1168,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface1,
   },
   shortcutName: { ...type.label, flex: 1, color: colors.text },
-  selected: { backgroundColor: colors.control },
+  selected: { backgroundColor: '#38294f' },
   input: { flex: 1, ...type.body, fontSize: 16, fontWeight: '600', color: colors.text },
   clearText: {
     width: touch.min,
@@ -1071,8 +1220,8 @@ const styles = StyleSheet.create({
   meantText: { ...type.label, fontSize: 16, color: colors.accent },
   genres: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s },
   small: { ...type.small, color: colors.textSubtle },
-  recent: { padding: gutter, gap: space.xs },
-  heading: { ...type.heading, color: colors.prismTop, marginBottom: space.s },
+  recent: { paddingHorizontal: gutter, paddingTop: space.s, gap: space.xs },
+  heading: { ...type.meta, color: colors.prismTop },
   pills: { gap: space.s, alignItems: 'center' },
   recentRow: {
     flexDirection: 'row',
@@ -1081,7 +1230,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface2,
     paddingHorizontal: space.m,
     borderRadius: 24,
-    minHeight: touch.min,
+    minHeight: touch.chip,
   },
   pressed: { opacity: 0.6 },
   recentText: { ...type.label, color: colors.text },

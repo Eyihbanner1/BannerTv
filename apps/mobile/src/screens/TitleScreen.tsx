@@ -293,11 +293,13 @@ const EpisodeRow = memo(function EpisodeRow({
 
 export function TitleScreen({
   type: titleType,
+  showList = false,
   id,
   preview,
 }: {
   type: string;
   id: string;
+  showList?: boolean;
   preview?: MetaPreview;
 }) {
   const { t } = useTranslation();
@@ -373,7 +375,7 @@ export function TitleScreen({
   const seasonExtras = useQuery(seasonQuery).data;
   // The episode long-pressed, while its sheet shows what marking it offers.
   const [tools, showTools] = useState(false);
-  const [episodes, showEpisodes] = useState(false);
+  const [episodes, showEpisodes] = useState(showList);
   const [rating, showRating] = useState(false);
   const [held, setHeld] = useState<Video | null>(null);
   const [handoff, setHandoff] = useState<WatchHandoff | null>(null);

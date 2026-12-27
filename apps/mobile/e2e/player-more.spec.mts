@@ -75,6 +75,24 @@ test('landscape shortcuts use the same speed, quality and streams as More on a s
   const pause = page.getByRole('button', { name: 'Pause', exact: true });
   if (!(await pause.isVisible())) await page.mouse.click(422, 100);
   await pause.click();
+  await page.getByRole('button', { name: 'Mute', exact: true }).click();
+  await expect
+    .poll(() =>
+      page
+        .locator('video')
+        .first()
+        .evaluate((el) => el.muted),
+    )
+    .toBe(true);
+  await page.getByRole('button', { name: 'Unmute', exact: true }).click();
+  await expect
+    .poll(() =>
+      page
+        .locator('video')
+        .first()
+        .evaluate((el) => el.muted),
+    )
+    .toBe(false);
   const speed = page.getByRole('button', { name: /^Speed, 1/ });
   const quality = page.getByRole('button', { name: /^Quality, 1080p/ });
   const streams = page.getByRole('button', { name: 'Streams', exact: true });

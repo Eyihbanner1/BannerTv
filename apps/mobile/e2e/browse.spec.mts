@@ -219,6 +219,27 @@ test('Discover filters services and keeps a reminder in My upcoming', async ({ p
   await openApp(page);
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await button('Discover').click();
+  await button('Catalogue').click();
+  await expect(button('Movies')).toBeVisible();
+  await button('Back').click();
+  await button('All services').click();
+  await button('Netflix').click();
+  await button('Prime Video').click();
+  await page.getByRole('button', { name: /^Apply/ }).click();
+  await expect(button('Mountain Sky, Netflix +1')).toBeVisible();
+  await button('Drama').click();
+  await expect
+    .poll(() =>
+      calls.some(
+        (url) =>
+          url.searchParams.get('services') === 'netflix,prime' &&
+          url.searchParams.get('genre') === 'drama',
+      ),
+    )
+    .toBe(true);
+  await button('2 services').click();
+  await button('All services').click();
+  await expect(button('Mountain Sky, Netflix +1')).toHaveCount(0);
   await button('Streaming').click();
   await button('Netflix').click();
   await expect(button('Original networks')).toBeVisible();
