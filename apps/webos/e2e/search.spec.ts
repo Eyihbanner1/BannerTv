@@ -302,7 +302,7 @@ test('Top results puts the best match from every addon first, once', async ({ pa
   await page.keyboard.type('sintel');
 
   const top = page.locator('[data-row-key="search-res-top"]');
-  await expect(top.locator('h2')).toHaveText('Top results');
+  await expect(top.locator('h2')).toHaveText('Top results2 titles');
   // Above the addons' own rows, which stay.
   await expect(page.locator(`[data-row-key="${MOVIE_RESULTS}"]`)).toBeVisible();
   await expect(page.locator('[data-row-key="search-res-0-series-top"]')).toBeVisible();
@@ -461,7 +461,18 @@ test('suggestions offer people TMDB knows, and a person’s name gives a row of 
     page.locator('[data-focus-key^="search-suggest-"]').nth(index);
   await expect(suggestion(0)).toHaveText('Tom Hanks');
   await expect(suggestion(1)).toHaveText('Tom Hardy');
-  await expect(suggestion(2)).toHaveText('Tomb Raider (2018)');
+  const more = page.locator('[data-focus-key="search-more-suggestions"]');
+  await expect(more).toHaveText('+1');
+  await press(page, 'ArrowDown', 'search-suggest-tomhank');
+  await press(page, 'ArrowRight', 'search-suggest-tomhardy');
+  await press(page, 'ArrowRight', 'search-more-suggestions');
+  await press(page, 'Enter', 'search-options-0');
+  await expect(page.locator('[data-focus-key="search-options-0"]')).toHaveText(
+    'Tomb Raider (2018)',
+  );
+  await pressBack(page);
+  await expectFocus(page, 'search-more-suggestions');
+  await press(page, 'ArrowUp', FIELD);
   // Two words a few letters short of a name are not that person yet.
   await expect(page.locator('[data-row-key^="search-res-t-tmdb-person"]')).toHaveCount(0);
 

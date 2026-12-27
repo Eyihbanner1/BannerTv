@@ -98,6 +98,8 @@ interface RowProps {
    */
   visible?: number;
   badgeAt?: (index: number) => string | undefined;
+  /** Labelled compact posters keep a window of visible titles on screen. */
+  posterInfo?: (item: MetaPreview) => string;
   /** Per item, in the same order: a progress bar and a short note on the tile. */
   extras?: ReadonlyArray<TileExtra | undefined>;
   /**
@@ -108,9 +110,9 @@ interface RowProps {
 }
 
 /**
- * A horizontal row of tiles. With the remote's arrows the focused tile always
- * sits at the same anchor on the left and the row slides under it, so the eye
- * stays still. With the pointer the row holds still and arrows at its edges
+ * Most rows slide under a fixed left anchor. Labelled Search posters move
+ * focus across the visible titles before the row scrolls.
+ * With the pointer the row holds still and arrows at its edges
  * page through it. Only tiles near the view are drawn, which keeps poster
  * decoding and memory down on 2020 TVs.
  */
@@ -139,7 +141,9 @@ export const Row = memo(function Row(props: RowProps) {
   const count = items ? items.length + (seeAll ? 1 : 0) : visible;
   const [scrolled, setAnchor] = useState(() => recallScroll(focusKey));
   // A row that loaded fewer titles than it showed placeholders keeps focus on a real one.
-  const anchor = Math.min(scrolled, Math.max(0, count - 1));
+  // In a compact Search shelf, cross the visible posters before sliding.
+  const windowSize = props.posterInfo ? visible : 1;
+  const anchor = Math.min(scrolled, Math.max(0, count - windowSize));
   const focusAfterPaging = useRef<number | null>(null);
   const first = Math.max(0, anchor - OVERSCAN);
   const last = Math.min(count, anchor + visible + OVERSCAN + 1);
@@ -200,12 +204,14 @@ export const Row = memo(function Row(props: RowProps) {
       rememberFocus(focusKey, `${focusKey}-tile-${index}`);
       // Against the remembered position, not the drawn one: a row that showed
       // fewer tiles than that keeps the tile focus landed on once it grows.
-      if (canSlide() && index !== current.scrolled) scrollTo(index);
+      const start = Math.max(0, index - windowSize + 1);
+      const next = Math.min(index, Math.max(start, current.anchor));
+      if (canSlide() && next !== current.scrolled) scrollTo(next);
       const item = current.items ? current.items[index] : undefined;
       notePosition(focusKey, index, current.first, current.last, current.items?.length ?? 0);
       if (ref.current) current.onItemFocus(item, ref.current);
     },
-    [focusKey, scrollTo, ref],
+    [focusKey, scrollTo, ref, windowSize],
   );
   // When the row's titles reach the page, for a TV trace.
   useLayoutEffect(() => {
@@ -289,6 +295,7 @@ export const Row = memo(function Row(props: RowProps) {
         loadingLabel={loadingLabel}
         left={index * step}
         badge={props.badgeAt?.(index)}
+        posterInfo={item && props.posterInfo?.(item)}
         extra={extras ? extras[index] : undefined}
         onTileFocus={onTileFocus}
         onTilePress={onTilePress}

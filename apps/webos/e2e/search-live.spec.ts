@@ -42,12 +42,18 @@ test('Search updates after two remote letters, holds focus and returns from the 
   await press(page, 'ArrowRight', movie);
   await pressBack(page);
   await expectFocus(page, 'search-key-F');
+  const rightmost = await page
+    .locator('[data-search-suggestions] [data-focus-key]')
+    .last()
+    .getAttribute('data-focus-key');
+  expect(rightmost).toBeTruthy();
+  await press(page, 'ArrowUp', rightmost!);
+  await press(page, 'ArrowDown', 'search-key-F');
+  await press(page, 'ArrowUp', rightmost!);
   await press(page, 'ArrowUp', 'search-field');
   await press(page, 'ArrowRight', 'search-filter-all');
   await press(page, 'ArrowDown', 'search-play');
-  await press(page, 'ArrowDown', 'search-suggest-feelgood');
   await press(page, 'ArrowDown', movie);
-  await press(page, 'ArrowUp', 'search-suggest-feelgood');
   await press(page, 'ArrowUp', 'search-play');
   await press(page, 'ArrowUp', 'search-filter-all');
   await press(page, 'ArrowLeft', 'search-key-F');
@@ -217,7 +223,6 @@ test('Search keeps exact matches ahead of partial ones, ignores stale responses,
   await press(page, 'ArrowDown', 'search-res-0-movie-top-tile-0');
   await press(page, 'ArrowLeft', 'search-key-F');
   await press(page, 'ArrowRight', 'search-res-0-movie-top-tile-0');
-  await press(page, 'ArrowUp', 'search-suggest-sintelagain');
   await press(page, 'ArrowUp', 'search-play');
   let allow!: () => void;
   const wait = new Promise<void>((resolve) => {
@@ -247,4 +252,116 @@ test('Search keeps exact matches ahead of partial ones, ignores stale responses,
   expect(player.streams).toEqual([]);
   await press(page, 'Enter', 'player-surface');
   await expect.poll(() => player.streams).toContain('movie/tt1727587-alt');
+});
+
+test('Cinematic title search keeps the four posters in place and the suggestions above the keypad', async ({
+  page,
+}) => {
+  const results = [
+    ['tt1160419', 'Dune', '2021', 'movie'],
+    ['tt15239678', 'Dune: Part Two', '2024', 'movie'],
+    ['tt10466872', 'Dune: Prophecy', '2024', 'series'],
+    ['tt0087182', 'Dune', '1984', 'movie'],
+    ['tt0142032', 'Frank Herbert’s Dune', '2000', 'series'],
+    ['tt0287839', 'Children of Dune', '2003', 'series'],
+  ].map(([id, name, releaseInfo, type]) => ({
+    id,
+    name,
+    releaseInfo,
+    type,
+    genres: ['Sci-Fi'],
+    background: 'https://images.metahub.space/background/medium/' + id + '/img',
+    poster: 'https://images.metahub.space/poster/medium/' + id + '/img',
+  }));
+  const headers = { 'Access-Control-Allow-Origin': '*' };
+  await mockAddons(page, {
+    catalogs: {
+      'movie/top/search=dune': (route) =>
+        route.fulfill({ headers, json: { metas: results.filter((m) => m.type === 'movie') } }),
+      'series/top/search=dune': (route) =>
+        route.fulfill({ headers, json: { metas: results.filter((m) => m.type === 'series') } }),
+    },
+  });
+  await open(page);
+  await type(page, 'dune');
+  const top = 'search-res-top-tile-',
+    movie = 'search-res-0-movie-top-tile-0',
+    series = 'search-res-0-series-top-tile-0';
+  const first = key(page, 'res-top-tile-0');
+  await expect(page.locator('[data-search-line=actions] img')).toBeVisible();
+  await expect(page.locator('[data-row-key=search-res-top] h2')).toContainText('6 titles');
+  await expect(first.locator('small')).toHaveText('2021 · Movie');
+  await expect(key(page, 'more-suggestions')).toHaveText('+2');
+  await expect(key(page, 'key-A')).toHaveCSS('height', '69px');
+  await page.evaluate(() => document.fonts.ready);
+  const box = await first.boundingBox();
+  expect(box).toEqual({ x: 840, y: 524, width: 220, height: 330 });
+  expect((await key(page, 'key-A').boundingBox())?.y).toBe(430);
+  const shortcut = page.locator('[data-search-suggestions] [data-focus-key]').first();
+  expect((await shortcut.boundingBox())?.y).toBeCloseTo(350.5, 0);
+  await press(page, 'ArrowRight', 'search-filter-all');
+  await press(page, 'ArrowDown', 'search-play');
+  await press(page, 'ArrowDown', top + '0');
+  for (let i = 1; i < 6; i++) {
+    await press(page, 'ArrowRight', top + i);
+    const tile = key(page, 'res-top-tile-' + i);
+    await expect.poll(async () => (await tile.boundingBox())?.x).toBe(840 + 245 * Math.min(i, 3));
+  }
+  await press(page, 'ArrowRight', top + '5');
+  await press(page, 'ArrowDown', movie);
+  await press(page, 'ArrowDown', series);
+  await press(page, 'ArrowDown', series);
+  await press(page, 'ArrowUp', movie);
+  await press(page, 'ArrowUp', top + '5');
+  await press(page, 'ArrowUp', 'search-play');
+  await press(page, 'ArrowUp', 'search-filter-all');
+  await press(page, 'ArrowLeft', 'search-field');
+  await press(page, 'ArrowDown', 'search-suggest-duneparttwo');
+  await press(page, 'ArrowRight', 'search-suggest-duneprophecy');
+  await press(page, 'ArrowRight', 'search-more-suggestions');
+  await press(page, 'ArrowRight', 'search-play');
+  await press(page, 'ArrowLeft', 'search-more-suggestions');
+  await press(page, 'Enter', 'search-options-0');
+  await press(page, 'ArrowDown', 'search-options-1');
+  await press(page, 'Enter', 'search-field');
+  await expect(page.locator('input[aria-label="Search"]')).toHaveValue('Children of Dune');
+});
+
+test('a mixed catalogue excludes fixtures from regular Search and keeps sports films', async ({
+  page,
+}) => {
+  const headers = { 'Access-Control-Allow-Origin': '*' };
+  await mockAddons(page, {
+    catalogs: {
+      'movie/top/search=match': (route) =>
+        route.fulfill({
+          headers,
+          json: {
+            metas: [
+              {
+                id: 'tt8100400',
+                name: 'Match',
+                type: 'movie',
+                homeTeam: 'Home',
+                awayTeam: 'Away',
+                eventStart: '2026-10-28T20:00:00Z',
+              },
+              {
+                id: 'tt8100401',
+                name: 'Match Day',
+                type: 'movie',
+                genres: ['Sport'],
+                releaseInfo: '2026',
+              },
+            ],
+          },
+        }),
+    },
+  });
+  await open(page);
+  await type(page, 'match');
+  await expect(key(page, 'res-0-movie-top-tile-0')).toHaveAccessibleName('Match Day, 2026');
+  await expect(key(page, 'res-0-movie-top-tile-1')).toHaveCount(0);
+  await expect(key(page, 'sports-addons')).toHaveCount(0);
+  await expect(page.locator('[data-search-line=actions] h2')).toHaveText('Match Day');
 });

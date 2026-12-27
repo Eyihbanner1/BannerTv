@@ -42,6 +42,7 @@ import { describeAddonError, typeLabel } from '../../data/describe';
 import { isKidsProfile } from '../../data/profiles';
 import { loadRecentSearches, recentSearches } from '../../data/search';
 import {
+  isSearchTitle,
   plannedCatalog,
   plannedQuery,
   plannedTitle,
@@ -61,7 +62,7 @@ import { type Platform, useReleaseSettings } from '../../data/releases';
 import { useSearchTmdbOn, searchService } from '../../data/tmdb';
 import { ServicePicker } from '../discover/ServicePicker';
 import { RegionalResults } from './RegionalResults';
-import { BestMatch } from './BestMatch';
+import { BestMatch, posterInfo } from './BestMatch';
 import { searchKeys, useSearchRemote } from './use-search-remote';
 import { useTitleEnrichment } from '../../data/title-enrichment';
 import { useWatchTaste } from '../../data/watch-taste';
@@ -86,8 +87,8 @@ const PLANNED_PREFIX = `${RESULT_PREFIX}u-`;
 const REMOTE_PREFIX = `${RESULT_PREFIX}t-`;
 /** What to search for, offered while typing: kept apart from the results' focus. */
 const SUGGEST_PREFIX = 'search-suggest-';
-const SUGGEST_SLOT = 'suggest';
-/** As many as fit across the TV on one line. */
+const MORE_SUGGESTIONS = 'search-more-suggestions';
+const VISIBLE_SUGGESTIONS = 2;
 const MAX_SUGGESTIONS = 4;
 // One element for every TMDB row, so a row is not drawn again for a new one.
 const TMDB_TAG = <TmdbLogo />;
@@ -137,7 +138,7 @@ interface ResultRowProps {
   error: Error | undefined;
   /** Every addon failed: one message says so instead of a row each. */
   hidden: boolean;
-  tag: string;
+  tag: string | undefined;
   onGone: (rowKey: string) => void;
   onItemFocus: (rowKey: string) => void;
   onItemPress: (item: MetaPreview) => void;
@@ -170,6 +171,7 @@ const ResultRow = memo(function ResultRow({
       title={typeLabel(t, catalog.type)}
       tag={tag}
       shape="poster"
+      posterInfo={posterInfo}
       visible={4}
       items={failed ? [] : items}
       error={failed ? describeAddonError(t, error, addon.manifest.name) : undefined}
@@ -235,6 +237,7 @@ const PlannedResultRow = memo(function PlannedResultRow({
       title={plannedTitle(t, row)}
       tag={row.source.addon.manifest.name}
       shape="poster"
+      posterInfo={posterInfo}
       visible={4}
       items={items}
       onItemFocus={onFocus}
@@ -296,6 +299,7 @@ const RemoteResultRow = memo(function RemoteResultRow({
       title={remoteTitle(t, row, state.data)}
       tag={TMDB_TAG}
       shape="poster"
+      posterInfo={posterInfo}
       visible={4}
       items={items}
       onItemFocus={onFocus}
@@ -307,48 +311,81 @@ const RemoteResultRow = memo(function RemoteResultRow({
 interface SuggestionsProps {
   items: readonly Suggestion[];
   onPick: (term: string) => void;
-  /** A suggestion took focus: the view goes back to the top, where they are. */
-  onFocus: () => void;
 }
 
-/** What to search for, while typing: recent searches, people, titles and genres. */
-function Suggestions({ items, onPick, onFocus }: SuggestionsProps) {
+/** Keep the choices next to the input, outside the vertically scrolling poster list. */
+function Suggestions({ items, onPick }: SuggestionsProps) {
   const { t } = useTranslation();
-  // Each suggestion keeps its focus key as others come in around it (TMDB answers after
-  // the phrases), so the one focused stays focused. When it goes, focus takes its place.
-  const keys = items.map((item) => item.key).join(' ');
+  const [menu, setMenu] = useState<readonly Suggestion[]>();
+  const choices = menu ?? items;
+  const shown = choices.slice(0, VISIBLE_SUGGESTIONS);
+  const extra = choices.length - shown.length;
+  const keys = shown.map((item) => SUGGEST_PREFIX + item.key);
+  if (extra) keys.push(MORE_SUGGESTIONS);
+  // Later responses may replace a chip. Keep focus on a visible choice.
   const before = useRef<readonly string[]>([]);
+  const destination = useRef(MORE_SUGGESTIONS);
   useLayoutEffect(() => {
-    const previous = before.current;
-    const now = keys === '' ? [] : keys.split(' ');
-    before.current = now;
     const focused = focusedKey();
-    if (focused.indexOf(SUGGEST_PREFIX) !== 0 || now.length === 0) return;
-    const key = focused.slice(SUGGEST_PREFIX.length);
-    if (now.indexOf(key) !== -1) return;
-    const at = Math.min(Math.max(previous.indexOf(key), 0), now.length - 1);
-    void setFocus(`${SUGGEST_PREFIX}${now[at]}`);
-  }, [keys]);
-  if (items.length === 0) return null;
+    const index = before.current.indexOf(focused);
+    before.current = keys;
+    if (index >= 0 && !keys.includes(focused))
+      void setFocus(keys[Math.min(index, keys.length - 1)] ?? SEARCH_FIELD);
+  });
+  if (!choices.length) return null;
   return (
     <div
-      data-search-line="body"
+      data-search-suggestions=""
       className={styles.suggestions}
       role="group"
       aria-label={t('search.suggestions')}
     >
-      {items.map((item) => (
-        <div key={item.key} className={styles.suggestion}>
-          <Button
-            focusKey={`${SUGGEST_PREFIX}${item.key}`}
-            label={item.label}
-            onFocus={onFocus}
-            onPress={() => onPick(item.query)}
-          >
-            <span className={styles.suggestionLabel}>{item.label}</span>
-          </Button>
-        </div>
+      {shown.map((item) => (
+        <Pressable
+          key={item.key}
+          focusKey={SUGGEST_PREFIX + item.key}
+          label={item.label}
+          className={styles.suggestion}
+          focusedClassName={styles.keyFocus}
+          onPress={() => onPick(item.query)}
+        >
+          {item.kind === 'title' ? item.query : item.label}
+        </Pressable>
       ))}
+      {extra > 0 && (
+        <Pressable
+          focusKey={MORE_SUGGESTIONS}
+          label={t('search.moreSuggestions', { count: extra })}
+          className={styles.moreSuggestions}
+          focusedClassName={styles.keyFocus}
+          onPress={() => {
+            destination.current = MORE_SUGGESTIONS;
+            setMenu(items);
+          }}
+        >
+          +{extra}
+        </Pressable>
+      )}
+      {menu && (
+        <Menu
+          focusKey="search-options"
+          title={t('search.suggestions')}
+          options={menu
+            .slice(VISIBLE_SUGGESTIONS)
+            .map((item) => ({ value: item.query, label: item.label }))}
+          selected={undefined}
+          returnFocusKey={() => destination.current}
+          onClose={() => {
+            if (items.length <= VISIBLE_SUGGESTIONS) destination.current = SEARCH_FIELD;
+            setMenu(undefined);
+          }}
+          onSelect={(query) => {
+            destination.current = SEARCH_FIELD;
+            setMenu(undefined);
+            onPick(query);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -436,19 +473,11 @@ interface ResultsProps {
   sources: readonly CatalogSource[];
   /** Catalogs that can answer what the words mean. */
   discover: readonly DiscoverSource[];
-  /** With sport installed: the Sports group's searches, or null without sport. */
-  sportsSources: readonly CatalogSource[] | null;
   /** A spelling or genre from the help: search for it instead. */
   onPick: (term: string) => void;
 }
 
-/**
- * Search results, top to bottom: Sports, suggestions, TMDB's rows for who or
- * what the words name ("With Tom Hanks"), Top results across the addons,
- * rows for what the words mean ("Stand-up comedy films", "Comedy films"),
- * then each addon's own results. When the words were read only by forgiving
- * a typo, the addons' rows come before the understood ones.
- */
+/** The best match and ranked titles precede related rows. Sports has its own filter. */
 function Results({
   kind,
   services,
@@ -459,7 +488,6 @@ function Results({
   text,
   sources,
   discover,
-  sportsSources,
   onPick,
 }: ResultsProps) {
   const { t } = useTranslation();
@@ -495,6 +523,9 @@ function Results({
     const items = smart.top.items.filter((item) => keeps(item.type));
     return items.length ? { status: 'shown' as const, items } : { status: 'none' as const };
   }, [smart.top, kind, keeps]);
+  // Direct matches stay together below Top results. Keep genre and related rows
+  // ahead of individual sources when the query describes a category instead.
+  const addonsFirst = top.status === 'shown' || plannedLast;
   const candidates = useMemo(() => {
     const pool: MetaPreview[] = [];
     results.forEach((group, i) => {
@@ -519,7 +550,6 @@ function Results({
     () => searchSuggestions(text, smart.multi, MAX_SUGGESTIONS, taste, candidates),
     [text, smart.multi, taste, candidates],
   );
-  const firstSuggestion = suggestions[0]?.key;
   // The combined row takes care of deduplication and ranking when sources overlap.
   // Even a single source gets a best match. Never promote sport or adult sources.
   const best = useMemo(() => {
@@ -539,7 +569,6 @@ function Results({
       ? held
       : best;
   const [counts, setCounts] = useState<Readonly<Record<string, number>>>({});
-  const [sportsContent, setSportsContent] = useState(false);
   const trackRef = useRef<HTMLDivElement>(null);
   // A row that went while focused, to hand focus on from once the rows have drawn again.
   const handOff = useRef<string | undefined>(undefined);
@@ -548,6 +577,12 @@ function Results({
   const tags = useMemo(
     () =>
       sources.map((source) => {
+        // A single source per type needs no additional tag beneath Top results.
+        if (
+          top.status === 'shown' &&
+          !sources.some((other) => other !== source && other.catalog.type === source.catalog.type)
+        )
+          return undefined;
         const twin = sources.some(
           (other) =>
             other !== source &&
@@ -557,7 +592,7 @@ function Results({
         const addon = source.addon.manifest.name;
         return twin ? `${addon} · ${source.catalog.name}` : addon;
       }),
-    [sources],
+    [sources, top.status],
   );
 
   const plannedEmpty =
@@ -565,15 +600,13 @@ function Results({
     named.every((row) => counts[remoteCount(row)] === 0) &&
     remote.every((row) => counts[remoteCount(row)] === 0);
   // Every addon failed, and TMDB has nothing either: only Try again is offered.
-  const allFailed =
-    sources.length > 0 && smart.settled && failed.every(Boolean) && plannedEmpty && !sportsContent;
+  const allFailed = sources.length > 0 && smart.settled && failed.every(Boolean) && plannedEmpty;
   const someFailed = failed.some(Boolean);
   const nothing =
     !allFailed &&
     smart.settled &&
     results.every((items) => items !== null && items.length === 0) &&
-    plannedEmpty &&
-    !sportsContent;
+    plannedEmpty;
   const help = useMemo(
     () => (nothing ? searchHelp(term, discover) : undefined),
     [nothing, term, discover],
@@ -587,50 +620,44 @@ function Results({
       return { key, focus: key, drawn: counts[remoteCount(row)] !== 0 };
     };
     const list: { key: string; focus: string; drawn: boolean }[] = [
-      {
-        key: SUGGEST_SLOT,
-        focus: firstSuggestion === undefined ? '' : `${SUGGEST_PREFIX}${firstSuggestion}`,
-        drawn: firstSuggestion !== undefined,
-      },
       { key: HELP_SLOT, focus: helpKey ?? '', drawn: helpKey !== undefined },
-      ...named.map(fromTmdb),
       { key: TOP_KEY, focus: TOP_KEY, drawn: top.status === 'shown' },
     ];
-    const understood = remote.map(fromTmdb).concat(
-      planned.map((row) => {
-        const key = `${PLANNED_PREFIX}${row.key}`;
-        return { key, focus: key, drawn: counts[row.key] !== 0 };
-      }),
-    );
+    const understood = named
+      .concat(remote)
+      .map(fromTmdb)
+      .concat(
+        planned.map((row) => {
+          const key = `${PLANNED_PREFIX}${row.key}`;
+          return { key, focus: key, drawn: counts[row.key] !== 0 };
+        }),
+      );
     const addons = sources.map((source, index) => {
       const key = `${RESULT_PREFIX}${source.key}`;
       const items = results[index] ?? null;
       const drawn = !allFailed && (failed[index] === true || items === null || items.length > 0);
       return { key, focus: key, drawn };
     });
-    return list.concat(plannedLast ? addons.concat(understood) : understood.concat(addons));
+    return list.concat(addonsFirst ? addons.concat(understood) : understood.concat(addons));
   }, [
-    firstSuggestion,
     helpKey,
     named,
     top.status,
     remote,
     planned,
-    plannedLast,
+    addonsFirst,
     counts,
     sources,
     results,
     failed,
     allFailed,
   ]);
-  const latest = useRef(slots);
   const drawnRows = slots
     .filter((slot) => slot.drawn)
     .map((slot) => slot.key)
     .join(' ');
 
   useLayoutEffect(() => {
-    latest.current = slots;
     const from = handOff.current;
     if (from === undefined) return;
     handOff.current = undefined;
@@ -643,15 +670,6 @@ function Results({
   });
   // Rows coming and going above the focused one move it: the view goes back to it.
   useLayoutEffect(() => slideTrack(trackRef.current, memory.slideRow), [drawnRows]);
-  // The Sports group above the other rows grows and shrinks by itself, as its
-  // rows come and go: the view goes back to the row it was on.
-  const onSportsLayout = useCallback(() => slideTrack(trackRef.current, memory.slideRow), []);
-  // Focus leaving the Sports group goes to the first place under it, or the box.
-  const onSportsLeave = useCallback(() => {
-    const below = latest.current.find((slot) => slot.drawn);
-    void setFocus(below ? below.focus : SEARCH_FIELD);
-  }, []);
-
   const onCount = useCallback((key: string, count: number) => {
     setCounts((previous) => (previous[key] === count ? previous : { ...previous, [key]: count }));
   }, []);
@@ -709,7 +727,8 @@ function Results({
       onItemPress={onItemPress}
     />
   );
-  const plannedRows = remote
+  const relatedRows = named
+    .concat(remote)
     .map(tmdbRow)
     .concat(
       planned.map((row) => (
@@ -733,7 +752,7 @@ function Results({
       failed={failed[index] === true}
       error={states[index]?.error}
       hidden={allFailed}
-      tag={tags[index]!}
+      tag={tags[index]}
       onGone={onGone}
       onItemFocus={onItemFocus}
       onItemPress={onItemPress}
@@ -757,7 +776,7 @@ function Results({
       : local
         ? PLANNED_PREFIX + local.key
         : undefined;
-    return plannedLast ? (fromAddon ?? fromPlan) : (fromPlan ?? fromAddon);
+    return addonsFirst ? (fromAddon ?? fromPlan) : (fromPlan ?? fromAddon);
   }
   const destination = useRef('search-summary');
 
@@ -800,14 +819,18 @@ function Results({
     {
       value: 'people',
       label: 'People',
-      row: person ? SUGGEST_PREFIX + person.key : undefined,
+      row: person
+        ? suggestions.indexOf(person) < VISIBLE_SUGGESTIONS
+          ? SUGGEST_PREFIX + person.key
+          : MORE_SUGGESTIONS
+        : undefined,
       detail: person?.label ?? '—',
     },
     {
       value: 'addons',
       label: 'Results from each add-on',
       row: provider ? RESULT_PREFIX + provider.key : undefined,
-      detail: provider ? 'Show' : '—',
+      detail: provider?.addon.manifest.name ?? '—',
     },
     {
       value: 'retry',
@@ -829,6 +852,7 @@ function Results({
     );
   return (
     <>
+      <Suggestions items={suggestions} onPick={onPick} />
       {summary && (
         <Menu
           focusKey="search-summary-menu"
@@ -869,17 +893,6 @@ function Results({
         {allFailed && <p className={styles.message}>{t('search.noAnswer')}</p>}
         {nothing && <p className={styles.message}>{t('search.nothingFound', { term })}</p>}
         <div ref={trackRef} className={styles.track}>
-          {sportsSources && (
-            <SportsResults
-              term={term}
-              sources={sportsSources}
-              onFocusRow={onItemFocus}
-              onContent={setSportsContent}
-              onLayout={onSportsLayout}
-              onLeave={onSportsLeave}
-            />
-          )}
-          <Suggestions items={suggestions} onPick={onPick} onFocus={onHelpFocus} />
           {allFailed ? (
             <Help
               allFailed
@@ -899,20 +912,25 @@ function Results({
               onFocus={onHelpFocus}
             />
           ) : null}
-          {named.map(tmdbRow)}
           {top.status === 'shown' && (
             <Row
               focusKey={TOP_KEY}
               title={t('search.topResults')}
+              tag={
+                <span className={styles.total}>
+                  {t('search.titleCount', { count: top.items.length })}
+                </span>
+              }
               shape="poster"
+              posterInfo={posterInfo}
               visible={4}
               items={top.items}
               onItemFocus={onTopFocus}
               onItemPress={onItemPress}
             />
           )}
-          {plannedLast ? addonRows : plannedRows}
-          {plannedLast ? plannedRows : addonRows}
+          {/* One keyed list keeps the focused source mounted when Top results arrives. */}
+          {addonsFirst ? addonRows.concat(relatedRows) : relatedRows.concat(addonRows)}
         </div>
       </div>
     </>
@@ -969,13 +987,14 @@ function SearchShelf({ source }: { source: DiscoverSource }) {
   const { t } = useTranslation();
   const { state } = useDiscoverPage(source, undefined, null, useScreenActive());
   const movies = source.catalog.type === 'movie';
-  if (!state.items.length) return null;
+  const items = state.items.filter(isSearchTitle);
+  if (!items.length) return null;
   return (
     <div data-search-line="body" className={movies ? styles.films : styles.shows}>
       <h2>
         {source.catalog.name} {typeLabel(t, source.catalog.type)}
       </h2>
-      {state.items.slice(0, movies ? 4 : 3).map((item, i) => (
+      {items.slice(0, movies ? 4 : 3).map((item, i) => (
         <Tile
           key={item.id}
           item={item}
@@ -1148,7 +1167,12 @@ export function SearchScreen() {
   const hasSources = sources.length > 0 || !!sportsSources;
   const pending = termOf(text) !== term;
   return (
-    <div className={styles.screen} ref={root} data-results={!!term || undefined}>
+    <div
+      className={styles.screen}
+      ref={root}
+      data-results={!!term || undefined}
+      data-titles={(kind !== 'sports' && (!!term || pending)) || undefined}
+    >
       <div className={styles.header}>
         <h1 className={styles.title}>{t('rail.search')}</h1>
         <div className={styles.field}>
@@ -1250,7 +1274,6 @@ export function SearchScreen() {
                     text={text}
                     sources={filtered}
                     discover={discover}
-                    sportsSources={kind === 'all' ? sportsSources : null}
                     onPick={pick}
                   />
                 )}
@@ -1321,6 +1344,7 @@ function People({ term }: { term: string }) {
           title={person.name}
           tag={TMDB_TAG}
           shape="poster"
+          posterInfo={posterInfo}
           visible={4}
           items={rows ?? null}
           onItemFocus={() => undefined}

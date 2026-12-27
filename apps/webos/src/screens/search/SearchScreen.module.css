@@ -109,27 +109,43 @@
   vertical-align: -6px;
 }
 
-/* What to search for while typing: one line at the top of the results. */
+/* The pane starts at x=638. Align shortcuts with the keypad at x=24. */
 .suggestions {
-  height: 104px;
-  padding: 0 0 0 var(--bt-content-inset);
-  white-space: nowrap;
-  overflow: hidden;
+  position: absolute;
+  left: -614px;
+  top: 190px;
+  width: 560px;
+  height: 57px;
+  display: flex;
+  align-items: center;
 }
-
-.suggestion {
-  display: inline-block;
-  vertical-align: top;
-  margin: 8px 20px 0 0;
-}
-
-.suggestionLabel {
-  display: inline-block;
-  vertical-align: top;
-  max-width: 300px;
+.suggestion,
+.moreSuggestions {
+  color: #e2d8fa;
+  min-width: 0;
   overflow: hidden;
-  white-space: nowrap;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 28px;
+  font: 600 24px/1 var(--bt-font);
+}
+.suggestion {
+  border: 1px solid rgba(255, 255, 255, 0.125);
+  padding: 13px 20px;
+  background: #171323;
+}
+.suggestions > div + div {
+  margin-left: 12px;
+}
+.moreSuggestions {
+  flex: none;
+  height: 54px;
+  width: 54px;
+  font-size: 23px;
+  text-align: center;
+  line-height: 54px;
+  background: #221c30;
+  color: #ddcfff;
 }
 
 .screen .field {
@@ -297,13 +313,92 @@
   color: var(--bt-on-focus);
   box-shadow: var(--bt-focus-ring);
 }
+.screen[data-titles] .keys {
+  margin-top: 92px;
+}
+.screen[data-titles] .pane {
+  --bt-poster-window: 446px;
+  --bt-focus-scale: 1;
+}
+.screen[data-titles] .pane [data-row-key] h2 {
+  letter-spacing: -0.6px;
+}
+.total {
+  margin-left: 1px;
+  color: #bcb2cf;
+  font: 550 22px/46px var(--bt-font);
+  letter-spacing: 0;
+}
 .match {
-  min-height: 130px;
-  background: var(--bt-sheet-box);
+  position: relative;
+  min-height: 172px;
   border-radius: 22px;
-  padding: 20px 24px;
+  background: #1e192d;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.13);
+  padding: 28px 30px;
+}
+.backdrop,
+.backdrop::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+.scene {
+  display: block;
+  width: 92%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 0% 21%;
+}
+.backdrop::after {
+  content: '';
+  background:
+    linear-gradient(
+      90deg,
+      #251e36 0%,
+      rgba(38, 30, 53, 0.969) 24%,
+      rgba(33, 26, 46, 0.196) 57%,
+      rgba(24, 19, 29, 0.369) 68%,
+      #211a2e 90%
+    ),
+    linear-gradient(0deg, rgba(12, 6, 24, 0.329), transparent 60%);
+}
+.pane .match > [role='button'] {
+  position: relative;
+  font-weight: 700;
+  font-size: 25px;
+  height: 62px;
+  line-height: 62px;
+  padding: 0 26px;
+  background: rgba(23, 19, 34, 0.81);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+}
+.pane .match > [data-focus-key='search-play'] {
+  background: #f9f6ff;
+  color: #171024;
+  display: flex;
+  align-items: center;
+}
+.match [data-focus-key='search-play']::before {
+  content: '';
+  width: 18px;
+  height: 21px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  margin-right: 12px;
+}
+.pane .match > [data-focused='true'] {
+  background: var(--bt-focus);
+  color: var(--bt-on-focus);
+  box-shadow: var(--bt-focus-ring);
 }
 .matchText {
+  position: relative;
   min-width: 0;
   flex: 1;
   margin-right: 16px;
@@ -317,8 +412,9 @@
   white-space: nowrap;
 }
 .matchText h2 {
-  font: 700 36px/1.25 var(--bt-font);
-  margin-top: 4px;
+  font: 760 50px/1.18 var(--bt-font);
+  letter-spacing: -1px;
+  margin-top: 6px;
 }
 .matchText small,
 .region {
@@ -337,37 +433,20 @@
   font-size: 26px;
   padding-bottom: 20px;
 }
-.pane .suggestions {
-  display: flex;
-  height: 88px;
-}
-.pane .suggestion {
-  margin-right: 12px;
-  min-width: 0;
-}
-.pane .suggestion [role='button'] {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  max-width: 100%;
-  padding: 0 22px;
-  font-size: 24px;
-  height: 58px;
-}
-.pane .suggestionLabel {
-  line-height: 1.4;
-}
 .pane .help {
   padding-top: 10px;
 }
+/* Keep the same heading inset when the focused shelf slides into view. */
 .pane .track {
-  padding-top: 4px;
+  top: 4px;
 }
 .region > [role='button'] {
   max-width: 420px;
 }
 .pane .matchText small {
-  font-size: 21px;
+  font-weight: 650;
+  font-size: 23px;
+  color: #dfccff;
 }
 .screen .recent [role='button'] {
   height: 56px;

@@ -437,7 +437,7 @@ test('Search suggests a favourite actor and promotes related films below the exa
   await expect(page.locator('[data-focus-key^="search-suggest-"]').first()).toHaveText(river.name);
 });
 
-test('Search fills four visible choices across sparse movie and series results', async ({
+test('Search keeps four choices across the visible suggestions and the overflow menu', async ({
   page,
 }) => {
   const credits: string[] = [];
@@ -452,13 +452,23 @@ test('Search fills four visible choices across sparse movie and series results',
   for (const term of ['Love', 'Tom']) {
     await page.keyboard.press('Control+a');
     await page.keyboard.type(term.toLowerCase());
-    await expect(choices).toHaveCount(4);
-    await expect(choices.filter({ hasText: term + ' Tonight' })).toBeVisible();
-    await expect(choices.filter({ hasText: term + ' Abroad' })).toBeVisible();
-    await expect(choices.filter({ hasText: term + ' Story 2' })).toHaveCount(0);
+    await expect(choices).toHaveCount(2);
     if (term === 'Love') await expect(choices.first()).toHaveText('Romance');
-    await expect(choices.nth(3)).toBeVisible();
-    expect(new Set(await choices.allTextContents()).size).toBe(4);
+    const more = page.locator('[data-focus-key="search-more-suggestions"]');
+    await expect(more).toHaveText('+2');
+    await page.keyboard.press('Escape');
+    await more.click();
+    const extra = page.locator('[data-focus-key^="search-options-"]');
+    await expect(extra).toHaveCount(2);
+    const labels = [...(await choices.allTextContents()), ...(await extra.allTextContents())];
+    expect(new Set(labels).size).toBe(4);
+    expect(labels.some((label) => label.includes(term + ' Tonight'))).toBe(true);
+    expect(labels.some((label) => label.includes(term + ' Abroad'))).toBe(true);
+    expect(labels.some((label) => label.includes(term + ' Story 2'))).toBe(false);
+    await page.keyboard.press('Escape');
+    await expectFocus(page, 'search-more-suggestions');
+    await press(page, 'ArrowUp', 'search-field');
+    await page.keyboard.press('Enter');
   }
 });
 

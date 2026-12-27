@@ -24,6 +24,7 @@ export function useSearchRemote(term: string) {
   const lastKeyRef = useRef('');
   const lastResultRef = useRef('');
   const lastColumn = useRef(0);
+  const shortcut = useRef('');
   const returnToKeyboard = () => {
     if (!lastKeyRef.current) return false;
     lastResultRef.current = focusedKey();
@@ -31,16 +32,18 @@ export function useSearchRemote(term: string) {
     return true;
   };
   useBack('screen', () => {
-    if (
-      !slot.get() ||
-      !root.current?.querySelector('[data-search-right] [data-focused=true]') ||
-      document.querySelector('[role=dialog]')
-    )
-      return false;
+    const screen = root.current;
+    if (!slot.get() || !screen || document.querySelector('[role=dialog]')) return false;
+    if (screen.querySelector('[data-search-suggestions] [data-focused=true]')) {
+      void setFocus(lastKeyRef.current || field);
+      return true;
+    }
+    if (!screen.querySelector('[data-search-right] [data-focused=true]')) return false;
     return returnToKeyboard();
   });
   useEffect(() => {
     lastResultRef.current = '';
+    shortcut.current = '';
   }, [term]);
   useEffect(() => {
     let lastRepeat = 0;
@@ -102,16 +105,48 @@ export function useSearchRemote(term: string) {
         );
         return first(body ?? lines[0]);
       };
+      const shortcuts = screen.querySelector<HTMLElement>('[data-search-suggestions]');
+      const choices = shortcuts ? children(shortcuts) : [];
+      // The short list lives between the input and keypad, outside the results path.
+      const at = choices.findIndex((item) => keyOf(item) === key);
+      if (at >= 0) {
+        if (dir === 'up') return go(field);
+        if (dir === 'down') {
+          // A native keyboard query retains its shortcut to the matching posters.
+          if (!lastKeyRef.current) return go(enterResults(false) ?? keypad + 'A');
+          const last = lastKeyRef.current;
+          const column = keys.indexOf(last.slice(keypad.length));
+          if (column >= 0 && column < 6 && nearestChoice(column) === key) return go(last);
+          const centre = choices[at]!.offsetLeft + choices[at]!.offsetWidth / 2;
+          return go(keypad + keys[Math.min(5, Math.floor(centre / 96))]);
+        }
+        const next = choices[at + step];
+        if (next) return go(keyOf(next));
+        if (dir === 'left') return;
+        shortcut.current = key;
+        const lines = allLines();
+        return go(first(lines.find((line) => line.dataset.searchLine === 'actions') ?? lines[0]));
+      }
+      function nearestChoice(column: number) {
+        const x = column * 96 + 41;
+        const distance = (el: HTMLElement) => Math.abs(el.offsetLeft + el.offsetWidth / 2 - x);
+        return choices.length
+          ? keyOf(choices.reduce((a, b) => (distance(a) <= distance(b) ? a : b)))
+          : undefined;
+      }
       if (key === field) {
+        shortcut.current = '';
         if (dir === 'left') return;
         if (dir === 'right') return go(first(allLines()[0]));
         if (dir === 'up' || !screen.querySelector('[data-focus-key=search-key-A]')) return go();
-        // Native text entry has always allowed Down to go straight to results.
+        if (choices[0]) return go(keyOf(choices[0]));
+        // Native text entry can go straight to results.
         if (term && (!lastKeyRef.current || document.activeElement?.tagName === 'INPUT'))
           return go(enterResults(false) ?? keypad + 'A');
         return go(lastKeyRef.current || keypad + 'A');
       }
       if (key.startsWith(keypad)) {
+        shortcut.current = '';
         lastKeyRef.current = key;
         const i = keys.indexOf(key.slice(keypad.length));
         if (i < 0) return;
@@ -123,7 +158,7 @@ export function useSearchRemote(term: string) {
           if (dir === 'right' && column === 5) return go(enterResults(true));
           return go(keypad + keys[i + step]);
         }
-        if (i < 6 && step < 0) return go(field);
+        if (i < 6 && step < 0) return go(nearestChoice(column) ?? field);
         if (i >= 36 && step > 0)
           return go(
             screen.querySelector<HTMLElement>('[data-focus-key^="search-recent-"]')?.dataset
@@ -158,6 +193,11 @@ export function useSearchRemote(term: string) {
           return go(keyOf(items[index + step]!));
         }
         if (dir === 'right') return go();
+        if (
+          (line.dataset.searchLine === 'actions' || line.dataset.searchLine === 'filters') &&
+          choices.some((c) => keyOf(c) === shortcut.current)
+        )
+          return go(shortcut.current);
         lastResultRef.current = key;
         // With a voice query there is no previous keypad key. The left edge of
         // any shelf still needs a route to edit with the on-screen remote.
