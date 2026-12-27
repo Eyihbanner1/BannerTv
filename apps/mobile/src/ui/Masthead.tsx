@@ -14,10 +14,12 @@ export function Masthead({
   search = true,
   padded = true,
   staticProfile = false,
+  action,
 }: {
   search?: boolean;
   padded?: boolean;
   staticProfile?: boolean;
+  action?: { label: string; onPress: () => void };
 }) {
   const { t } = useTranslation();
   useSyncExternalStore(profiles.subscribe, profiles.get);
@@ -30,6 +32,17 @@ export function Masthead({
         {word.slice(0, -2)}
         <Text style={styles.suffix}>{word.slice(-2)}</Text>
       </Text>
+      {action && (
+        <Pressable
+          onPress={action.onPress}
+          accessibilityRole="button"
+          style={styles.action}
+          hitSlop={6}
+        >
+          <OutlineIcon name="rows" size={15} />
+          <Text style={styles.tag}>{action.label}</Text>
+        </Pressable>
+      )}
       {search && (
         <Pressable
           accessibilityRole="button"
@@ -73,6 +86,18 @@ const styles = StyleSheet.create({
     marginLeft: 3,
     flex: 1,
   },
+  action: {
+    flexDirection: 'row',
+    gap: 6,
+    borderColor: colors.line,
+    borderWidth: 1,
+    borderRadius: 20,
+    minHeight: 36,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tag: { ...type.meta, color: colors.text },
   suffix: { color: colors.prismTop },
   target: { width: touch.min, height: touch.min, alignItems: 'center', justifyContent: 'center' },
 });

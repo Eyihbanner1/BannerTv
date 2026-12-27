@@ -47,6 +47,9 @@ const PATHS = {
 
 /** Line glyphs for the tab bar and the player's calm controls, drawn on the same grid. */
 const STROKES = {
+  sparkles: 'M9 5l2.5 6.5L18 14l-6.5 2.5L9 23l-2.5-6.5L0 14l6.5-2.5zM18 1v8m-4-4h8',
+  sound: 'M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14',
+  silent: 'M3 9h4l5-4v14l-5-4H3zM16 9l6 6m-6 0 6-6',
   speed: 'M4 18a10 10 0 1 1 16 0H4ZM12 14l5-6M6 13h1m-1-4 1 1m5-5v2',
   moon: 'M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z',
   clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l4 2',

@@ -19,12 +19,14 @@ const FIRST_RENDER_ROWS = rowsForTiles(FIRST_RENDER_TILES, COLUMNS);
 export function Grid({
   items,
   onPress,
+  badgeAt,
   header,
   footer,
   onEndReached,
   refreshControl,
 }: {
   items: readonly MetaPreview[];
+  badgeAt?: (index: number) => string | undefined;
   onPress: (item: MetaPreview) => void;
   header?: ReactElement;
   footer?: ReactElement;
@@ -39,9 +41,15 @@ export function Grid({
       data={items}
       numColumns={COLUMNS}
       keyExtractor={(item, index) => `${index}:${item.id}`}
-      renderItem={({ item }) => (
+      renderItem={({ item, index }) => (
         <View style={styles.cell}>
-          <Tile item={item} shape="poster" width={tileWidth} onPress={onPress} />
+          <Tile
+            item={item}
+            note={badgeAt?.(index)}
+            shape="poster"
+            width={tileWidth}
+            onPress={onPress}
+          />
         </View>
       )}
       {...(header ? { ListHeaderComponent: header } : {})}

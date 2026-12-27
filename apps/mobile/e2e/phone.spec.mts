@@ -612,7 +612,9 @@ test("Languages and picture: the profile's subtitles and highest picture, kept",
   await mockAddons(page);
   await openApp(page);
   await page.getByRole('tab', { name: 'Settings' }).click();
-  await expect(page.getByText('Languages and picture')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Languages & picture', exact: true }),
+  ).toBeVisible();
 
   await page.getByText('Subtitles', { exact: true }).click();
   await page.getByText('English', { exact: true }).last().click();

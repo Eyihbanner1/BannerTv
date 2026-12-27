@@ -1,4 +1,4 @@
-import { expect, type Locator, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { mockAddons } from '../../webos/e2e/addons.ts';
 import { mockServices } from '../../webos/e2e/services.ts';
 import { mockSports, seedSports, SPORTS_NOW } from '../../webos/e2e/sports.ts';
@@ -79,7 +79,7 @@ test('Search: Top results from both catalogs, with each addon’s own results fo
 
   // "er" finds Hero among the films and two series.
   await field.fill('er');
-  await expect(page.getByText('Top results', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Top results', exact: true })).toBeVisible();
   const hero = page.getByRole('button', { name: 'Hero, 2018' });
   await expect(hero).toHaveCount(1);
   const fold = page.getByRole('button', { name: 'Results from each addon' });
@@ -91,7 +91,7 @@ test('Search: Top results from both catalogs, with each addon’s own results fo
   // section shows, unfolded, and the films are gone.
   await page.getByRole('button', { name: 'Series', exact: true }).click();
   await expect(hero).toHaveCount(0);
-  await expect(page.getByText('Top results', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Top results', exact: true })).toHaveCount(0);
   await expect(fold).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Pepper and Carrot/ })).toHaveCount(1);
   expect(errors).toEqual([]);
@@ -147,6 +147,8 @@ test.describe('with sport', () => {
     const field = page.getByPlaceholder('Search for a film or series');
 
     await field.fill('arsenal');
+    await expect(page.getByRole('heading', { name: 'Sports', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Sports', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Sports', exact: true })).toBeVisible();
     await expect(page.getByLabel(/^Arsenal v Brighton/).last()).toBeVisible();
     await expect(page.getByText(/^Nothing found/)).toHaveCount(0);
@@ -168,7 +170,7 @@ test.describe('with sport', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Search: a film leads and Sports follows it, and a film alone gets only a quiet Search sports addons', async ({
+  test('Search: films and series never include sports, even with a matching team', async ({
     page,
   }) => {
     const errors = watchErrors(page);
@@ -203,41 +205,35 @@ test.describe('with sport', () => {
     await expect(page.getByText('Live sport', { exact: true })).toBeVisible();
     await page.getByRole('tab', { name: 'Search' }).click();
     const field = page.getByPlaceholder('Search for a film or series');
-    const below = async (upper: Locator, lower: Locator) => {
-      const [a, b] = [await upper.boundingBox(), await lower.boundingBox()];
-      expect(a && b && a.y < b.y).toBe(true);
-    };
-
-    // The film's Top results come first, the fixtures after.
-    await field.fill('arsenal');
-    const top = page.getByRole('heading', { name: 'Top results', exact: true });
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
     const sport = page.getByRole('heading', { name: 'Sports', exact: true });
-    await expect(page.getByRole('button', { name: 'Arsenal Nights, 2024' })).toBeVisible();
-    await expect(top).toBeVisible();
-    await expect(sport).toBeVisible();
-    await below(top, sport);
-    // With Films alone there is no Top results: the films' own section leads instead.
-    await page.getByRole('button', { name: 'Films', exact: true }).click();
-    await expect(top).toHaveCount(0);
-    const films = page.getByRole('heading', { name: 'Movies', exact: true });
-    await expect(films).toBeVisible();
-    await below(films, sport);
-    await page.getByRole('button', { name: 'Films and series', exact: true }).click();
-
-    // Nothing in the sports lists: no note over the film, only the button after it.
-    await field.fill('sintel');
-    const sintel = page.getByRole('button', { name: 'Sintel, 2010' });
-    const ask = page.getByRole('button', { name: 'Search sports addons' });
-    await expect(sintel).toBeVisible();
-    await expect(ask).toBeVisible();
+    const ask = button('Search sports addons');
+    await field.fill('arsenal');
+    await expect(button('Arsenal Nights, 2024')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Top results', exact: true })).toBeVisible();
     await expect(sport).toHaveCount(0);
-    await expect(page.getByText(/^Nothing in your sports addons/)).toHaveCount(0);
-    await below(sintel, ask);
+    await expect(ask).toHaveCount(0);
+    await button('Films').click();
+    await expect(page.getByRole('heading', { name: 'Movies', exact: true })).toBeVisible();
+    await expect(sport).toHaveCount(0);
+    await button('Sports').click();
+    await expect(sport).toBeVisible();
+    await expect(button('Arsenal Nights, 2024')).toHaveCount(0);
+    await button('Films and series').click();
+    await field.fill('sintel');
+    const sintel = button('Sintel, 2010');
+    await expect(sintel).toBeVisible();
+    await expect(ask).toHaveCount(0);
+    await button('Sports').click();
+    await expect(ask).toBeVisible();
+    await expect(sintel).toHaveCount(0);
+    await expect(sport).toHaveCount(0);
     await ask.click();
     await expect
       .poll(() => sports.all.filter((request) => request.includes('/catalog/sport/search')))
       .toEqual(['sports /bannertv/catalog/sport/search/search=sintel.json']);
     await expect(ask).toHaveCount(0);
+    await button('Films and series').click();
     await expect(sintel).toBeVisible();
     expect(errors).toEqual([]);
   });
@@ -283,5 +279,70 @@ test('Search: TMDB adds stand-up rows with its logo, people from suggestions, an
       'like?query=the matrix&type=movie',
     ]),
   );
+  expect(errors).toEqual([]);
+});
+
+test('Search: fast typing, People credits, series episode sheet and returning to titles', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  const requests = await mockAddons(page);
+  await mockServices(page, { tmdb: true, search: true });
+  const field = await openSearch(page);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await field.fill('s');
+  await page.waitForTimeout(500);
+  expect(requests.catalogs.some((path) => path.includes('search='))).toBe(false);
+  await field.fill('tom h');
+  await button('People').click();
+  await button('Tom Hanks').click();
+  await expect(page.getByLabel(/Band of Neighbours/).first()).toBeVisible();
+  await button('Series').click();
+  await field.fill('morevna');
+  await page.getByTestId('search-match').getByRole('button', { name: 'Episodes' }).click();
+  await expect(page.getByText('Episodes · Morevna Project')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('Search: regional matches only on request, partial response, retry and reset', async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  await mockAddons(page);
+  await mockServices(page, { tmdb: true, search: true });
+  const headers = { 'access-control-allow-origin': '*' };
+  await page.route('**/status', (r) =>
+    r.fulfill({ headers, json: { tmdb: true, search: true, availability: true, releases: true } }),
+  );
+  const calls: URL[] = [];
+  await page.route('**/search/availability?**', (route) => {
+    calls.push(new URL(route.request().url()));
+    return route.fulfill({
+      headers,
+      json:
+        calls.length === 1
+          ? { partial: true, offers: {} }
+          : { offers: { 'movie.tt1727587': ['prime'] } },
+    });
+  });
+  const field = await openSearch(page);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await field.fill('sintel');
+  await expect(button('Sintel, 2010')).toBeVisible();
+  await expect(page.getByTestId('search-match')).toContainText('Best match');
+  await button('All services').click();
+  await button('Netflix').click();
+  await button('Prime Video').click();
+  expect(calls).toHaveLength(0);
+  await page.getByRole('button', { name: /^Apply/ }).click();
+  await button('Retry unavailable sources').click();
+  await expect(button('Sintel, Prime Video')).toBeVisible();
+  expect(calls).toHaveLength(2);
+  expect(calls[0]?.searchParams.get('titles')).toBe('movie.tt1727587');
+  expect(calls[0]?.searchParams.get('country')).toMatch(/^[A-Z]{2}$/);
+  await button('2 services').click();
+  await button('All services').click();
+  await expect(button('Sintel, 2010')).toBeVisible();
+  await expect(field).toHaveValue('sintel');
   expect(errors).toEqual([]);
 });
