@@ -86,7 +86,11 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="search"
-        options={{ title: t('phone.tabs.search'), tabBarIcon: icon('search') }}
+        options={{
+          title: t('phone.tabs.search'),
+          tabBarIcon: icon('search'),
+          tabBarHideOnKeyboard: true,
+        }}
       />
       <Tabs.Screen
         name="sports"

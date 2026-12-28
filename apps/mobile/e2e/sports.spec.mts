@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mockAddons } from '../../webos/e2e/addons.ts';
-import { mockPlayback } from '../../webos/e2e/play.ts';
+import { MEDIA_HOST, mockPlayback } from '../../webos/e2e/play.ts';
 import { mockSports, seedSports, SPORTS_NOW } from '../../webos/e2e/sports.ts';
 
 /*
@@ -22,7 +22,14 @@ test('Sports: the Live sport row, the Sports tab, a match page and the match pla
   await page.clock.install({ time: SPORTS_NOW });
   await mockAddons(page);
   await seedSports(page);
-  const requests = await mockSports(page);
+  const requests = await mockSports(page, {
+    streams: ['1080p', '720p'].map((resolution) => ({
+      name: 'Test Sports\n' + resolution,
+      description: 'Match feed ' + resolution,
+      url: `${MEDIA_HOST}/match-${resolution}.webm`,
+      behaviorHints: { filename: `match-${resolution}.webm` },
+    })),
+  });
   const playback = await mockPlayback(page);
   await page.route(/^http:\/\/localhost:8765\//, (route) => route.continue());
   await page.goto('/');
@@ -33,7 +40,9 @@ test('Sports: the Live sport row, the Sports tab, a match page and the match pla
 
   await page.getByRole('tab', { name: 'Sports' }).click();
   // Today's rows: the live match, one starting soon and one that has ended.
-  await expect(page.getByText('Starting 19:40')).toBeVisible();
+  // Home can still have a mounted copy of this match behind the active tab.
+  const starting = page.getByRole('button', { name: /^Celtic v Rangers,/ });
+  await expect(starting.getByText('Starting 19:40')).toBeVisible();
   await expect(page.getByText('Ended', { exact: true })).toBeVisible();
   await page
     .getByLabel(/^Arsenal v Brighton/)
@@ -48,6 +57,20 @@ test('Sports: the Live sport row, the Sports tab, a match page and the match pla
   await expect(pause).toBeVisible();
   // The browser waits for a tap before it plays; the phone does not.
   await pause.click();
+  // The test addon advertises alternative feeds. They are not native tracks
+  // of this broadcast, so opening Quality must never load one of them.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.getByRole('button', { name: 'Quality, Auto' }).click();
+  await expect(page.getByText(/No other quality on this feed/)).toBeVisible();
+  await expect(page.getByText(/Choose a different feed/)).toBeVisible();
+  await page.getByRole('button', { name: /^Auto(,|$)/ }).click();
+  expect(
+    await page
+      .locator('video')
+      .first()
+      .evaluate((el) => el.paused),
+  ).toBe(true);
+  expect(new Set(playback.media)).toEqual(new Set(['/match-1080p.webm']));
   await page.getByLabel('Play', { exact: true }).first().click();
   await expect
     .poll(() => page.evaluate(() => document.querySelector('video')?.currentTime ?? 0))
@@ -84,7 +107,8 @@ test("Sports: a match whose addon sends only a message says the addon's words, a
   // Home's Live sport row first, then the whole Sports tab, whose card for the match is the last.
   await expect(page.getByText('Live sport', { exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Sports' }).click();
-  await expect(page.getByText('Starting 19:40')).toBeVisible();
+  const starting = page.getByRole('button', { name: /^Celtic v Rangers,/ });
+  await expect(starting.getByText('Starting 19:40')).toBeVisible();
   await expect(page.getByText('Ended', { exact: true })).toBeVisible();
   await page
     .getByLabel(/^Arsenal v Brighton/)

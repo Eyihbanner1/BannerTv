@@ -4,8 +4,8 @@ import type { MetaPreview } from '@bannertv/protocol';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useIsFocused } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { phoneArt } from '../ui/Tile';
 import { recentSearches } from '@tv/data/search';
 import { useHomePlay } from '@tv/data/use-home-play';
 import { useQuery } from '@tv/data/use-query';
@@ -48,29 +48,33 @@ export function BestMatch({
   const series = item.type === 'series';
   return (
     <View style={styles.hero} testID="search-match">
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={[item.name, item.releaseInfo].filter(Boolean).join(', ')}
+        onPress={() => {
+          cancel();
+          open(term, item);
+        }}
+        style={styles.summary}
+      >
         <Artwork
-          src={item.background ?? item.poster}
-          retrySrc={item.poster}
+          src={phoneArt(item.poster ?? item.background, 'small')}
+          retrySrc={item.poster ?? item.background}
           seed={item.id}
-          style={StyleSheet.absoluteFill}
+          style={styles.poster}
         />
-        <LinearGradient
-          colors={['rgba(16,10,28,.58)', 'rgba(16,10,28,.96)']}
-          style={StyleSheet.absoluteFill}
-        />
-      </View>
-      <Text style={styles.eyebrow}>
-        {['Best match', series ? 'Series' : 'Movie', item.releaseInfo, badge]
-          .filter(Boolean)
-          .join('  ·  ')}
-      </Text>
-      <Text style={styles.name} numberOfLines={2}>
-        {item.name}
-      </Text>
+        <View style={styles.copy}>
+          <Text style={styles.eyebrow}>Best match</Text>
+          <Text style={styles.name} numberOfLines={2}>
+            {item.name}
+          </Text>
+          <Text style={styles.meta}>{[facts(item), badge].filter(Boolean).join(' · ')}</Text>
+        </View>
+      </Pressable>
       <View style={styles.actions}>
         {play && (
           <Button
+            style={styles.action}
             kind="play"
             busy={starting}
             label={t(saved?.startAt ? 'home.resume' : 'player.play')}
@@ -82,6 +86,7 @@ export function BestMatch({
         )}
         {series && (
           <Button
+            style={styles.action}
             label={t('details.episodes')}
             onPress={() => {
               cancel();
@@ -91,6 +96,7 @@ export function BestMatch({
           />
         )}
         <Button
+          style={styles.action}
           label={t('home.details')}
           onPress={() => {
             cancel();
@@ -247,13 +253,16 @@ export function RegionalPanel({
 const styles = StyleSheet.create({
   hero: {
     marginHorizontal: gutter,
-    marginTop: space.m,
-    padding: space.l,
+    padding: space.s,
     gap: space.s,
     borderRadius: radius.l,
     overflow: 'hidden',
     backgroundColor: colors.surface1,
   },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: space.m },
+  copy: { flex: 1, gap: space.xs },
+  poster: { width: 84, height: 126, borderRadius: radius.m, backgroundColor: colors.surface2 },
+  action: { paddingHorizontal: space.m },
   eyebrow: { ...type.meta, color: colors.prismTop, fontWeight: '800' },
   name: { ...type.heading, color: colors.text },
   meta: { ...type.small, color: colors.textMuted },

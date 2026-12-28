@@ -1,6 +1,6 @@
 import { Artwork } from '../../ui/Artwork';
 import { LinearGradient } from 'expo-linear-gradient';
-import { CoverMasthead, Masthead } from '../../ui/Masthead';
+import { Masthead } from '../../ui/Masthead';
 import { PageGlow } from '../../ui/PageGlow';
 import { buildDay, dayStrip, eventState, type SportsDay, type SportsGroup } from '@bannertv/core';
 import { sportsFeed, sportsState } from '@tv/data/sports';
@@ -116,43 +116,15 @@ export function SportsScreen() {
 
   const featured = groups[0]?.events[0];
   const info = featured && fixtureText(t, featured, eventState(featured, view), { now: view.now });
-  const fixtures = day !== 'live' && day !== today;
   const header = (
-    <View style={[styles.header, { paddingTop: fixtures ? 0 : insets.top + space.l }]}>
+    <View style={[styles.header, { paddingTop: insets.top + space.l }]}>
       <PageGlow />
-      {fixtures ? (
-        <CoverMasthead category="Library & sports" title="Fixtures & reminders" top={insets.top} />
-      ) : (
-        <>
-          <Masthead />
-          <Text style={styles.title} accessibilityRole="header">
-            {t('rail.sports')}
-          </Text>
-        </>
-      )}
-      {fixtures && (
-        <View style={styles.dates} accessibilityRole="tablist">
-          {days.slice(0, 3).map((item) => (
-            <Pressable
-              key={item}
-              accessibilityRole="tab"
-              testID="fixture-day"
-              aria-selected={item === day}
-              accessibilityState={{ selected: item === day }}
-              onPress={() => setPicked(item)}
-              style={[styles.date, item === day && styles.dateActive]}
-            >
-              <Text style={styles.chipText}>{stripLabel(t, item, view.now)}</Text>
-            </Pressable>
-          ))}
-        </View>
-      )}
-      <ChipRow
-        inset={space.l}
-        selected={Math.max(0, days.indexOf(day) - (fixtures ? 3 : 0))}
-        accessibilityRole="tablist"
-      >
-        {days.slice(fixtures ? 3 : 0).map((item) => {
+      <Masthead />
+      <Text style={styles.title} accessibilityRole="header">
+        {t('rail.sports')}
+      </Text>
+      <ChipRow inset={space.l} selected={days.indexOf(day)} accessibilityRole="tablist">
+        {days.map((item) => {
           const selected = item === day;
           return (
             <Pressable
@@ -245,15 +217,6 @@ const styles = StyleSheet.create({
   },
   tournament: { ...type.label, color: colors.textSoft },
   teams: { ...type.title, color: colors.text },
-  dates: { gap: 7, marginTop: 17 - space.m, marginHorizontal: 17 },
-  date: {
-    minHeight: 54,
-    borderRadius: 10,
-    backgroundColor: colors.surface1,
-    paddingHorizontal: 14,
-    justifyContent: 'center',
-  },
-  dateActive: { backgroundColor: '#37294c' },
   header: { gap: space.m },
   title: {
     ...type.display,

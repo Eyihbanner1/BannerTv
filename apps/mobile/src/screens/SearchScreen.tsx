@@ -1,7 +1,4 @@
-import { useWindowDimensions } from 'react-native';
-import { Sheet, SheetOption } from '../ui/Sheet';
-import { PageCover } from '../ui/ScreenHeader';
-import { Masthead } from '../ui/Masthead';
+import { ProfileButton } from '../ui/Masthead';
 import { PageGlow } from '../ui/PageGlow';
 import {
   type CatalogSource,
@@ -47,7 +44,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { openCatalog, openTitle } from '../nav/routes';
 import { reportTyping } from '../runtime/whereabouts';
 import { takeSearchRequests } from '../data/search-request';
-import { phone } from '@brand/tokens/design';
 import { BestMatch, PeoplePanel, RegionalPanel, SportsPanel } from './SearchPanels';
 import { ServicePicker } from './ServicePicker';
 import { useSearchTmdbOn } from '@tv/data/tmdb';
@@ -65,7 +61,7 @@ import { phoneArt } from '../ui/Tile';
 import { TmdbLogo } from '../ui/TmdbLogo';
 import { colors, gutter, radius, space, touch, type } from '../ui/theme';
 
-const TYPING_PAUSE_MS = 350;
+const TYPING_PAUSE_MS = 180;
 /** Results shown per section before "See all". */
 const FIRST_RESULTS = 6;
 /** Titles a row for what the words mean shows at most, as Home's rows. */
@@ -80,7 +76,7 @@ const NO_DISCOVER: readonly DiscoverSource[] = [];
 type Kind = 'all' | 'movie' | 'series' | 'people' | 'sports';
 const KINDS: readonly Kind[] = ['all', 'movie', 'series'];
 type Items = readonly MetaPreview[];
-type Summary = { term: string; kind: Kind; movie: number; series: number; art?: string };
+type Summary = { term: string; kind: Kind; movie: number; series: number };
 
 /** Whether the kind chip keeps things of this type. */
 const keeps = (kind: Kind, type: string) => kind === 'all' || type === kind;
@@ -398,7 +394,7 @@ type Section =
   | { key: string; kind: 'remote'; index: number }
   | { key: string; kind: 'planned'; index: number }
   | { key: string; kind: 'fold' }
-  | { key: string; kind: 'addon'; index: number }
+  | { key: string; kind: 'addon'; index: number; items: Items | null }
   | { key: string; kind: 'suggestions' };
 
 /** Put the best match and ranked titles first. Keep every catalogue and its retry actions. */
@@ -549,15 +545,13 @@ function Results({
         if (item.type === 'movie') movies.add(item.id);
         if (item.type === 'series') series.add(item.id);
       }
-    const cover = best ?? plannedItems[0]?.[0] ?? remoteItems[0]?.[0];
     onSummary({
       term,
       kind,
       movie: movies.size,
       series: series.size,
-      art: cover?.background ?? cover?.poster,
     });
-  }, [term, kind, services.length, onSummary, results, plannedItems, remoteItems, best]);
+  }, [term, kind, services.length, onSummary, results, plannedItems, remoteItems]);
   const rowFailed = (index: number) => {
     const state = plannedStates[index];
     return state !== undefined && state.status === 'error' && state.data === undefined;
@@ -630,7 +624,11 @@ function Results({
   if (waiting && !nothing && !allFailed) {
     sections.push({ key: 'waiting', kind: 'waiting' });
   }
-  if (topItems.length > 0) sections.push({ key: 'top', kind: 'top', items: topItems });
+  // The first match already has its own tappable poster and direct actions.
+  const remaining = (items: Items) =>
+    best ? items.filter((item) => item.type !== best.type || item.id !== best.id) : items;
+  const ranked = remaining(topItems);
+  if (ranked.length > 0) sections.push({ key: 'top', kind: 'top', items: ranked });
   if (suggestions.length) sections.push({ key: 'suggestions', kind: 'suggestions' });
   for (let index = 0; index < namedCount; index++) {
     if (fromTmdb(index))
@@ -649,16 +647,17 @@ function Results({
     understood.push({ key: `planned-${row.key}`, kind: 'planned', index });
   });
   // When every addon failed, one message says so instead of a section each.
+  const behindFold = waiting || topItems.length > 0;
   const addons: Section[] = [];
   if (!allFailed) {
     sources.forEach((source, index) => {
-      const items = results[index];
+      const answers = results[index] ?? null;
+      const items = !behindFold && answers ? remaining(answers) : answers;
       if (failed[index] === true || !items || items.length > 0) {
-        addons.push({ key: `addon-${source.key}`, kind: 'addon', index });
+        addons.push({ key: `addon-${source.key}`, kind: 'addon', index, items });
       }
     });
   }
-  const behindFold = waiting || topItems.length > 0;
   const folded: Section[] = [];
   if (addons.length > 0 && behindFold) folded.push({ key: 'fold', kind: 'fold' });
   if (!behindFold || unfolded) folded.push(...addons);
@@ -700,7 +699,7 @@ function Results({
             source={sources[section.index]!}
             tag={tags[section.index]!}
             query={queries[section.index]!}
-            items={results[section.index] ?? null}
+            items={section.items}
             failed={failed[section.index] === true}
             error={states[section.index]?.error}
             onPress={open}
@@ -740,6 +739,9 @@ function Results({
   }
   return (
     <FlatList
+      testID="search-results"
+      style={styles.results}
+      keyboardDismissMode="on-drag"
       data={sections}
       keyExtractor={(section) => section.key}
       renderItem={renderItem}
@@ -778,7 +780,6 @@ function BrowseShelf({ source }: { source: DiscoverSource }) {
 export function SearchScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const [overview, showOverview] = useState(false);
   const [text, setText] = useState('');
   const [summary, report] = useState<Summary>();
   const onSummary = useCallback(
@@ -788,8 +789,7 @@ export function SearchScreen() {
         old.term === next.term &&
         old.kind === next.kind &&
         old.movie === next.movie &&
-        old.series === next.series &&
-        old.art === next.art
+        old.series === next.series
           ? old
           : next,
       ),
@@ -808,8 +808,9 @@ export function SearchScreen() {
     select(value);
   };
   const [term, setTerm] = useState('');
-  const { height: available, fontScale } = useWindowDimensions();
-  const resultsCover = !!term && available >= 760 && fontScale <= 1.15;
+  // Never let an old title or its Play button remain tappable during the debounce.
+  const query = termOf(text);
+  const pending = query !== term;
   const collection = useSyncExternalStore(addonCollection.subscribe, addonCollection.get);
   const sports = useSyncExternalStore(sportsState.subscribe, sportsState.get);
   const recent = useSyncExternalStore(recentSearches.subscribe, recentSearches.get);
@@ -846,11 +847,13 @@ export function SearchScreen() {
   const canFilter = canFindPeople && lookup && loaded && kind !== 'sports' && kind !== 'people';
   const services = canFilter ? chosen : [];
   const current =
-    summary?.term === term && summary.kind === kind && !services.length ? summary : undefined;
+    !pending && summary?.term === term && summary.kind === kind && !services.length
+      ? summary
+      : undefined;
   const kinds = KINDS.slice();
-  if (term && canFindPeople) kinds.push('people');
-  if (term && sportsSources) kinds.push('sports');
-  const picker = term && canFilter ? <ServicePicker services={services} onApply={choose} /> : null;
+  if (query && canFindPeople) kinds.push('people');
+  if (query && sportsSources) kinds.push('sports');
+  const picker = query && canFilter ? <ServicePicker services={services} onApply={choose} /> : null;
   // The kind chip narrows what is asked, as it always has.
   const shownSources = useMemo(
     () => (kind === 'all' ? sources : sources.filter((source) => source.catalog.type === kind)),
@@ -866,7 +869,7 @@ export function SearchScreen() {
       : value === 'sports'
         ? t('sports.title')
         : value === 'all'
-          ? t('library.all')
+          ? 'All'
           : value === 'movie'
             ? t('library.films')
             : t('library.series');
@@ -901,170 +904,64 @@ export function SearchScreen() {
   }, [text]);
 
   return (
-    <View
-      style={[
-        styles.screen,
-        {
-          paddingTop: resultsCover
-            ? Math.max(30, insets.top + 4)
-            : Math.max(28, insets.top + space.m),
-        },
-      ]}
-    >
+    <View style={[styles.screen, { paddingTop: insets.top + space.s }]}>
       <PageGlow />
-      <Masthead search={false} action={{ label: 'Results', onPress: () => showOverview(true) }} />
-      {overview && (
-        <Sheet visible title="Search results" onClose={() => showOverview(false)}>
-          {kinds.map((value) => {
-            const n = value === 'movie' || value === 'series' ? current?.[value] : undefined;
-            return (
-              <SheetOption
-                key={value}
-                label={value === 'all' ? t('search.topResults') : kindLabel(value)}
-                detail={
-                  value === 'all'
-                    ? term
-                    : n === undefined
-                      ? undefined
-                      : n + (n === 1 ? ' result' : ' results')
-                }
-                selected={kind === value}
-                inlineDetail
-                onPress={() => {
-                  setKind(value);
-                  showOverview(false);
-                }}
-              />
-            );
-          })}
-        </Sheet>
-      )}
-      {resultsCover ? (
-        <View style={{ marginHorizontal: 17, marginBottom: 17 }}>
-          <PageCover title="Search results" category="Home & discovery" src={current?.art} />
+      <View style={styles.toolbar}>
+        <View testID="search-field" style={styles.field}>
+          <OutlineIcon name="search" size={20} color={colors.textMuted} weight={2.2} />
+          <TextInput
+            value={text}
+            onChangeText={setText}
+            placeholder={t('search.placeholder')}
+            placeholderTextColor={colors.textSubtle}
+            style={styles.input}
+            returnKeyType="search"
+            autoCorrect={false}
+            onFocus={() => reportTyping(true)}
+            onBlur={() => reportTyping(false)}
+            onSubmitEditing={() => {
+              const now = termOf(text);
+              setTerm(now);
+              if (now) recentSearches.add(now);
+            }}
+            accessibilityLabel={t('search.label')}
+          />
+          {text ? (
+            <Pressable
+              onPress={() => setText('')}
+              accessibilityRole="button"
+              accessibilityLabel={t('phone.close')}
+              style={styles.clearText}
+            >
+              <OutlineIcon name="close" size={18} color={colors.textMuted} />
+            </Pressable>
+          ) : null}
         </View>
-      ) : (
-        <Text style={styles.title} accessibilityRole="header">
-          {t('phone.tabs.search')}
-        </Text>
-      )}
-      <View
-        testID="search-field"
-        style={[
-          styles.field,
-          resultsCover && styles.coverQuery,
-          resultsCover && { top: Math.max(30, insets.top + 4) + 83 },
-        ]}
-      >
-        <OutlineIcon name="search" size={20} color={colors.textMuted} weight={2.2} />
-        <TextInput
-          value={text}
-          onChangeText={setText}
-          placeholder={t('search.placeholder')}
-          placeholderTextColor={colors.textSubtle}
-          style={styles.input}
-          returnKeyType="search"
-          autoCorrect={false}
-          onFocus={() => reportTyping(true)}
-          onBlur={() => reportTyping(false)}
-          onSubmitEditing={() => {
-            const now = termOf(text);
-            setTerm(now);
-            if (now) recentSearches.add(now);
-          }}
-          accessibilityLabel={t('search.label')}
-        />
-        {text ? (
-          <Pressable
-            onPress={() => setText('')}
-            accessibilityRole="button"
-            accessibilityLabel={t('phone.close')}
-            style={styles.clearText}
-          >
-            <OutlineIcon name="close" size={18} color={colors.textMuted} />
-          </Pressable>
-        ) : null}
+        <ProfileButton />
       </View>
-      {resultsCover ? (
-        <View style={styles.shortcuts}>
-          {kinds
-            .filter((value) => value !== 'sports')
-            .map((value) => {
-              const count = value === 'movie' || value === 'series' ? current?.[value] : undefined;
-              const detail =
-                value === 'all'
-                  ? term
-                  : count
-                    ? String(count) + (count === 1 ? ' result' : ' results')
-                    : '';
-              return (
-                <Pressable
-                  key={value}
-                  testID={'search-kind-' + value}
-                  accessibilityLabel={kindLabel(value)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: kind === value }}
-                  onPress={() => setKind(value)}
-                  style={({ pressed }) => [
-                    styles.shortcut,
-                    kind === value && styles.selected,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  {value === 'people' ? (
-                    <Icon name="more" size={17} color={colors.prismTop} />
-                  ) : (
-                    <OutlineIcon
-                      name={value === 'all' ? 'sparkles' : value === 'movie' ? 'info' : 'chevron'}
-                      color={colors.prismTop}
-                      size={17}
-                    />
-                  )}
-                  <Text numberOfLines={1} style={styles.shortcutName}>
-                    {value === 'all' ? t('search.topResults') : kindLabel(value)}
-                  </Text>
-                  {!!detail && (
-                    <Text numberOfLines={1} style={styles.count}>
-                      {detail}
-                    </Text>
-                  )}
-                  {value === 'movie' && (
-                    <OutlineIcon name="chevron" color={colors.prismTop} size={14} />
-                  )}
-                </Pressable>
-              );
-            })}
-          {(!!sportsSources || !!picker) && (
-            <ChipRow inset={0} keyboardShouldPersistTaps="handled">
-              {!!sportsSources && (
-                <Chip
-                  label={t('sports.title')}
-                  on={kind === 'sports'}
-                  onPress={() => setKind('sports')}
-                />
-              )}
-              {picker}
-            </ChipRow>
-          )}
-        </View>
-      ) : (
-        <ChipRow
-          style={styles.chips}
-          selected={kinds.indexOf(kind)}
-          keyboardShouldPersistTaps="handled"
-        >
-          {kinds.map((value) => (
-            <Chip
-              key={value}
-              label={kindLabel(value)}
-              on={kind === value}
-              onPress={() => setKind(value)}
-            />
-          ))}
-          {picker}
-        </ChipRow>
-      )}
-      {!ready ? null : sources.length === 0 && !sportsSources ? (
+      <ChipRow
+        style={styles.chips}
+        selected={kinds.indexOf(kind)}
+        keyboardShouldPersistTaps="handled"
+      >
+        {kinds.map((value) => (
+          <Chip
+            key={value}
+            label={kindLabel(value)}
+            count={
+              (value === 'movie' || value === 'series') && (kind === 'all' || value === kind)
+                ? current?.[value]
+                : undefined
+            }
+            on={kind === value}
+            onPress={() => setKind(value)}
+          />
+        ))}
+        {picker}
+      </ChipRow>
+      {pending ? (
+        <View style={styles.results} />
+      ) : !ready ? null : sources.length === 0 && !sportsSources ? (
         <Message lead={t('search.noAddons')} />
       ) : term && kind === 'sports' && sportsSources ? (
         <SportsPanel key={term} term={term} sources={sportsSources} />
@@ -1099,7 +996,7 @@ export function SearchScreen() {
                     key={entry}
                     onPress={() => {
                       setText(entry);
-                      setTerm(entry);
+                      setTerm(termOf(entry));
                     }}
                     style={({ pressed }) => [styles.recentRow, pressed && styles.pressed]}
                     accessibilityRole="button"
@@ -1137,16 +1034,16 @@ export function SearchScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  title: {
-    ...type.display,
-    fontSize: 26,
-    lineHeight: 32,
-    color: colors.text,
-    paddingHorizontal: gutter,
-    marginBottom: 17,
+  toolbar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: gutter,
+    paddingRight: space.s,
+    gap: space.xs,
   },
+  results: { flex: 1 },
   field: {
-    marginHorizontal: gutter,
+    flex: 1,
     minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
@@ -1158,20 +1055,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     paddingRight: 6,
   },
-  coverQuery: { position: 'absolute', left: 13, right: 13, marginHorizontal: 17, minHeight: 48 },
-  shortcuts: { marginHorizontal: 17, marginBottom: 7, gap: 7 },
-  count: { ...type.meta, color: colors.prismTop, fontWeight: '700', maxWidth: '55%' },
-  shortcut: {
-    minHeight: 54,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 11,
-    paddingHorizontal: 14,
-    gap: 10,
-    backgroundColor: colors.surface1,
-  },
-  shortcutName: { ...type.label, flex: 1, color: colors.text },
-  selected: { backgroundColor: '#38294f' },
   input: { flex: 1, ...type.body, fontSize: 16, fontWeight: '600', color: colors.text },
   clearText: {
     width: touch.min,
@@ -1180,7 +1063,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   // ChipRow keeps both strips from giving up height to the list below them.
-  chips: { marginTop: 14, marginBottom: space.s },
+  chips: { marginVertical: space.s },
   suggestions: { marginTop: space.s },
   section: { paddingHorizontal: gutter, paddingTop: space.m, gap: space.m },
   sectionHeader: { flexDirection: 'row', alignItems: 'baseline', gap: space.s },
@@ -1196,8 +1079,8 @@ const styles = StyleSheet.create({
   },
   placeholder: { opacity: 0.6 },
   poster: {
-    width: phone.resultPosterW,
-    height: phone.resultPosterH,
+    width: 80,
+    height: 120,
     borderRadius: radius.m,
     backgroundColor: colors.surface2,
   },
