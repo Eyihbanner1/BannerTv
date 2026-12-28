@@ -40,7 +40,9 @@ test('Sports: the Live sport row, the Sports tab, a match page and the match pla
 
   await page.getByRole('tab', { name: 'Sports' }).click();
   // Today's rows: the live match, one starting soon and one that has ended.
-  await expect(page.getByText('Starting 19:40')).toBeVisible();
+  // Home can still have a mounted copy of this match behind the active tab.
+  const starting = page.getByRole('button', { name: /^Celtic v Rangers,/ });
+  await expect(starting.getByText('Starting 19:40')).toBeVisible();
   await expect(page.getByText('Ended', { exact: true })).toBeVisible();
   await page
     .getByLabel(/^Arsenal v Brighton/)
