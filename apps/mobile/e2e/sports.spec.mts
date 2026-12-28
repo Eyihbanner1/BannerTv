@@ -107,7 +107,8 @@ test("Sports: a match whose addon sends only a message says the addon's words, a
   // Home's Live sport row first, then the whole Sports tab, whose card for the match is the last.
   await expect(page.getByText('Live sport', { exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Sports' }).click();
-  await expect(page.getByText('Starting 19:40')).toBeVisible();
+  const starting = page.getByRole('button', { name: /^Celtic v Rangers,/ });
+  await expect(starting.getByText('Starting 19:40')).toBeVisible();
   await expect(page.getByText('Ended', { exact: true })).toBeVisible();
   await page
     .getByLabel(/^Arsenal v Brighton/)
