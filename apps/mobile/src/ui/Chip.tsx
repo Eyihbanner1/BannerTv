@@ -4,11 +4,13 @@ import { colors, radius, space, touch, type } from './theme';
 /** A filter pill: light when chosen, as the design's All / Films / Series. */
 export function Chip({
   label,
+  count,
   on,
   onPress,
   tab = false,
 }: {
   label: string;
+  count?: number | undefined;
   on: boolean;
   onPress: () => void;
   tab?: boolean;
@@ -18,6 +20,8 @@ export function Chip({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
+      accessibilityLabel={label}
+      {...(count !== undefined ? { accessibilityValue: { text: String(count) } } : {})}
       // 40 high on screen, 48 to the finger.
       hitSlop={(touch.min - touch.chip) / 2}
       style={({ pressed }) => [
@@ -27,7 +31,10 @@ export function Chip({
         pressed && !on && styles.pressed,
       ]}
     >
-      <Text style={[styles.text, on && (tab ? styles.tabText : styles.textOn)]}>{label}</Text>
+      <Text style={[styles.text, on && (tab ? styles.tabText : styles.textOn)]}>
+        {label}
+        {count !== undefined ? '  ' + count : ''}
+      </Text>
     </Pressable>
   );
 }

@@ -3,7 +3,7 @@ import { isWatched } from '@tv/data/marks';
 import { useContinueItems } from '../data/use-continue';
 import { Row } from '../ui/Row';
 import { playContinue, continueNote } from './HomeScreen';
-import { CoverMasthead, Masthead } from '../ui/Masthead';
+import { Masthead } from '../ui/Masthead';
 import { PageGlow } from '../ui/PageGlow';
 import {
   watchNext,
@@ -121,21 +121,14 @@ export function LibraryScreen() {
     message = show === 'list' ? t('library.emptyList') : t('library.emptyHistory');
   }
 
-  const scheduled = show === 'calendar' && calendar.days.length > 0;
   const header = (
-    <View style={[styles.header, { paddingTop: show === 'calendar' ? 0 : insets.top + space.m }]}>
-      {!scheduled && <PageGlow />}
-      {scheduled ? null : show === 'calendar' ? (
-        <CoverMasthead category="Library & sports" title={t('calendar.show')} top={insets.top} />
-      ) : (
-        <Masthead />
-      )}
+    <View style={[styles.header, { paddingTop: insets.top + space.m }]}>
+      <PageGlow />
+      <Masthead />
       <View style={styles.heading}>
-        {show !== 'calendar' && (
-          <Text style={styles.title} accessibilityRole="header">
-            {t('rail.library')}
-          </Text>
-        )}
+        <Text style={styles.title} accessibilityRole="header">
+          {t('rail.library')}
+        </Text>
         <Chip label="Filters" on={kind !== 'all'} onPress={() => openControls(true)} />
       </View>
 
@@ -266,22 +259,7 @@ export function LibraryScreen() {
         <CalendarList
           days={calendar.days}
           onPress={openTitle}
-          header={
-            scheduled ? (
-              <CoverMasthead
-                src={
-                  calendar.days[0]?.entries[0]?.title.background ??
-                  calendar.days[0]?.entries[0]?.title.poster
-                }
-                category="Library & sports"
-                title={t('calendar.show')}
-                top={insets.top}
-              />
-            ) : (
-              header
-            )
-          }
-          footer={scheduled ? header : undefined}
+          header={header}
           onFilters={() => openControls(true)}
           refreshControl={refreshControl}
         />

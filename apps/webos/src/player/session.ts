@@ -172,6 +172,8 @@ export interface SessionOptions {
   finder: StreamFinder;
   /** Whether the session may move to another stream by itself. False when the user chose one. */
   autoFailover: boolean;
+  /** Phones use native adaptation within the same broadcast. Never silently change channels. */
+  preserveLiveSource?: boolean;
   /** Only for live sports events on the TV, never a replay or a film. */
   sportsStability?: boolean;
   /** Whether progress and the addon's record are kept. False for the Lab's test streams. */
@@ -359,6 +361,7 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
   let audioChanged = false;
   let subtitlesChanged = false;
   let everLive = false;
+  const canFailOver = () => options.autoFailover && !(options.preserveLiveSource && everLive);
   let startedPlaying = false;
   // The viewer picked the stream playing now (the Quality menu), so buffering does not replace it.
   let viewerChose = false;
@@ -453,8 +456,7 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
   // fixed feed early for a known lighter one. After stalls, allow a different
   // compatible feed even when the addon supplied no size or resolution.
   function changeFeed(current: StreamEntry, allowBackup: boolean) {
-    if (!options.autoFailover || viewerChose || handPicked || pausedByViewer || isOffline())
-      return false;
+    if (!canFailOver() || viewerChose || handPicked || pausedByViewer || isOffline()) return false;
     const ref = reference(current);
     const lighter = stepDowns < MAX_STEP_DOWNS ? finder.lighter(current, tried, ref) : undefined;
     const backup =
@@ -642,7 +644,7 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
     }
     const resumeAt = carryOn();
     const next =
-      options.autoFailover &&
+      canFailOver() &&
       !handPicked &&
       (!sports || (!viewerChose && !viewerBehind && !pausedByViewer)) &&
       failovers < MAX_FAILOVERS
@@ -749,7 +751,7 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
     const runtime = finder.knownRuntimeSeconds();
     if (runtime === undefined || !isMuchShorter(durationNow(), runtime)) return;
     clip = true;
-    if (options.autoFailover && !handPicked) {
+    if (canFailOver() && !handPicked) {
       fail(clipError(), current);
     } else patch({ clip: true });
   }
@@ -817,7 +819,7 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
       bandwidth.struggled(bitrate, limitBefore, ...serviceOf(entry));
     }
     const lighter =
-      options.autoFailover && !viewerChose && stepDowns < MAX_STEP_DOWNS
+      canFailOver() && !viewerChose && stepDowns < MAX_STEP_DOWNS
         ? finder.lighter(entry, tried, reference(entry))
         : undefined;
     if (!lighter) {
@@ -899,7 +901,7 @@ export function createPlaybackSession(options: SessionOptions): PlaybackSession 
     clearTimeout(metadataTimer);
     metadataTimer = undefined;
     const limit = tuning.metadataTimeoutMs;
-    if (!(limit > 0) || !options.autoFailover || handPicked || viewerChose) return;
+    if (!(limit > 0) || !canFailOver() || handPicked || viewerChose) return;
     metadataTimer = window.setTimeout(() => {
       metadataTimer = undefined;
       if (current !== attempt || destroyed || !engine || startedPlaying) return;

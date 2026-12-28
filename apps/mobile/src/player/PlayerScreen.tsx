@@ -93,6 +93,9 @@ import { holdLandscape } from './orientation';
 import {
   BACKGROUND_PAUSE_DELAY_MS,
   phonePlayer,
+  liveQuality,
+  limitLiveQuality,
+  pictureSize,
   pictureInPicture,
   pictureShown,
   playerClock,
@@ -215,6 +218,9 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
   const finderState = useSyncExternalStore(finder.subscribe, finder.get);
   const shown = useSyncExternalStore(pictureShown.subscribe, pictureShown.get);
   const pip = useSyncExternalStore(pictureInPicture.subscribe, pictureInPicture.get);
+  const liveTracks = useSyncExternalStore(liveQuality.subscribe, liveQuality.get);
+  const renderedSize = useSyncExternalStore(pictureSize.subscribe, pictureSize.get);
+  const broadcast = state.live || !remembersPlace(route) || titleType === 'tv';
   const videoView = useRef<VideoView>(null);
   const prefs = useSyncExternalStore(preferences.subscribe, preferences.get);
 
@@ -239,6 +245,7 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
       videoId,
       finder,
       autoFailover: !route.chosen,
+      preserveLiveSource: true,
       // A match saves nothing and never resumes; a replay keeps its place like any other video,
       // but never goes on Continue Watching.
       remember: remembersPlace(route),
@@ -957,8 +964,9 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
     [state.entry, heard, length],
   );
   const choices = useMemo(
-    () => qualityChoices(finderState.candidates, reference, finder.orderOptions()),
-    [finderState.candidates, reference, finder],
+    () =>
+      broadcast ? [] : qualityChoices(finderState.candidates, reference, finder.orderOptions()),
+    [broadcast, finderState.candidates, reference, finder],
   );
   const currentQuality = state.entry?.facts.resolution ?? 'other';
   // Whether Quality offers something smaller than what is playing.
@@ -969,7 +977,11 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
   }, [choices, currentQuality]);
   const showTools = wideControls && panel === null && !waiting && !!state.entry;
   const dockPreview = showTools && height - insets.bottom >= 380 && fontScale <= 1.1 && !swipe;
-  const qualityValue = resolutionLabel(state.entry?.facts.resolution) ?? t('player.otherQuality');
+  const qualityValue = broadcast
+    ? liveTracks.limit
+      ? 'Up to ' + liveTracks.limit.height + 'p'
+      : 'Auto'
+    : (resolutionLabel(state.entry?.facts.resolution) ?? t('player.otherQuality'));
   // The note about a quality switch lasts while that stream opens.
   const [switching, setSwitching] = useState<{ entry: StreamEntry; label?: string } | null>(null);
   useEffect(() => {
@@ -984,7 +996,7 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
   const pickQuality = (value: string) => {
     setPanel(null);
     // The resolution already playing stays as it is, whichever stream at it is playing.
-    if (value === currentQuality) return;
+    if (broadcast || value === currentQuality) return;
     const choice = choices.find((c) => (c.resolution ?? 'other') === value);
     if (!session || !choice) return;
     // A paused film stays paused, and a note says what is coming.
@@ -1002,7 +1014,7 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
   const switchLanguage = wantedAudio(metaId) || i18n.language;
   const switchTo = useMemo(
     () =>
-      reference
+      !broadcast && reference
         ? audioSwitch(
             state.audio,
             reference,
@@ -1011,7 +1023,7 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
             finder.orderOptions(),
           )
         : undefined,
-    [state.audio, reference, finderState.candidates, switchLanguage, finder],
+    [broadcast, state.audio, reference, finderState.candidates, switchLanguage, finder],
   );
   const switchDetail = switchTo && resolutionLabel(switchTo.facts.resolution);
   /** Plays the other stream from where the film is, and keeps the language for the title. */
@@ -2012,7 +2024,44 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
       >
         {() => (
           <ScrollView>
-            {choices.length <= 1 ? (
+            {broadcast ? (
+              <>
+                <Text style={styles.sheetNote}>
+                  {liveTracks.sizes.length > 1
+                    ? 'Limit quality on this feed. The picture adjusts as your connection changes.'
+                    : 'No other quality on this feed. Choosing another stream may change the channel.'}
+                </Text>
+                <ChoiceRow
+                  label="Auto"
+                  selected={!liveTracks.limit}
+                  {...(renderedSize
+                    ? { line: 'Current picture · ' + renderedSize.height + 'p' }
+                    : {})}
+                  onPress={() => {
+                    limitLiveQuality(null);
+                    setPanel(null);
+                  }}
+                />
+                {liveTracks.sizes.length > 1 &&
+                  liveTracks.sizes.map((size) => (
+                    <ChoiceRow
+                      key={size.height}
+                      label={'Up to ' + size.height + 'p'}
+                      selected={liveTracks.limit?.height === size.height}
+                      onPress={() => {
+                        limitLiveQuality(size);
+                        setPanel(null);
+                      }}
+                    />
+                  ))}
+                <ChoiceRow
+                  label={t('phone.sources')}
+                  line="Choose a different feed"
+                  chevron
+                  onPress={() => setPanel('streams')}
+                />
+              </>
+            ) : choices.length <= 1 ? (
               <Text style={styles.sheetNote}>
                 {choices.length === 1
                   ? t('player.onlyQuality', {
@@ -2021,31 +2070,32 @@ export function PlayerScreen({ route }: { route: PlayerRoute }) {
                   : t('player.noOtherQuality')}
               </Text>
             ) : null}
-            {choices.map((choice) => {
-              const value = choice.resolution ?? 'other';
-              const here = value === currentQuality;
-              // What else is known of the stream it would play: HDR, sound, size, cached.
-              const entry = here && state.entry ? state.entry : choice.entry;
-              const line = [
-                here ? t('player.playingNow') : undefined,
-                ...streamBadges({ ...entry.facts, resolution: undefined }),
-                entry.facts.cached === true ? t('streams.cached') : undefined,
-                choice.otherLanguages
-                  ? t('player.otherAudio', {
-                      languages: choice.otherLanguages.map(languageName).join(', '),
-                    })
-                  : undefined,
-              ].filter((part): part is string => !!part);
-              return (
-                <ChoiceRow
-                  key={value}
-                  label={resolutionLabel(choice.resolution) ?? t('player.otherQuality')}
-                  {...(line.length > 0 ? { line: line.join(' · ') } : {})}
-                  selected={here}
-                  onPress={() => pickQuality(value)}
-                />
-              );
-            })}
+            {!broadcast &&
+              choices.map((choice) => {
+                const value = choice.resolution ?? 'other';
+                const here = value === currentQuality;
+                // What else is known of the stream it would play: HDR, sound, size, cached.
+                const entry = here && state.entry ? state.entry : choice.entry;
+                const line = [
+                  here ? t('player.playingNow') : undefined,
+                  ...streamBadges({ ...entry.facts, resolution: undefined }),
+                  entry.facts.cached === true ? t('streams.cached') : undefined,
+                  choice.otherLanguages
+                    ? t('player.otherAudio', {
+                        languages: choice.otherLanguages.map(languageName).join(', '),
+                      })
+                    : undefined,
+                ].filter((part): part is string => !!part);
+                return (
+                  <ChoiceRow
+                    key={value}
+                    label={resolutionLabel(choice.resolution) ?? t('player.otherQuality')}
+                    {...(line.length > 0 ? { line: line.join(' · ') } : {})}
+                    selected={here}
+                    onPress={() => pickQuality(value)}
+                  />
+                );
+              })}
           </ScrollView>
         )}
       </SidePanel>

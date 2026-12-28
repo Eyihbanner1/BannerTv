@@ -202,6 +202,7 @@ interface SetupOptions {
   /** What finder.lighter() offers, best first. Nothing lighter by default. */
   lighter?: StreamEntry[];
   autoFailover?: boolean;
+  preserveLiveSource?: boolean;
   remember?: boolean;
   continueRow?: boolean;
   fileSubtitles?: boolean;
@@ -236,6 +237,7 @@ function setup(options: SetupOptions = {}) {
     videoId: options.videoId ?? 'tt1',
     finder,
     autoFailover: options.autoFailover ?? true,
+    preserveLiveSource: options.preserveLiveSource ?? false,
     sportsStability: options.sportsStability,
     remember: options.remember,
     continueRow: options.continueRow,
@@ -1273,6 +1275,18 @@ describe('a live stream', () => {
     video.fire('playing');
     video.fire('timeupdate');
   }
+  it('keeps the phone on the original live channel through a failed reconnect', async () => {
+    const { video, session } = setup({ preserveLiveSource: true, lighter: [second] });
+    await live(session, video);
+    lastEngine().listener.fatal(new PlaybackError('network', 'Disconnected'));
+    await settle();
+    expect(session.get().entry).toBe(first);
+    lastEngine().listener.fatal(new PlaybackError('network', 'Still unavailable'));
+    expect(session.get()).toMatchObject({ status: 'failed', failedOver: false, entry: first });
+    expect(kept.progress).not.toHaveBeenCalled();
+    expect(session.playNext()).toBe(true);
+    expect(session.get().entry).toBe(second);
+  });
 
   it('keeps the sports delay through a stall and honours Go to live', async () => {
     const { video, session } = setup({ sportsStability: true });

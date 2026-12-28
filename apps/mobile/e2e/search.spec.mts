@@ -24,6 +24,54 @@ async function openSearch(page: Page) {
 
 const refuse = (route: Route) => route.abort();
 
+test('Search keeps the field still and leaves room for titles above the keyboard', async ({
+  page,
+}) => {
+  await mockAddons(page);
+  const field = await openSearch(page);
+  const fixed = page.getByTestId('search-field');
+  const top = (await fixed.boundingBox())!.y;
+  await field.fill('er');
+  const results = page.getByTestId('search-results');
+  await expect(page.getByTestId('search-match')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Results', exact: true })).toHaveCount(0);
+  await expect(page.getByText('Search results', { exact: true })).toHaveCount(0);
+  expect((await fixed.boundingBox())!.y).toBeCloseTo(top, 0);
+  expect((await results.boundingBox())!.height).toBeGreaterThan(915 * 0.7);
+  // Approximate the viewport left when the Android keyboard is open.
+  await page.setViewportSize({ width: 360, height: 470 });
+  await expect(page.getByTestId('search-match').getByRole('button').first()).toBeInViewport();
+  expect((await results.boundingBox())!.height).toBeGreaterThan(240);
+  await results.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect.poll(() => results.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect((await fixed.boundingBox())!.y).toBeCloseTo(top, 0);
+  await field.fill('sintel');
+  await expect(page.getByTestId('search-match')).toContainText('Sintel');
+  await expect(
+    page.getByTestId('search-match').getByRole('button', { name: 'Play', exact: true }),
+  ).toBeInViewport();
+  await field.fill('zz');
+  await expect(page.getByTestId('search-match')).toHaveCount(0);
+});
+
+test('Calendar keeps My List and History available in the same place', async ({ page }) => {
+  await mockAddons(page);
+  await page.route(/^http:\/\/localhost:8765\//, (route) => route.continue());
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'My List' }).click();
+  const tab = (name: string) => page.getByRole('button', { name, exact: true });
+  await expect(tab('Calendar')).toBeInViewport();
+  const y = (await tab('Calendar').boundingBox())!.y;
+  for (const name of ['Calendar', 'History', 'Calendar', 'My List']) {
+    await tab(name).click();
+    await expect(tab(name)).toHaveAttribute('aria-selected', 'true');
+    await expect(tab('My List')).toBeInViewport();
+    expect((await tab('Calendar').boundingBox())!.y).toBeCloseTo(y, 0);
+  }
+});
+
 test('Search: a genre gets its rows, a title its result, and nothing found offers more', async ({
   page,
 }) => {
@@ -214,12 +262,13 @@ test.describe('with sport', () => {
     await expect(sport).toHaveCount(0);
     await expect(ask).toHaveCount(0);
     await button('Films').click();
-    await expect(page.getByRole('heading', { name: 'Movies', exact: true })).toBeVisible();
+    await expect(page.getByTestId('search-match')).toContainText('Movie');
+    await expect(button('Arsenal Diaries, 2024')).toHaveCount(0);
     await expect(sport).toHaveCount(0);
     await button('Sports').click();
     await expect(sport).toBeVisible();
     await expect(button('Arsenal Nights, 2024')).toHaveCount(0);
-    await button('Films and series').click();
+    await button('All').click();
     await field.fill('sintel');
     const sintel = button('Sintel, 2010');
     await expect(sintel).toBeVisible();
@@ -233,7 +282,7 @@ test.describe('with sport', () => {
       .poll(() => sports.all.filter((request) => request.includes('/catalog/sport/search')))
       .toEqual(['sports /bannertv/catalog/sport/search/search=sintel.json']);
     await expect(ask).toHaveCount(0);
-    await button('Films and series').click();
+    await button('All').click();
     await expect(sintel).toBeVisible();
     expect(errors).toEqual([]);
   });
@@ -258,7 +307,7 @@ test('Search: TMDB adds stand-up rows with its logo, people from suggestions, an
   await page.getByRole('button', { name: 'Series', exact: true }).click();
   await expect(page.getByText('Stand-up comedy films', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Stand-up comedy series', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Films and series', exact: true }).click();
+  await page.getByRole('button', { name: 'All', exact: true }).click();
 
   // A few letters of a name: suggestions offer the people TMDB knows by them.
   await field.fill('tom h');

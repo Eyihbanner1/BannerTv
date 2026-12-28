@@ -22,8 +22,6 @@ export function Masthead({
   action?: { label: string; onPress: () => void };
 }) {
   const { t } = useTranslation();
-  useSyncExternalStore(profiles.subscribe, profiles.get);
-  const viewer = activeProfile();
   const word = t('phone.appName');
   return (
     <View style={[styles.bar, padded && styles.pad]}>
@@ -53,20 +51,27 @@ export function Masthead({
           <OutlineIcon name="search" color={colors.text} size={21} />
         </Pressable>
       )}
-      {viewer && staticProfile ? (
-        <Avatar profile={viewer} size={32} round />
-      ) : viewer ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('phone.switchProfile')}
-          style={styles.target}
-          onPress={() => router.push('/profiles')}
-        >
-          <Avatar profile={viewer} size={32} round />
-        </Pressable>
-      ) : null}
+      <ProfileButton staticProfile={staticProfile} />
     </View>
   );
+}
+
+export function ProfileButton({ staticProfile = false }: { staticProfile?: boolean }) {
+  const { t } = useTranslation();
+  useSyncExternalStore(profiles.subscribe, profiles.get);
+  const viewer = activeProfile();
+  return viewer && staticProfile ? (
+    <Avatar profile={viewer} size={32} round />
+  ) : viewer ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('phone.switchProfile')}
+      style={styles.target}
+      onPress={() => router.push('/profiles')}
+    >
+      <Avatar profile={viewer} size={32} round />
+    </Pressable>
+  ) : null;
 }
 const styles = StyleSheet.create({
   bar: {

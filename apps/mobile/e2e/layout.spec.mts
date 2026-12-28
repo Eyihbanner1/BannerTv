@@ -176,10 +176,10 @@ test('at 360 wide, the kind pills keep their height once Search and My List fill
   await expect(page.getByRole('heading', { name: 'Top results', exact: true })).toBeVisible();
   const hero = page.getByRole('button', { name: 'Hero, 2018' });
   await expect(hero).toHaveCount(1);
-  await expectWhole(page, KINDS);
+  await expectWhole(page, ['All', 'Films', 'Series']);
   await page.getByRole('button', { name: 'Results from each addon' }).click();
   await expect(hero).toHaveCount(2);
-  await expectWhole(page, KINDS);
+  await expectWhole(page, ['All', 'Films', 'Series']);
 
   await page.getByRole('tab', { name: 'My List' }).click();
   await expect(page.getByRole('button', { name: 'Sprite Fright, 2021' })).toBeVisible();
@@ -271,13 +271,14 @@ test('at 360 wide, a Sports day under the fade slides into view when tapped', as
     };
   }, FADE);
   expect(covered.index).toBeGreaterThan(1);
-  // Opening Fixtures moves Live, Today and Tomorrow into a separate group.
-  // Follow the actual date the user touched across that reflow.
+  // Every date stays on the same strip, including Tomorrow and later fixtures.
+  const originalY = (await today.boundingBox())!.y;
   const label = await strip.getByRole('tab').nth(covered.index).innerText();
   const day = page.getByRole('tab', { name: label, exact: true });
   await page.mouse.click(covered.x, covered.y);
   await expect(day).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByTestId('fixture-day')).toHaveCount(3);
+  expect((await day.boundingBox())!.y).toBeCloseTo(originalY, 0);
+  await expect(strip.getByRole('tab', { name: label, exact: true })).toHaveCount(1);
   const dates = page.getByRole('tablist').filter({ has: day });
   await expect
     .poll(() => day.evaluate((tab) => getComputedStyle(tab).backgroundColor))
@@ -285,7 +286,7 @@ test('at 360 wide, a Sports day under the fade slides into view when tapped', as
   await expect(async () => {
     await expectInView(dates, day);
   }).toPass({ timeout: 5000 });
-  // Exercise the actual overflow on the new, shorter strip as well.
+  // The same strip should still reveal the next partially visible date.
   const edge = await dates.evaluate((element) => {
     const right = element.getBoundingClientRect().right;
     return Array.from(element.querySelectorAll('[role="tab"]'))

@@ -17,6 +17,7 @@ import { AppState, BackHandler, Linking, Platform } from 'react-native';
 import { window } from '../runtime/web-globals';
 import { errorAfterHlsRetry, errorKind, errorMessage, httpStatus, mayBeHls } from './errors';
 import { type Size, videoSizeOf } from './picture-fit';
+import { automatic, changeLimit, liveSizes } from './live-quality';
 import { type ClockReading, readClock, STOPPED_CLOCK } from './player-clock';
 import { toAndroidTrack, trackId } from './tracks';
 import { videoSource } from './video-source';
@@ -63,6 +64,17 @@ export const pictureInPicture = createStore(false);
  * always on the web build, whose player knows no tracks.
  */
 export const pictureSize = createStore<Size | null>(null);
+export const liveQuality = createStore(automatic);
+
+export function limitLiveQuality(size: Size | null) {
+  if (!player || !hasMedia || Platform.OS !== 'android') return;
+  liveQuality.set(changeLimit(player, liveQuality.get(), size));
+}
+
+function resetQuality() {
+  if (player && liveQuality.get().limit) player.maxResolution = null;
+  liveQuality.set(automatic);
+}
 
 function notePictureSize(track: VideoTrack | null | undefined): void {
   const size = track ? videoSizeOf(track.size.width, track.size.height) : null;
@@ -306,6 +318,9 @@ function onSourceLoad(): void {
   if (!textChosen) player.subtitleTrack = null;
   // The track playing, or else the first the phone can play: the picture's shape is the same
   // at every quality of a stream.
+  if (Platform.OS === 'android') {
+    liveQuality.set({ sizes: liveSizes(video), limit: liveQuality.get().limit });
+  }
   notePictureSize(player.videoTrack ?? video.find((track) => track.isSupported));
   emitTracks();
 }
@@ -441,6 +456,7 @@ function load(command: Extract<AndroidPlayerCommand, { op: 'load' }>): void {
   // Still until the player says it plays: nothing of the last stream's clock, nor its size.
   clock = { ...STOPPED_CLOCK, position: command.startAt, rate };
   pictureSize.set(null);
+  resetQuality();
   open(command.url, command.startAt, contentTypeFor(command.mime));
   pictureShown.set(true);
 }
@@ -457,6 +473,7 @@ function release(): void {
   textTracks = [];
   clock = STOPPED_CLOCK;
   pictureSize.set(null);
+  resetQuality();
   if (player) {
     player.pause();
     player.replace(null, true);
