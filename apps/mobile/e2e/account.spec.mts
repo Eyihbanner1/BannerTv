@@ -193,10 +193,17 @@ test('Create answered with new accounts closed leaves only Join', async ({ page 
   // Settings asked while there was room; the service has closed since.
   await openAccount(page);
   await expect(page.getByText(OFF_LEAD)).toBeVisible();
-  // Once the account page has looked, Settings' row says what it offers: Create or Join.
-  await page.getByRole('button', { name: 'Back' }).first().click();
-  await expect(page.getByText('Make one, or join with a code', { exact: true })).toBeVisible();
-  await page.getByText('BannerTV account', { exact: true }).click();
+  // Back briefly leaves both screens mounted. Wait for the Account cover to
+  // disappear, then verify the status is on the grid and appears only once.
+  const settings = page.getByTestId('preferences');
+  const backToSettings = async (status: string) => {
+    await page.getByRole('button', { name: 'Back' }).first().click();
+    await expect(page.getByTestId('page-cover')).toHaveCount(0);
+    await expect(settings.getByText(status, { exact: true })).toBeVisible();
+    await expect(page.getByText(status, { exact: true })).toHaveCount(1);
+  };
+  await backToSettings('Make one, or join with a code');
+  await settings.getByText('BannerTV account', { exact: true }).click();
   await expect(page.getByText(OFF_LEAD)).toBeVisible();
   await expect(page.getByText(NOT_OPEN)).toHaveCount(0);
   sync.maxAccounts = 0;
@@ -209,8 +216,7 @@ test('Create answered with new accounts closed leaves only Join', async ({ page 
   const saved = await page.evaluate(() => localStorage.getItem('bannertv.syncStatus'));
   expect(JSON.parse(saved ?? '{}')).toMatchObject({ create: false });
   // Settings' row says what the account page offers now: Join alone.
-  await page.getByRole('button', { name: 'Back' }).first().click();
-  await expect(page.getByText('Join with an account code', { exact: true })).toBeVisible();
+  await backToSettings('Join with an account code');
   await expect(page.getByText('Make one, or join with a code', { exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
