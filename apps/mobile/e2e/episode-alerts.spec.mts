@@ -41,6 +41,7 @@ test('New episode alerts are off until switched on, kept, and each profile has i
   });
   await openApp(page);
   await page.getByRole('tab', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Notifications', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
   const alerts = page.getByRole('switch', { name: 'New episode alerts' });
   await expect(alerts).not.toBeChecked();
@@ -56,7 +57,9 @@ test('New episode alerts are off until switched on, kept, and each profile has i
   // Kept when the app starts again.
   await page.goto('/');
   await page.getByRole('tab', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Notifications', exact: true }).click();
   await expect(page.getByRole('switch', { name: 'New episode alerts' })).toBeChecked();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
 
   // Guest's are off: alerts are the profile's that switched them on.
   await page.getByRole('button', { name: 'Switch profile' }).click();
@@ -67,6 +70,7 @@ test('New episode alerts are off until switched on, kept, and each profile has i
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Switch profile' })).toHaveText('G');
   await page.getByRole('tab', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Notifications', exact: true }).click();
   const guests = page.getByRole('switch', { name: 'New episode alerts' });
   await expect(guests).not.toBeChecked();
   // The whole row switches it, as the other switches in Settings.
@@ -94,5 +98,6 @@ test("a kids profile's Settings has no New episode alerts", async ({ page }) => 
   ).toBeVisible();
   await expect(page.getByText('New episode alerts', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Notifications' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Notifications' })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

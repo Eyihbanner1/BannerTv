@@ -91,6 +91,16 @@ test('Calendar keeps My List and History available in the same place', async ({ 
     await expect(tab('My List')).toBeInViewport();
     expect((await tab('Calendar').boundingBox())!.y).toBeCloseTo(y, 0);
   }
+  await tab('Filters').click();
+  const controls = page.getByTestId('page-frame');
+  await controls.getByRole('button', { name: /^Show/ }).click();
+  for (const name of ['My List', 'History', 'Calendar']) {
+    await expect(controls.getByRole('button', { name, exact: true })).toHaveCount(1);
+  }
+  await controls.getByRole('button', { name: 'History', exact: true }).click();
+  await controls.getByRole('button', { name: 'Done' }).click();
+  await expect(controls).toHaveCount(0);
+  await expect(tab('History')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('Search: a genre gets its rows, a title its result, and nothing found offers more', async ({

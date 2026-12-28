@@ -237,22 +237,26 @@ export function LibraryScreen() {
               }}
             />
           ))}
-        <SheetOption
-          label={t('library.history')}
-          selected={show === 'history'}
-          onPress={() => {
-            setShow('history');
-            setExpanded(null);
-          }}
-        />
-        <SheetOption
-          label={t('calendar.show')}
-          selected={show === 'calendar'}
-          onPress={() => {
-            setShow('calendar');
-            setExpanded(null);
-          }}
-        />
+        {expanded !== 'show' && (
+          <>
+            <SheetOption
+              label={t('library.history')}
+              selected={show === 'history'}
+              onPress={() => {
+                setShow('history');
+                setExpanded(null);
+              }}
+            />
+            <SheetOption
+              label={t('calendar.show')}
+              selected={show === 'calendar'}
+              onPress={() => {
+                setShow('calendar');
+                setExpanded(null);
+              }}
+            />
+          </>
+        )}
         <SheetOption label="Done" onPress={closeControls} />
       </Sheet>
       {show === 'calendar' ? (

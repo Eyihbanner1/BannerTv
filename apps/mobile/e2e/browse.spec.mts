@@ -285,6 +285,9 @@ test('Discover filters services and keeps a reminder in My upcoming', async ({ p
   await expect(button('Remove reminder')).toBeVisible();
   await button('My upcoming').click();
   await expect(button('Mountain Sky')).toBeVisible();
+  await expect(page.getByText('Mountain Sky', { exact: true })).toHaveCount(1);
+  await button('Options for Mountain Sky').click();
+  await expect(button('Details')).toBeVisible();
   await button('Remove reminder').click();
   await expect(button('Mountain Sky')).toHaveCount(0);
   expect(errors).toEqual([]);

@@ -34,7 +34,7 @@ test('a SubDL key pasted on the phone is checked and kept, and never logged or s
   const subdl = await standInSubdl(page, 'films');
   await openApp(page);
   await page.getByRole('tab', { name: 'Settings' }).click();
-  await expect(page.getByText('Services', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Metadata & services', exact: true }).click();
   await page.getByText('SubDL subtitles: Off', { exact: true }).click();
   await expect(page.getByRole('button', { name: 'Open subdl.com' })).toBeVisible();
 
@@ -49,7 +49,8 @@ test('a SubDL key pasted on the phone is checked and kept, and never logged or s
     .toEqual({ key: FAKE_SUBDL_KEY, state: 'works' });
   expect(subdl.meChecks).toBe(1);
 
-  await page.getByLabel('Back').first().click();
+  await page.getByLabel('Back', { exact: true }).first().click();
+  await page.getByRole('button', { name: 'Metadata & services', exact: true }).click();
   await expect(page.getByText('SubDL subtitles: On', { exact: true })).toBeVisible();
   for (const line of leaks.lines) expect(line).not.toContain(FAKE_SUBDL_KEY);
   for (const url of leaks.urls) expect(url).not.toContain(FAKE_SUBDL_KEY);

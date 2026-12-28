@@ -83,6 +83,7 @@ test('Send a report shares recent problems without links, keys or emails, also a
   await openApp(page);
   await page.getByRole('tab', { name: 'Search' }).click();
   await page.getByRole('tab', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'About & updates', exact: true }).click();
 
   // With nothing gone wrong, the report still has the app, the phone and the screens.
   await page.getByRole('button', { name: /^Send a report/ }).click();
@@ -123,6 +124,7 @@ test('Send a report shares recent problems without links, keys or emails, also a
   // The problems are kept on the phone: at the next launch they are still in the report.
   await page.goto('/');
   await page.getByRole('tab', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'About & updates', exact: true }).click();
   await page.getByRole('button', { name: /^Send a report/ }).click();
   await expect.poll(async () => (await lastShared(page)).text).toContain('2 problems');
   for (const secret of SECRETS) expect((await lastShared(page)).text).not.toContain(secret);
@@ -168,6 +170,7 @@ test('a screen that fails to draw shows Something went wrong, with Send a report
   // Start again: the app comes back, the browser function with it, and the problem is kept.
   await page.getByRole('button', { name: 'Start again' }).click();
   await page.getByRole('tab', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'About & updates', exact: true }).click();
   await expect(page.getByText('App version', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: /^Send a report/ }).click();
   await expect
