@@ -399,14 +399,13 @@ export function AddonsScreen({ startAdding = false }: { startAdding?: boolean })
       <ScreenHeader
         title={t('phone.addons')}
         right={
-          <Pressable
-            onPress={() => setAdding({ kind: 'new' })}
-            hitSlop={12}
-            accessibilityRole="button"
+          <Button
+            label={t('addons.install')}
             accessibilityLabel={t('addons.add')}
-          >
-            <Icon name="plus" />
-          </Pressable>
+            icon="plus"
+            kind="primary"
+            onPress={() => setAdding({ kind: 'new' })}
+          />
         }
       />
       <FlatList
@@ -417,12 +416,6 @@ export function AddonsScreen({ startAdding = false }: { startAdding?: boolean })
         ListHeaderComponent={
           <View style={styles.header}>
             <Text style={styles.lead}>{notice ?? t('phone.addonsLead')}</Text>
-            <Button
-              label={t('addons.add')}
-              icon="plus"
-              kind="primary"
-              onPress={() => setAdding({ kind: 'new' })}
-            />
           </View>
         }
         ListEmptyComponent={

@@ -8,8 +8,8 @@ import {
   episodeAlertsOn,
   episodeAlertsPermitted,
 } from '../data/episode-alerts';
-import { ListRow, usePageActions } from '../ui/Button';
-import { colors, radius, space, type } from '../ui/theme';
+import { ListRow } from '../ui/Button';
+import { colors, space, type } from '../ui/theme';
 
 /**
  * Settings > Notifications: New episode alerts, for grown-ups only (Settings shows a kids
@@ -19,7 +19,6 @@ import { colors, radius, space, type } from '../ui/theme';
  * has its own switch, kept on this phone.
  */
 export function EpisodeAlertsSection() {
-  const page = usePageActions();
   const { t } = useTranslation();
   const on = useSyncExternalStore(episodeAlertsOn.subscribe, episodeAlertsOn.get);
   const [denied, setDenied] = useState(false);
@@ -58,12 +57,7 @@ export function EpisodeAlertsSection() {
 
   return (
     <View style={styles.section}>
-      {!page && (
-        <Text style={styles.sectionTitle} accessibilityRole="header">
-          {t('phone.episodeAlerts.section')}
-        </Text>
-      )}
-      <View style={page ? { gap: 7 } : styles.sectionBody}>
+      <View style={styles.rows}>
         <ListRow
           title={title}
           onPress={() => change(!on)}
@@ -79,31 +73,27 @@ export function EpisodeAlertsSection() {
             />
           }
         />
-        {page && (
-          <>
-            <ListRow
-              title="Match reminders"
-              detail={
-                canNotify
-                  ? 'Choose Remind me on a match before kick-off.'
-                  : 'Available in the phone app.'
-              }
-            />
-            {canNotify ? (
-              <ListRow
-                title="Notification permissions"
-                detail="Open system settings"
-                onPress={() => {
-                  void Linking.openSettings().catch(() => setDenied(true));
-                }}
-              />
-            ) : (
-              <ListRow
-                title="Notification permissions"
-                detail="Managed by the phone’s system settings."
-              />
-            )}
-          </>
+        <ListRow
+          title="Match reminders"
+          detail={
+            canNotify
+              ? 'Choose Remind me on a match before kick-off.'
+              : 'Available in the phone app.'
+          }
+        />
+        {canNotify ? (
+          <ListRow
+            title="Notification permissions"
+            detail="Open system settings"
+            onPress={() => {
+              void Linking.openSettings().catch(() => setDenied(true));
+            }}
+          />
+        ) : (
+          <ListRow
+            title="Notification permissions"
+            detail="Managed by the phone’s system settings."
+          />
         )}
       </View>
       <Text style={styles.note}>{t('phone.episodeAlerts.lead')}</Text>
@@ -118,15 +108,6 @@ export function EpisodeAlertsSection() {
 
 const styles = StyleSheet.create({
   section: { gap: space.s },
-  sectionTitle: { ...type.overline, color: colors.prismTop },
-  // The 1-unit gaps show the raised colour behind the rows: the dividers.
-  sectionBody: {
-    borderRadius: radius.l,
-    overflow: 'hidden',
-    gap: 1,
-    backgroundColor: colors.surface2,
-    borderColor: colors.line,
-    borderWidth: 1,
-  },
+  rows: { gap: 7 },
   note: { ...type.small, color: colors.textSubtle, paddingHorizontal: space.m },
 });

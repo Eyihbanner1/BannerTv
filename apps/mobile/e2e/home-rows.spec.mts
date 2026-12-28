@@ -57,7 +57,7 @@ test('My List shows on Home, and Home rows hides Continue Watching and moves My 
     })
     .toEqual({ second: 'bannertv:my-list', hidden: ['bannertv:continue'] });
 
-  await page.getByLabel('Back').first().click();
+  await page.getByLabel('Back', { exact: true }).first().click();
   await page.getByRole('tab', { name: 'Home' }).click();
   await expect(page.getByText('Continue watching')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Sintel', exact: true })).toBeVisible();

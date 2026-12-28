@@ -24,11 +24,11 @@ async function openApp(page: Page): Promise<void> {
 async function addStreamAddon(page: Page): Promise<void> {
   await page.getByRole('tab', { name: 'Settings' }).click();
   await page.getByText('Addons', { exact: true }).click();
-  await page.getByRole('button', { name: 'Add an addon' }).last().click();
+  await page.getByRole('button', { name: 'Add an addon' }).click();
   await page.getByLabel('Addon address').fill(STREAM_ADDON_URL);
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByText('Added Test Streams.', { exact: false })).toBeVisible();
-  await page.getByLabel('Back').first().click();
+  await page.getByLabel('Back', { exact: true }).first().click();
   await page.getByRole('tab', { name: 'Home' }).click();
 }
 
@@ -520,14 +520,74 @@ test.describe('with touch', () => {
   });
 });
 
-test('a later launch opens on Home, and Settings shows playback and the build', async ({
+test('Settings shows one grid and opens playback and build controls only on their own pages', async ({
   page,
 }) => {
   const errors = watchErrors(page);
   await mockAddons(page);
   await openApp(page);
   await page.getByRole('tab', { name: 'Settings' }).click();
-  await expect(page.getByText('Auto-play picks')).toBeVisible();
+  const grid = page.getByTestId('preferences');
+  await expect(grid).toHaveCount(1);
+  for (const title of [
+    'Playback',
+    'Subtitle style',
+    'Languages & picture',
+    'Notifications',
+    'Metadata & services',
+    'About & updates',
+  ]) {
+    await expect(page.getByText(title, { exact: true })).toHaveCount(1);
+  }
+  // Check the whole mounted page, including everything below the fold.
+  for (const title of [
+    'Auto-play picks',
+    'Highest picture',
+    'New episode alerts',
+    'App version',
+    'Diagnostics',
+    'Send a report',
+    'This app',
+    'Services',
+  ]) {
+    await expect(page.getByText(title, { exact: true })).toHaveCount(0);
+  }
+  await expect(page.getByText(/^SubDL subtitles/)).toHaveCount(0);
+  await expect(page.getByRole('switch')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Playback', exact: true }).click();
+  const panel = page.getByTestId('page-frame');
+  await expect(panel.getByText('Auto-play picks')).toBeVisible();
+  await expect(panel.getByRole('switch')).toHaveCount(2);
+  await expect(panel.getByRole('switch', { name: 'Ask “Still watching?”' })).toBeVisible();
+  await expect(
+    panel.getByRole('switch', { name: 'Start next episode at the credits' }),
+  ).toBeVisible();
+  await panel.getByText('Auto-play picks').click();
+  await expect(panel).toHaveCount(2);
+  await expect(panel.last().getByRole('switch')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Fastest start', exact: true }).click();
+  await expect(panel).toHaveCount(1);
+  await expect(panel.getByText('Fastest start')).toBeVisible();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByText('Auto-play picks')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Playback', exact: true }).click();
+  await expect(panel.getByText('Fastest start')).toBeVisible();
+  await panel.getByText('Auto-play picks').click();
+  await page.getByRole('button', { name: 'Best quality', exact: true }).click();
+  await expect(panel).toHaveCount(1);
+  await expect(panel.getByText('Best quality')).toBeVisible();
+  await panel.getByText('Subtitle style', { exact: true }).click();
+  await expect(panel).toHaveCount(2);
+  await expect(panel.last().getByRole('heading', { name: 'Subtitle style' })).toBeVisible();
+  await panel.last().getByRole('button', { name: 'Close' }).click();
+  await expect(panel).toHaveCount(1);
+  await expect(panel.getByRole('heading', { name: 'Playback' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+
+  await page.getByRole('button', { name: 'About & updates', exact: true }).click();
+  await expect(panel.getByText('Diagnostics')).toBeVisible();
+  await expect(panel.getByText('Send a report')).toBeVisible();
   await expect(page.getByText(/BannerTV for phones/)).toBeVisible();
   // The web build takes no over-the-air updates: it runs its built-in code and has no check.
   await expect(page.getByText('App version', { exact: true })).toBeVisible();
@@ -612,6 +672,7 @@ test("Languages and picture: the profile's subtitles and highest picture, kept",
   await mockAddons(page);
   await openApp(page);
   await page.getByRole('tab', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Languages & picture', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'Languages & picture', exact: true }),
   ).toBeVisible();
@@ -909,7 +970,7 @@ test('an addon switched off in Addons leaves Home, and comes back when switched 
   await openApp(page);
   await page.getByRole('tab', { name: 'Settings' }).click();
   await page.getByText('Addons', { exact: true }).click();
-  await page.getByRole('button', { name: 'Add an addon' }).last().click();
+  await page.getByRole('button', { name: 'Add an addon' }).click();
   await page.getByLabel('Addon address').fill(EXTRA_ADDON_URL);
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByText('Added Open Shorts.', { exact: false })).toBeVisible();
@@ -919,7 +980,7 @@ test('an addon switched off in Addons leaves Home, and comes back when switched 
   await use.click();
   await expect(use).not.toBeChecked();
   await expect(page.getByText('Off: its settings are kept')).toBeVisible();
-  await page.getByLabel('Back').first().click();
+  await page.getByLabel('Back', { exact: true }).first().click();
   // Still installed: Settings counts it.
   await expect(page.getByText('3 installed')).toBeVisible();
   await page.getByRole('tab', { name: 'Home' }).click();
@@ -932,7 +993,7 @@ test('an addon switched off in Addons leaves Home, and comes back when switched 
   await use.click();
   await expect(use).toBeChecked();
   await expect(page.getByText('Off: its settings are kept')).toHaveCount(0);
-  await page.getByLabel('Back').first().click();
+  await page.getByLabel('Back', { exact: true }).first().click();
   await page.getByRole('tab', { name: 'Home' }).click();
   await expect(page.getByText('Trending shorts')).toBeVisible();
   expect(errors).toEqual([]);
@@ -945,7 +1006,7 @@ test('Check source reports catalogues and streams before an add-on is installed'
   await openApp(page);
   await page.getByRole('tab', { name: 'Settings' }).click();
   await page.getByText('Addons', { exact: true }).click();
-  await page.getByRole('button', { name: 'Add an addon' }).last().click();
+  await page.getByRole('button', { name: 'Add an addon' }).click();
   const field = page.getByLabel('Addon address');
   const before = await readKv(page, 'addons');
   await field.fill(EXTRA_ADDON_URL);

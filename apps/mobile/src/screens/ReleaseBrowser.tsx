@@ -261,7 +261,7 @@ export function ReleaseBrowser({ upcoming, children }: { upcoming: boolean; chil
                   </View>
                 ))}
               </View>
-            )}{' '}
+            )}
             {collections && (
               <View style={styles.modeList}>
                 {modes.slice(0, 3).map((mode) => (
@@ -404,7 +404,7 @@ export function ReleaseBrowser({ upcoming, children }: { upcoming: boolean; chil
             <Chip label="Retry" on={false} onPress={() => reload(retry + 1)} />
           </View>
         ) : null}
-        {hero && upcoming && (
+        {hero && upcoming && !mine && (
           <View style={styles.hero}>
             <Artwork
               src={hero.background ?? hero.poster}

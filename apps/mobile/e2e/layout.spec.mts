@@ -357,6 +357,7 @@ test('at 360 wide with larger text, buttons, rows and lines keep all their words
 
   // A long value takes two lines beside the title, which keeps close to half the row.
   await page.getByRole('tab', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Languages & picture', exact: true }).click();
   const row = page.getByRole('button', { name: /^Highest picture/ });
   await expect(row).toBeVisible();
   const fit = await row.evaluate((element) => {
@@ -379,10 +380,11 @@ test('at 360 wide with larger text, buttons, rows and lines keep all their words
   expect(fit.title, 'the title keeps close to half the row').toBeGreaterThanOrEqual(0.44);
   expect(fit.lines, 'the value takes two lines at most').toBeLessThanOrEqual(2.05);
   expect(fit.overRow, 'the value stays in the row').toBeLessThanOrEqual(0);
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
 
   // An addon with settings: Settings and Remove go under its arrows rather than off the card.
   await page.getByText('Addons', { exact: true }).click();
-  await page.getByRole('button', { name: 'Add an addon' }).last().click();
+  await page.getByRole('button', { name: 'Add an addon' }).click();
   await page.getByLabel('Addon address').fill(EXTRA_ADDON_URL);
   await page.getByRole('button', { name: 'Add', exact: true }).click();
   await expect(page.getByText('Added Open Shorts.', { exact: false })).toBeVisible();

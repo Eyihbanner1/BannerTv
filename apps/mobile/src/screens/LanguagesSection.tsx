@@ -4,9 +4,9 @@ import { type MaxResolution, preferences, setPreference } from '@tv/data/prefere
 import { useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Switch, Text, View } from 'react-native';
-import { ListRow, usePageActions } from '../ui/Button';
+import { ListRow } from '../ui/Button';
 import { Sheet, SheetOption } from '../ui/Sheet';
-import { colors, radius, space, type } from '../ui/theme';
+import { colors, space, type } from '../ui/theme';
 
 type Open = 'audio' | 'subtitles' | 'when' | 'picture' | null;
 
@@ -17,7 +17,6 @@ type Open = 'audio' | 'subtitles' | 'when' | 'picture' | null;
  * highest picture, HDR, and whether a choice in the player is for every title.
  */
 export function LanguagesSection() {
-  const page = usePageActions();
   const { t } = useTranslation();
   const prefs = useSyncExternalStore(preferences.subscribe, preferences.get);
   const [open, setOpen] = useState<Open>(null);
@@ -47,12 +46,7 @@ export function LanguagesSection() {
 
   return (
     <View style={styles.section}>
-      {!page && (
-        <Text style={styles.sectionTitle} accessibilityRole="header">
-          {t('languages.title')}
-        </Text>
-      )}
-      <View style={page ? { gap: 7 } : styles.sectionBody}>
+      <View style={styles.rows}>
         <ListRow title={t('languages.audioTitle')} value={audio} onPress={() => setOpen('audio')} />
         <ListRow
           title={t('languages.subtitlesTitle')}
@@ -158,15 +152,6 @@ export function LanguagesSection() {
 
 const styles = StyleSheet.create({
   section: { gap: space.s },
-  sectionTitle: { ...type.overline, color: colors.prismTop },
-  // The 1-unit gaps show the raised colour behind the rows: the dividers.
-  sectionBody: {
-    borderRadius: radius.l,
-    overflow: 'hidden',
-    gap: 1,
-    backgroundColor: colors.surface2,
-    borderColor: colors.line,
-    borderWidth: 1,
-  },
+  rows: { gap: 7 },
   note: { ...type.small, color: colors.textSubtle, paddingHorizontal: space.m },
 });

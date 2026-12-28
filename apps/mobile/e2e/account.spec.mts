@@ -195,9 +195,7 @@ test('Create answered with new accounts closed leaves only Join', async ({ page 
   await expect(page.getByText(OFF_LEAD)).toBeVisible();
   // Once the account page has looked, Settings' row says what it offers: Create or Join.
   await page.getByRole('button', { name: 'Back' }).first().click();
-  await expect(
-    page.getByText('Make one, or join with a code', { exact: true }).last(),
-  ).toBeVisible();
+  await expect(page.getByText('Make one, or join with a code', { exact: true })).toBeVisible();
   await page.getByText('BannerTV account', { exact: true }).click();
   await expect(page.getByText(OFF_LEAD)).toBeVisible();
   await expect(page.getByText(NOT_OPEN)).toHaveCount(0);
@@ -212,7 +210,7 @@ test('Create answered with new accounts closed leaves only Join', async ({ page 
   expect(JSON.parse(saved ?? '{}')).toMatchObject({ create: false });
   // Settings' row says what the account page offers now: Join alone.
   await page.getByRole('button', { name: 'Back' }).first().click();
-  await expect(page.getByText('Join with an account code', { exact: true }).last()).toBeVisible();
+  await expect(page.getByText('Join with an account code', { exact: true })).toBeVisible();
   await expect(page.getByText('Make one, or join with a code', { exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

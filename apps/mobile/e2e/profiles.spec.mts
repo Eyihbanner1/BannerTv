@@ -124,6 +124,9 @@ test("a kids profile's Settings has no app version or update check", async ({ pa
   ).toBeVisible();
   await expect(page.getByText('App version', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Check for updates', { exact: true })).toHaveCount(0);
+  await expect(page.getByTestId('preferences')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'About & updates' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Subtitle style' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
