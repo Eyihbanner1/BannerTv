@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 import { mockAddons } from '../../webos/e2e/addons.ts';
+import { seedStreamAddon } from '../../webos/e2e/play.ts';
 import { mockServices } from '../../webos/e2e/services.ts';
 import { mockSports, seedSports, SPORTS_NOW } from '../../webos/e2e/sports.ts';
 
@@ -23,6 +24,26 @@ async function openSearch(page: Page) {
 }
 
 const refuse = (route: Route) => route.abort();
+
+test('Search offers Resume for a part-watched movie and Play for an unplayed movie', async ({
+  page,
+}) => {
+  await mockAddons(page);
+  await seedStreamAddon(page, {
+    progress: [
+      { metaId: 'tt1727587', type: 'movie', videoId: 'tt1727587', position: 300, duration: 888 },
+    ],
+  });
+  const field = await openSearch(page);
+  const match = page.getByTestId('search-match');
+  await field.fill('sintel');
+  await expect(match.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
+  await field.fill('tears of steel');
+  await expect(match.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+  await expect(match.getByRole('button', { name: 'Resume', exact: true })).toHaveCount(0);
+  await field.fill('sintel');
+  await expect(match.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
+});
 
 test('Search keeps the field still and leaves room for titles above the keyboard', async ({
   page,
@@ -66,7 +87,7 @@ test('Calendar keeps My List and History available in the same place', async ({ 
   const y = (await tab('Calendar').boundingBox())!.y;
   for (const name of ['Calendar', 'History', 'Calendar', 'My List']) {
     await tab(name).click();
-    await expect(tab(name)).toHaveAttribute('aria-selected', 'true');
+    await expect(tab(name)).toHaveAttribute('aria-pressed', 'true');
     await expect(tab('My List')).toBeInViewport();
     expect((await tab('Calendar').boundingBox())!.y).toBeCloseTo(y, 0);
   }

@@ -20,6 +20,7 @@ export function Chip({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
+      aria-pressed={on}
       accessibilityLabel={label}
       {...(count !== undefined ? { accessibilityValue: { text: String(count) } } : {})}
       // 40 high on screen, 48 to the finger.

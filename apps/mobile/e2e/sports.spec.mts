@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mockAddons } from '../../webos/e2e/addons.ts';
-import { mockPlayback } from '../../webos/e2e/play.ts';
+import { MEDIA_HOST, mockPlayback } from '../../webos/e2e/play.ts';
 import { mockSports, seedSports, SPORTS_NOW } from '../../webos/e2e/sports.ts';
 
 /*
@@ -22,7 +22,14 @@ test('Sports: the Live sport row, the Sports tab, a match page and the match pla
   await page.clock.install({ time: SPORTS_NOW });
   await mockAddons(page);
   await seedSports(page);
-  const requests = await mockSports(page);
+  const requests = await mockSports(page, {
+    streams: ['1080p', '720p'].map((resolution) => ({
+      name: 'Test Sports\n' + resolution,
+      description: 'Match feed ' + resolution,
+      url: `${MEDIA_HOST}/match-${resolution}.webm`,
+      behaviorHints: { filename: `match-${resolution}.webm` },
+    })),
+  });
   const playback = await mockPlayback(page);
   await page.route(/^http:\/\/localhost:8765\//, (route) => route.continue());
   await page.goto('/');
@@ -48,6 +55,20 @@ test('Sports: the Live sport row, the Sports tab, a match page and the match pla
   await expect(pause).toBeVisible();
   // The browser waits for a tap before it plays; the phone does not.
   await pause.click();
+  // The test addon advertises alternative feeds. They are not native tracks
+  // of this broadcast, so opening Quality must never load one of them.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.getByRole('button', { name: 'Quality, Auto' }).click();
+  await expect(page.getByText(/No other quality on this feed/)).toBeVisible();
+  await expect(page.getByText(/Choose a different feed/)).toBeVisible();
+  await page.getByRole('button', { name: /^Auto(,|$)/ }).click();
+  expect(
+    await page
+      .locator('video')
+      .first()
+      .evaluate((el) => el.paused),
+  ).toBe(true);
+  expect(new Set(playback.media)).toEqual(new Set(['/match-1080p.webm']));
   await page.getByLabel('Play', { exact: true }).first().click();
   await expect
     .poll(() => page.evaluate(() => document.querySelector('video')?.currentTime ?? 0))
